@@ -10,7 +10,10 @@ plugins {
 
 android {
     namespace = "com.moatab.app"
-    compileSdk = 37
+    compileSdk {
+        // Compose 1.13 은 37.1 이상 필요.
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.moatab.app"
