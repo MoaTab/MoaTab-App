@@ -31,3 +31,7 @@ Android Studio(최신 안정판)로 열거나:
 ```
 
 minSdk 26 (오버레이 `TYPE_APPLICATION_OVERLAY`), compileSdk 37, JDK 17.
+
+## 기여
+
+브랜치·커밋·PR 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)를 따릅니다. 작업 대상 브랜치는 `develop` 입니다.
