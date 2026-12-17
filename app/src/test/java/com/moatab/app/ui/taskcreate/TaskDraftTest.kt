@@ -1,0 +1,93 @@
+package com.moatab.app.ui.taskcreate
+
+import com.moatab.app.data.local.OverlayDisplay
+import com.moatab.app.data.local.TaskType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TaskDraftTest {
+
+    @Test
+    fun normalizeUrl_addsHttpsWhenSchemeMissing() {
+        assertEquals("https://m.youtube.com/shorts", normalizeUrl("m.youtube.com/shorts"))
+        assertEquals("http://example.com", normalizeUrl(" http://example.com "))
+    }
+
+    @Test
+    fun normalizeUrl_rejectsBadInput() {
+        assertNull(normalizeUrl(""))
+        assertNull(normalizeUrl("   "))
+        assertNull(normalizeUrl("hello world.com"))
+        assertNull(normalizeUrl("localhost"))
+        assertNull(normalizeUrl("https://"))
+    }
+
+    @Test
+    fun placement_bottomSheetSticksToBottomFullWidth() {
+        val p = placementFor(OverlayDisplay.BOTTOM_SHEET, 0.6f)
+        assertEquals(0f, p.x, EPS)
+        assertEquals(0.4f, p.y, EPS)
+        assertEquals(1f, p.width, EPS)
+        assertEquals(0.6f, p.height, EPS)
+    }
+
+    @Test
+    fun placement_drawerSticksToRightFullHeight() {
+        val p = placementFor(OverlayDisplay.DRAWER, 0.7f)
+        assertEquals(0.3f, p.x, EPS)
+        assertEquals(0f, p.y, EPS)
+        assertEquals(0.7f, p.width, EPS)
+        assertEquals(1f, p.height, EPS)
+    }
+
+    @Test
+    fun placement_popupIsCentered() {
+        val p = placementFor(OverlayDisplay.POPUP, 0.5f)
+        assertEquals(0.25f, p.x, EPS)
+        assertEquals(0.25f, p.y, EPS)
+        assertEquals(0.5f, p.width, EPS)
+        assertEquals(0.5f, p.height, EPS)
+    }
+
+    @Test
+    fun urlsReady_needsOneValidUrlAndNoInvalidOnes() {
+        assertFalse(TaskDraft().urlsReady)
+        assertTrue(TaskDraft(webViews = listOf(WebViewDraft("example.com"))).urlsReady)
+        // 빈 칸은 무시한다.
+        assertTrue(TaskDraft(webViews = listOf(WebViewDraft("example.com"), WebViewDraft(""))).urlsReady)
+        assertFalse(TaskDraft(webViews = listOf(WebViewDraft("example.com"), WebViewDraft("nope"))).urlsReady)
+    }
+
+    @Test
+    fun toEntities_dropsBlankRowsKeepsOrderAndStoresRatios() {
+        val draft = TaskDraft(
+            title = "  쇼츠 ",
+            iconColor = 2,
+            webViews = listOf(
+                WebViewDraft("m.youtube.com/shorts", OverlayDisplay.BOTTOM_SHEET, 0.6f),
+                WebViewDraft("", OverlayDisplay.POPUP, 0.5f),
+                WebViewDraft("https://example.com", OverlayDisplay.DRAWER, 0.5f),
+            ),
+        )
+        val (task, views) = draft.toEntities(now = 123L)
+
+        assertEquals("쇼츠", task.title)
+        assertEquals(TaskType.WEBVIEW, task.type)
+        assertEquals(2, task.iconColor)
+        assertEquals(123L, task.createdAt)
+        assertEquals(2, views.size)
+        assertEquals("https://m.youtube.com/shorts", views[0].url)
+        assertEquals(0, views[0].position)
+        assertEquals(0.4f, views[0].y, EPS)
+        assertEquals(OverlayDisplay.DRAWER, views[1].display)
+        assertEquals(1, views[1].position)
+        assertEquals(0.5f, views[1].x, EPS)
+    }
+
+    private companion object {
+        const val EPS = 1e-6f
+    }
+}

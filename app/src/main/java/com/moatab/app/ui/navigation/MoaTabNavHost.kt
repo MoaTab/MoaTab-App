@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.moatab.app.ui.main.MainScreen
 import com.moatab.app.ui.onboarding.OnboardingRoute
+import com.moatab.app.ui.taskcreate.TaskCreateRoute
 
 @Composable
 fun MoaTabNavHost(appViewModel: AppViewModel = hiltViewModel()) {
@@ -38,7 +39,8 @@ private fun MoaTabNavDisplay(start: NavKey) {
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<Main> { MainScreen() }
+            entry<Main> { MainScreen(onCreateTask = { backStack.add(TaskCreate) }) }
+            entry<TaskCreate> { TaskCreateRoute(onClose = { backStack.removeLastOrNull() }) }
             entry<Onboarding> {
                 OnboardingRoute(
                     onFinished = {
