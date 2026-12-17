@@ -175,16 +175,29 @@ class OverlayService : LifecycleService() {
             x = rect.x
             y = rect.y
         }
-        return addOverlayWindow(params) {
+        var current = rect
+        var window: OverlayWindow? = null
+        val density = resources.displayMetrics.density
+        val minSize = (MIN_WINDOW_DP * density).toInt()
+        window = addOverlayWindow(params) {
             MoaTabTheme {
                 WebViewPanel(
                     url = webView.url,
                     onOpenInBrowser = { openInBrowser(webView.url) },
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
+                    onMove = { dx, dy ->
+                        current = moved(current, dx, dy, bounds.width(), bounds.height())
+                        window?.update(current)
+                    },
+                    onResize = { dx, dy ->
+                        current = resized(current, dx, dy, minSize, minSize, bounds.width(), bounds.height())
+                        window?.update(current)
+                    },
                 )
             }
         }
+        return requireNotNull(window)
     }
 
     private fun openInBrowser(url: String) {
@@ -220,6 +233,7 @@ class OverlayService : LifecycleService() {
     companion object {
         private const val CHANNEL_ID = "overlay"
         private const val NOTIFICATION_ID = 1
+        private const val MIN_WINDOW_DP = 160
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))

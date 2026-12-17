@@ -10,7 +10,21 @@ internal class OverlayWindow(
     private val windowManager: WindowManager,
     private val view: ComposeView,
     private val owner: OverlayViewOwner,
+    private val params: WindowManager.LayoutParams,
 ) {
+    /** 위치·크기를 바꾼다. */
+    fun update(rect: WindowRect) {
+        params.x = rect.x
+        params.y = rect.y
+        params.width = rect.width
+        params.height = rect.height
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (_: IllegalArgumentException) {
+            // 이미 지워진 창이다.
+        }
+    }
+
     fun remove() {
         try {
             windowManager.removeViewImmediate(view)
@@ -34,5 +48,5 @@ internal fun Context.addOverlayWindow(
     }
     owner.resume()
     windowManager.addView(view, params)
-    return OverlayWindow(windowManager, view, owner)
+    return OverlayWindow(windowManager, view, owner, params)
 }

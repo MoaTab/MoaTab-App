@@ -6,6 +6,7 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,31 @@ internal fun windowRect(
     return WindowRect(left, top, w, h)
 }
 
+/** 오른쪽 아래 모서리를 (dx, dy) 만큼 끌어 크기를 바꾼다. 최소 크기 이상, 화면 밖으로는 나가지 않는다. */
+internal fun resized(
+    rect: WindowRect,
+    dx: Int,
+    dy: Int,
+    minWidth: Int,
+    minHeight: Int,
+    screenWidth: Int,
+    screenHeight: Int,
+): WindowRect {
+    val maxW = (screenWidth - rect.x).coerceAtLeast(1)
+    val maxH = (screenHeight - rect.y).coerceAtLeast(1)
+    return rect.copy(
+        width = (rect.width + dx).coerceIn(minOf(minWidth, maxW), maxW),
+        height = (rect.height + dy).coerceIn(minOf(minHeight, maxH), maxH),
+    )
+}
+
+/** 창을 (dx, dy) 만큼 옮긴다. 화면 밖으로는 나가지 않는다. */
+internal fun moved(rect: WindowRect, dx: Int, dy: Int, screenWidth: Int, screenHeight: Int): WindowRect =
+    rect.copy(
+        x = (rect.x + dx).coerceIn(0, (screenWidth - rect.width).coerceAtLeast(0)),
+        y = (rect.y + dy).coerceIn(0, (screenHeight - rect.height).coerceAtLeast(0)),
+    )
+
 /**
  * 웹뷰 오버레이 창 하나. 위에 작은 머리줄(링크 · 더보기 · 닫기)만 두고 나머지는 전부 웹뷰다.
  * 더보기 메뉴는 팝업 창 대신 같은 창 안에 그린다(오버레이 창에서는 팝업 부모 창이 불안정해서).
@@ -68,6 +95,8 @@ internal fun WebViewPanel(
     onOpenInBrowser: () -> Unit,
     onCopyLink: () -> Unit,
     onClose: () -> Unit,
+    onMove: (dx: Int, dy: Int) -> Unit,
+    onResize: (dx: Int, dy: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -92,7 +121,14 @@ internal fun WebViewPanel(
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, drag ->
+                                change.consume()
+                                onMove(drag.x.toInt(), drag.y.toInt())
+                            }
+                        },
                 )
                 HeaderIcon(onClick = { menuOpen = !menuOpen }) {
                     Icon(
@@ -127,6 +163,28 @@ internal fun WebViewPanel(
                     view.destroy()
                     webView = null
                 },
+            )
+        }
+
+        // 오른쪽 아래 모서리: 끌어서 창 크기를 바꾼다(저장하지 않음, 기본 크기는 작업 편집에서 정한다).
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .size(28.dp)
+                .pointerInput(Unit) {
+                    detectDragGestures { change, drag ->
+                        change.consume()
+                        onResize(drag.x.toInt(), drag.y.toInt())
+                    }
+                },
+            contentAlignment = Alignment.BottomEnd,
+        ) {
+            Box(
+                Modifier
+                    .padding(6.dp)
+                    .size(width = 14.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(OverlayColors.handle),
             )
         }
 

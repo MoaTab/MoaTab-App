@@ -24,3 +24,25 @@ class WindowRectTest {
         assertEquals(0, rect.x)
     }
 }
+
+class WindowRectDragTest {
+    private val rect = WindowRect(100, 200, 400, 600)
+
+    @Test
+    fun resize_growsAndClampsToScreen() {
+        assertEquals(WindowRect(100, 200, 500, 700), resized(rect, 100, 100, 160, 160, 1000, 2000))
+        assertEquals(WindowRect(100, 200, 900, 1800), resized(rect, 5000, 5000, 160, 160, 1000, 2000))
+    }
+
+    @Test
+    fun resize_keepsMinimum() {
+        assertEquals(WindowRect(100, 200, 160, 160), resized(rect, -1000, -1000, 160, 160, 1000, 2000))
+    }
+
+    @Test
+    fun move_clampsInsideScreen() {
+        assertEquals(WindowRect(150, 250, 400, 600), moved(rect, 50, 50, 1000, 2000))
+        assertEquals(WindowRect(0, 0, 400, 600), moved(rect, -999, -999, 1000, 2000))
+        assertEquals(WindowRect(600, 1400, 400, 600), moved(rect, 999, 9999, 1000, 2000))
+    }
+}
