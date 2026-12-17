@@ -13,6 +13,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.moatab.app.ui.main.MainScreen
 import com.moatab.app.ui.onboarding.OnboardingRoute
+import com.moatab.app.ui.settings.LicensesScreen
 import com.moatab.app.ui.taskcreate.TaskCreateRoute
 
 @Composable
@@ -39,7 +40,13 @@ private fun MoaTabNavDisplay(start: NavKey) {
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<Main> { MainScreen(onCreateTask = { backStack.add(TaskCreate) }) }
+            entry<Main> {
+                MainScreen(
+                    onCreateTask = { backStack.add(TaskCreate) },
+                    onOpenLicenses = { backStack.add(Licenses) },
+                )
+            }
+            entry<Licenses> { LicensesScreen(onBack = { backStack.removeLastOrNull() }) }
             entry<TaskCreate> { TaskCreateRoute(onClose = { backStack.removeLastOrNull() }) }
             entry<Onboarding> {
                 OnboardingRoute(

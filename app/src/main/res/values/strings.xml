@@ -58,6 +58,8 @@
     <string name="split_need_service">접근성에서 “MoaTab 화면 분할”을 켜 주세요</string>
     <string name="split_app_not_found">앱을 찾을 수 없어요: %1$s</string>
     <string name="split_failed">화면 분할을 켜지 못했어요</string>
+    <string name="settings_licenses">오픈소스 라이선스</string>
+    <string name="licenses_back">뒤로</string>
     <string name="settings_side_left">왼쪽</string>
     <string name="settings_side_right">오른쪽</string>
 

@@ -14,3 +14,7 @@ data object Onboarding : NavKey
 /** 작업 만들기 마법사. */
 @Serializable
 data object TaskCreate : NavKey
+
+/** 오픈소스 라이선스 목록. */
+@Serializable
+data object Licenses : NavKey
