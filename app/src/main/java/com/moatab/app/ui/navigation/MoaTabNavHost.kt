@@ -11,7 +11,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.moatab.app.ui.home.HomeRoute
+import com.moatab.app.ui.main.MainScreen
 import com.moatab.app.ui.onboarding.OnboardingRoute
 
 @Composable
@@ -20,7 +20,7 @@ fun MoaTabNavHost(appViewModel: AppViewModel = hiltViewModel()) {
 
     // 저장된 값을 읽은 첫 순간에만 시작 화면을 정한다. 온보딩을 마쳐 값이 바뀌어도 다시 정하지 않는다.
     val start: NavKey? = remember(onboardingDone != null) {
-        onboardingDone?.let { done -> if (done) Home else Onboarding }
+        onboardingDone?.let { done -> if (done) Main else Onboarding }
     }
 
     start?.let { MoaTabNavDisplay(it) }
@@ -38,11 +38,11 @@ private fun MoaTabNavDisplay(start: NavKey) {
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<Home> { HomeRoute() }
+            entry<Main> { MainScreen() }
             entry<Onboarding> {
                 OnboardingRoute(
                     onFinished = {
-                        backStack.add(Home)
+                        backStack.add(Main)
                         backStack.remove(Onboarding)
                     },
                 )

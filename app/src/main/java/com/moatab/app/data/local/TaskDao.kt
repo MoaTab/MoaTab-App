@@ -2,18 +2,32 @@ package com.moatab.app.data.local
 
 import androidx.room.Dao
 import androidx.room.Delete
+import androidx.room.Insert
 import androidx.room.Query
-import androidx.room.Upsert
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface TaskDao {
-    @Query("SELECT * FROM tasks ORDER BY createdAt ASC")
-    fun observeAll(): Flow<List<TaskEntity>>
+abstract class TaskDao {
 
-    @Upsert
-    suspend fun upsert(task: TaskEntity): Long
+    @Transaction
+    @Query("SELECT * FROM tasks ORDER BY createdAt DESC, id DESC")
+    abstract fun observeAll(): Flow<List<TaskWithWebViews>>
+
+    @Insert
+    protected abstract suspend fun insertTask(task: TaskEntity): Long
+
+    @Insert
+    protected abstract suspend fun insertWebViews(webViews: List<TaskWebViewEntity>)
+
+    /** 작업과 웹뷰 URL들을 한 번에 저장한다. 만들어진 작업 id 를 돌려준다. */
+    @Transaction
+    open suspend fun insert(task: TaskEntity, webViews: List<TaskWebViewEntity>): Long {
+        val id = insertTask(task)
+        if (webViews.isNotEmpty()) insertWebViews(webViews.map { it.copy(taskId = id) })
+        return id
+    }
 
     @Delete
-    suspend fun delete(task: TaskEntity)
+    abstract suspend fun delete(task: TaskEntity)
 }
