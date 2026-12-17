@@ -62,3 +62,18 @@ Closes #이슈번호
 
 - `versionName` 은 `MAJOR.MINOR.PATCH`, `versionCode` 는 출시마다 1씩 증가
 - `main` 에 머지된 출시 커밋에 `v0.1.0` 형식 태그
+
+## 브랜치 보호 규칙
+
+`main`, `develop` 에 적용하는 GitHub 규칙입니다. 설정 파일은 `.github/rulesets/` 에 있습니다.
+
+| 규칙 | main | develop | 이유 |
+|---|---|---|---|
+| 브랜치 삭제 금지 | ✓ | ✓ | 실수로 지우는 것 방지 |
+| 강제 push 금지 | ✓ | ✓ | 히스토리 덮어쓰기 방지 |
+| PR로만 머지 | ✓ | ✓ | 직접 push 금지, 모든 변경이 PR 기록으로 남음 |
+| 승인 리뷰 수 | 0 | 0 | 개인 프로젝트라 본인 PR을 승인할 사람이 없음 |
+| CI(`build`) 통과 필수 | ✓ | ✓ | 빌드·테스트가 깨진 코드는 머지 불가 |
+| 허용 머지 방식 | Merge commit | Squash | 위 PR 규칙과 같음 |
+
+적용 방법: 저장소 **Settings → Rules → Rulesets → New ruleset → Import a ruleset** 에서 `main.json`, `develop.json` 을 각각 가져옵니다.
