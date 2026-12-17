@@ -23,15 +23,25 @@ import com.moatab.app.ui.theme.Spacing
 
 /** 설정 탭. 지금은 퀵 작업 바 위치만 있다. 오버레이 기본값 초기화, 라이선스 등은 이후 PR에서 채운다. */
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onOpenLicenses: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val side by viewModel.quickBarSide.collectAsStateWithLifecycle()
-    SettingsContent(side = side, onSideChange = viewModel::setQuickBarSide, modifier = modifier)
+    SettingsContent(
+        side = side,
+        onSideChange = viewModel::setQuickBarSide,
+        onOpenLicenses = onOpenLicenses,
+        modifier = modifier,
+    )
 }
 
 @Composable
 internal fun SettingsContent(
     side: QuickBarSide,
     onSideChange: (QuickBarSide) -> Unit,
+    onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -86,6 +96,9 @@ internal fun SettingsContent(
             modifier = Modifier.padding(top = Spacing.s3),
         ) {
             Text(stringResource(R.string.settings_split_open))
+        }
+        OutlinedButton(onClick = onOpenLicenses, modifier = Modifier.padding(top = Spacing.s6)) {
+            Text(stringResource(R.string.settings_licenses))
         }
     }
 }
