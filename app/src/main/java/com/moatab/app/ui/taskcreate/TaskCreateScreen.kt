@@ -1,8 +1,13 @@
 package com.moatab.app.ui.taskcreate
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +56,7 @@ import com.moatab.app.R
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskType
+import com.moatab.app.ui.tasks.rememberTaskIconBitmap
 import com.moatab.app.ui.theme.Sizes
 import com.moatab.app.ui.theme.Spacing
 import com.moatab.app.ui.theme.TaskIconColors
@@ -86,6 +93,8 @@ fun TaskCreateRoute(
         onNextFromLayout = viewModel::nextStep,
         onTitleChange = viewModel::setTitle,
         onIconColorChange = viewModel::setIconColor,
+        onPickIconImage = viewModel::setIconImage,
+        onClearIconImage = viewModel::clearIconImage,
         onSave = { viewModel.save(onSaved = onClose) },
     )
 }
@@ -111,6 +120,8 @@ fun TaskCreateScreen(
     onNextFromLayout: () -> Unit,
     onTitleChange: (String) -> Unit,
     onIconColorChange: (Int) -> Unit,
+    onPickIconImage: (Uri) -> Unit,
+    onClearIconImage: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -136,7 +147,7 @@ fun TaskCreateScreen(
                 } else {
                     LayoutStep(draft, onDisplayChange, onSizeChange, onNextFromLayout)
                 }
-                else -> NameStep(draft, onTitleChange, onIconColorChange, onSave)
+                else -> NameStep(draft, onTitleChange, onIconColorChange, onPickIconImage, onClearIconImage, onSave)
             }
         }
     }
@@ -403,10 +414,16 @@ private fun NameStep(
     draft: TaskDraft,
     onTitleChange: (String) -> Unit,
     onIconColorChange: (Int) -> Unit,
+    onPickImage: (Uri) -> Unit,
+    onClearImage: () -> Unit,
     onSave: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val preview = TaskIconColors.get(draft.iconColor)
+    val image = rememberTaskIconBitmap(draft.iconImageFile)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onPickImage(uri)
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -421,12 +438,36 @@ private fun NameStep(
                     .size(72.dp)
                     .align(Alignment.CenterHorizontally),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = draft.title.trim().firstOrNull()?.toString().orEmpty(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = preview.content,
+                if (image != null) {
+                    Image(
+                        bitmap = image,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
                     )
+                } else {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = draft.title.trim().firstOrNull()?.toString().orEmpty(),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = preview.content,
+                        )
+                    }
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = Spacing.s2),
+            ) {
+                OutlinedButton(
+                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                ) { Text(stringResource(R.string.task_create_icon_image_pick)) }
+                if (draft.iconImageFile != null) {
+                    OutlinedButton(onClick = onClearImage) {
+                        Text(stringResource(R.string.task_create_icon_image_clear))
+                    }
                 }
             }
             OutlinedTextField(

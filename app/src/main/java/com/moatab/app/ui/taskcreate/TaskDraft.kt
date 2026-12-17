@@ -53,6 +53,8 @@ data class TaskDraft(
     val webViews: List<WebViewDraft> = listOf(WebViewDraft()),
     val title: String = "",
     val iconColor: Int = 0,
+    /** 올린 아이콘 이미지의 내부 저장소 파일 이름. null 이면 색 아이콘. */
+    val iconImageFile: String? = null,
     val saving: Boolean = false,
     /** 화면 분할: 위·아래 앱, 지금 고르는 칸, 위쪽 앱이 차지하는 비율. */
     val splitTop: InstalledApp? = null,
@@ -126,8 +128,9 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
         val task = TaskEntity(
             title = title.trim(),
             type = TaskType.SPLIT,
-            iconKind = IconKind.COLOR,
+            iconKind = if (iconImageFile != null) IconKind.IMAGE else IconKind.COLOR,
             iconColor = iconColor,
+            iconImageFile = iconImageFile,
             splitTopPackage = top.packageName,
             splitTopLabel = top.label,
             splitBottomPackage = bottom.packageName,
@@ -140,8 +143,9 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
     val task = TaskEntity(
         title = title.trim(),
         type = TaskType.WEBVIEW,
-        iconKind = IconKind.COLOR,
+        iconKind = if (iconImageFile != null) IconKind.IMAGE else IconKind.COLOR,
         iconColor = iconColor,
+        iconImageFile = iconImageFile,
         createdAt = now,
     )
     val views = webViews

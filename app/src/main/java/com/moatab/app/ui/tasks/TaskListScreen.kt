@@ -1,5 +1,6 @@
 package com.moatab.app.ui.tasks
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskEntity
 import com.moatab.app.data.local.TaskType
@@ -369,17 +372,27 @@ private fun TaskTile(item: TaskWithWebViews, onClick: () -> Unit, modifier: Modi
     }
 }
 
-/** TODO: 파비콘·업로드 이미지 아이콘은 작업 등록 마법사에서 함께 붙인다. 지금은 색 아이콘만 그린다. */
+/** 작업 아이콘: 올린 이미지가 있으면 그 이미지, 아니면 이름 첫 글자와 색. (파비콘은 아직 없다.) */
 @Composable
 internal fun TaskIcon(task: TaskEntity) {
+    val image = rememberTaskIconBitmap(if (task.iconKind == IconKind.IMAGE) task.iconImageFile else null)
     val color = TaskIconColors.get(task.iconColor)
     Surface(shape = CircleShape, color = color.background, modifier = Modifier.size(Sizes.railItem)) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = task.title.firstOrNull()?.toString().orEmpty(),
-                style = MaterialTheme.typography.titleMedium,
-                color = color.content,
+        if (image != null) {
+            Image(
+                bitmap = image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
+        } else {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = task.title.firstOrNull()?.toString().orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = color.content,
+                )
+            }
         }
     }
 }

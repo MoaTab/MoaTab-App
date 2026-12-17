@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.local.TaskWithWebViews
+import com.moatab.app.icon.TaskIconStore
 import com.moatab.app.ui.home.QUICK_MAX
 import com.moatab.app.ui.home.nextQuickSlot
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,6 +29,7 @@ data class TaskListUiState(
 @HiltViewModel
 class TaskListViewModel @Inject constructor(
     private val repository: TaskRepository,
+    private val iconStore: TaskIconStore,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(TaskFilter.ALL)
@@ -67,6 +69,9 @@ class TaskListViewModel @Inject constructor(
     }
 
     fun delete(item: TaskWithWebViews) {
-        viewModelScope.launch { repository.delete(item.task) }
+        viewModelScope.launch {
+            repository.delete(item.task)
+            iconStore.delete(item.task.iconImageFile)
+        }
     }
 }
