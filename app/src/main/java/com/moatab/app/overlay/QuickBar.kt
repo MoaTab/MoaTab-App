@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.moatab.app.R
 import com.moatab.app.data.local.TaskWithWebViews
+import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.ui.tasks.TaskIcon
 import com.moatab.app.ui.theme.OverlayColors
 import com.moatab.app.ui.theme.Sizes
@@ -44,7 +46,7 @@ internal fun railLabel(title: String): String = title.trim().take(RAIL_LABEL_MAX
  * 오버레이 퀵 작업 바(Navigation Rail). 화면 가장자리에 붙는 어두운 유리 알약.
  * 퀵 작업 원형 아이콘과 라벨을 세로로 나열하고, 실행 중인 작업은 주황 링.
  * 접으면 가장자리에 얇은 세로 막대만 남고, 실행 중이면 막대가 주황색이다.
- * 오른쪽 가장자리 기준 모양이다(좌/우 설정은 설정 화면을 만들 때 붙인다).
+ * [side] 로 왼쪽/오른쪽 가장자리 모양을 고른다.
  */
 @Composable
 internal fun QuickBar(
@@ -54,15 +56,17 @@ internal fun QuickBar(
     onToggleCollapsed: () -> Unit,
     onTaskClick: (TaskWithWebViews) -> Unit,
     modifier: Modifier = Modifier,
+    side: QuickBarSide = QuickBarSide.RIGHT,
 ) {
     if (collapsed) {
         CollapsedHandle(
             running = runningTaskIds.isNotEmpty(),
+            side = side,
             onClick = onToggleCollapsed,
             modifier = modifier,
         )
     } else {
-        ExpandedBar(tasks, runningTaskIds, onToggleCollapsed, onTaskClick, modifier)
+        ExpandedBar(tasks, runningTaskIds, side, onToggleCollapsed, onTaskClick, modifier)
     }
 }
 
@@ -70,6 +74,7 @@ internal fun QuickBar(
 private fun ExpandedBar(
     tasks: List<TaskWithWebViews>,
     runningTaskIds: Set<Long>,
+    side: QuickBarSide,
     onCollapse: () -> Unit,
     onTaskClick: (TaskWithWebViews) -> Unit,
     modifier: Modifier,
@@ -92,7 +97,11 @@ private fun ExpandedBar(
                     .clickable(onClick = onCollapse),
             ) {
                 Icon(
-                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    if (side == QuickBarSide.RIGHT) {
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight
+                    } else {
+                        Icons.AutoMirrored.Rounded.KeyboardArrowLeft
+                    },
                     contentDescription = stringResource(R.string.overlay_quickbar_collapse),
                     tint = OverlayColors.onGlassVariant,
                 )
@@ -142,9 +151,10 @@ private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -
 
 /** 접힌 상태: 가장자리의 얇은 세로 막대(터치 영역은 24dp). 드로어의 화살표 손잡이와 모양이 다르다. */
 @Composable
-private fun CollapsedHandle(running: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun CollapsedHandle(running: Boolean, side: QuickBarSide, onClick: () -> Unit, modifier: Modifier) {
+    val right = side == QuickBarSide.RIGHT
     Box(
-        contentAlignment = Alignment.CenterEnd,
+        contentAlignment = if (right) Alignment.CenterEnd else Alignment.CenterStart,
         modifier = modifier
             .width(24.dp)
             .height(96.dp)
@@ -156,7 +166,11 @@ private fun CollapsedHandle(running: Boolean, onClick: () -> Unit, modifier: Mod
                 .fillMaxHeight()
                 .background(
                     color = if (running) OverlayColors.railActive else OverlayColors.handle,
-                    shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp),
+                    shape = if (right) {
+                        RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)
+                    } else {
+                        RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
+                    },
                 ),
         )
     }

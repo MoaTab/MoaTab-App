@@ -25,6 +25,16 @@ internal class OverlayWindow(
         }
     }
 
+    /** 붙는 가장자리(gravity)를 바꾼다. */
+    fun setGravity(gravity: Int) {
+        params.gravity = gravity
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (_: IllegalArgumentException) {
+            // 이미 지워진 창이다.
+        }
+    }
+
     fun remove() {
         try {
             windowManager.removeViewImmediate(view)

@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -20,6 +21,13 @@ class SettingsRepository @Inject constructor(
     /** 첫 실행 온보딩을 마쳤는지. 마치면 다음 실행부터 온보딩을 건너뛴다. */
     val onboardingDone: Flow<Boolean> = dataStore.data.map { it[Keys.ONBOARDING_DONE] ?: false }
 
+    /** 퀵 작업 바가 붙는 화면 가장자리. 기본은 오른쪽. */
+    val quickBarSide: Flow<QuickBarSide> = dataStore.data.map { QuickBarSide.fromKey(it[Keys.QUICK_BAR_SIDE]) }
+
+    suspend fun setQuickBarSide(side: QuickBarSide) {
+        dataStore.edit { it[Keys.QUICK_BAR_SIDE] = side.key }
+    }
+
     suspend fun setOnboardingDone(done: Boolean) {
         dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
     }
@@ -31,5 +39,6 @@ class SettingsRepository @Inject constructor(
     private object Keys {
         val OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val QUICK_BAR_SIDE = stringPreferencesKey("quick_bar_side")
     }
 }

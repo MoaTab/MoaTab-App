@@ -48,6 +48,10 @@
     <string name="tab_tasks">작업</string>
     <string name="tab_settings">설정</string>
     <string name="settings_placeholder">준비 중이에요</string>
+    <string name="settings_quickbar_side">퀵 작업 바 위치</string>
+    <string name="settings_quickbar_side_desc">오버레이 퀵 작업 바가 붙는 화면 가장자리예요.</string>
+    <string name="settings_side_left">왼쪽</string>
+    <string name="settings_side_right">오른쪽</string>
 
     <!-- 작업 목록 -->
     <string name="task_filter_all">전체</string>

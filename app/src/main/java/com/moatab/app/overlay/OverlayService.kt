@@ -25,6 +25,7 @@ import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
+import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.ui.theme.MoaTabTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -47,6 +48,7 @@ class OverlayService : LifecycleService() {
     private val quickTasks = MutableStateFlow<List<TaskWithWebViews>>(emptyList())
     private val runningTaskIds = MutableStateFlow<Set<Long>>(emptySet())
     private val collapsed = MutableStateFlow(false)
+    private val barSide = MutableStateFlow(QuickBarSide.RIGHT)
 
     private var quickBar: OverlayWindow? = null
 
@@ -55,6 +57,12 @@ class OverlayService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        lifecycleScope.launch {
+            settings.quickBarSide.collect { side ->
+                barSide.value = side
+                quickBar?.setGravity(side.gravity())
+            }
+        }
         lifecycleScope.launch {
             taskRepository.observeTasks().collect { all ->
                 quickTasks.value = all.filter { it.task.quickSlot != null }.sortedBy { it.task.quickSlot }
@@ -103,7 +111,7 @@ class OverlayService : LifecycleService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = barSide.value.gravity()
         }
 
         return addOverlayWindow(params) {
@@ -111,7 +119,9 @@ class OverlayService : LifecycleService() {
                 val tasks by quickTasks.collectAsState()
                 val running by runningTaskIds.collectAsState()
                 val isCollapsed by collapsed.collectAsState()
+                val side by barSide.collectAsState()
                 QuickBar(
+                    side = side,
                     tasks = tasks,
                     runningTaskIds = running,
                     collapsed = isCollapsed,
@@ -213,6 +223,9 @@ class OverlayService : LifecycleService() {
         getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", url))
         Toast.makeText(this, R.string.overlay_link_copied, Toast.LENGTH_SHORT).show()
     }
+
+    private fun QuickBarSide.gravity(): Int =
+        (if (this == QuickBarSide.LEFT) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL
 
     private fun buildNotification(): Notification {
         val manager = getSystemService(NotificationManager::class.java)
