@@ -3,8 +3,12 @@ package com.moatab.app.overlay
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.view.Gravity
@@ -18,6 +22,8 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.moatab.app.R
 import com.moatab.app.data.TaskRepository
+import com.moatab.app.data.local.TaskType
+import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.ui.theme.MoaTabTheme
@@ -44,6 +50,9 @@ class OverlayService : LifecycleService() {
 
     private var quickBar: OverlayWindow? = null
 
+    /** 실행 중인 웹뷰 작업의 창들. 작업 id → (웹뷰 id → 창). */
+    private val webViewWindows = mutableMapOf<Long, MutableMap<Long, OverlayWindow>>()
+
     override fun onCreate() {
         super.onCreate()
         lifecycleScope.launch {
@@ -52,6 +61,7 @@ class OverlayService : LifecycleService() {
                 // 지워진 작업이 실행 중으로 남지 않게 한다.
                 val existing = all.map { it.task.id }.toSet()
                 runningTaskIds.update { it.intersect(existing) }
+                webViewWindows.keys.filter { it !in existing }.forEach(::closeTask)
             }
         }
     }
@@ -78,6 +88,7 @@ class OverlayService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        webViewWindows.keys.toList().forEach(::closeTask)
         quickBar?.remove()
         quickBar = null
         super.onDestroy()
@@ -112,12 +123,82 @@ class OverlayService : LifecycleService() {
     }
 
     /**
-     * TODO(다음 PR): 웹뷰 작업은 URL마다 오버레이 창을 띄우고, 화면 분할 작업은 앱 두 개를 나란히 실행한다.
-     * 지금은 실행 중 표시(주황 링)만 켜고 끈다.
+     * 웹뷰 작업은 URL마다 오버레이 창을 띄우고, 이미 실행 중이면 창을 모두 닫는다.
+     * TODO(다음 PR): 화면 분할 작업은 앱 두 개를 나란히 실행한다. 지금은 실행 중 표시(주황 링)만 켜고 끈다.
      */
     private fun onQuickTaskClick(item: TaskWithWebViews) {
         val id = item.task.id
-        runningTaskIds.update { if (id in it) it - id else it + id }
+        val running = id in runningTaskIds.value
+        if (item.task.type == TaskType.WEBVIEW) {
+            if (running) closeTask(id) else openTask(item)
+        }
+        runningTaskIds.update { if (running) it - id else it + id }
+    }
+
+    private fun openTask(item: TaskWithWebViews) {
+        if (!OverlayPermission.isGranted(this)) return
+        val windows = mutableMapOf<Long, OverlayWindow>()
+        webViewWindows[item.task.id] = windows
+        item.webViews.sortedBy { it.position }.forEach { webView ->
+            windows[webView.id] = showWebViewWindow(item.task.id, webView)
+        }
+    }
+
+    private fun closeTask(taskId: Long) {
+        webViewWindows.remove(taskId)?.values?.forEach { it.remove() }
+    }
+
+    private fun closeWebView(taskId: Long, webViewId: Long) {
+        val windows = webViewWindows[taskId] ?: return
+        windows.remove(webViewId)?.remove()
+        if (windows.isEmpty()) {
+            webViewWindows.remove(taskId)
+            runningTaskIds.update { it - taskId }
+        }
+    }
+
+    private fun showWebViewWindow(taskId: Long, webView: TaskWebViewEntity): OverlayWindow {
+        val bounds = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
+        val rect = windowRect(
+            webView.x, webView.y, webView.width, webView.height,
+            bounds.width(), bounds.height(),
+        )
+        val params = WindowManager.LayoutParams(
+            rect.width,
+            rect.height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            // 포커스는 받아서 웹 페이지의 입력창을 쓸 수 있게 하고, 창 바깥 터치는 아래 앱이 받는다.
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = rect.x
+            y = rect.y
+        }
+        return addOverlayWindow(params) {
+            MoaTabTheme {
+                WebViewPanel(
+                    url = webView.url,
+                    onOpenInBrowser = { openInBrowser(webView.url) },
+                    onCopyLink = { copyLink(webView.url) },
+                    onClose = { closeWebView(taskId, webView.id) },
+                )
+            }
+        }
+    }
+
+    private fun openInBrowser(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            // 브라우저가 없으면 할 수 있는 게 없다.
+        }
+    }
+
+    private fun copyLink(url: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("url", url))
+        Toast.makeText(this, R.string.overlay_link_copied, Toast.LENGTH_SHORT).show()
     }
 
     private fun buildNotification(): Notification {
