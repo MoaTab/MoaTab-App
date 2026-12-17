@@ -10,3 +10,7 @@ data object Main : NavKey
 /** 첫 실행 온보딩(소개 슬라이드 → 권한 → 제조사별 주의사항). */
 @Serializable
 data object Onboarding : NavKey
+
+/** 작업 만들기 마법사. */
+@Serializable
+data object TaskCreate : NavKey

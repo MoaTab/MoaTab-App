@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,9 +43,9 @@ import com.moatab.app.ui.theme.Spacing
 import com.moatab.app.ui.theme.TaskIconColors
 
 @Composable
-fun TaskListRoute(viewModel: TaskListViewModel = hiltViewModel()) {
+fun TaskListRoute(onCreateTask: () -> Unit, viewModel: TaskListViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TaskListScreen(state = state, onFilterChange = viewModel::setFilter)
+    TaskListScreen(state = state, onFilterChange = viewModel::setFilter, onCreateTask = onCreateTask)
 }
 
 /** 작업 목록: 필터(전체 / 웹뷰 / 화면 분할) + 작업 타일. 앱바는 없고 제목만 둔다. */
@@ -49,9 +53,11 @@ fun TaskListRoute(viewModel: TaskListViewModel = hiltViewModel()) {
 fun TaskListScreen(
     state: TaskListUiState,
     onFilterChange: (TaskFilter) -> Unit,
+    onCreateTask: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
         Text(
             text = stringResource(R.string.tab_tasks),
             style = MaterialTheme.typography.headlineMedium,
@@ -78,12 +84,22 @@ fun TaskListScreen(
             EmptyState(hasAnyTask = state.hasAnyTask)
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(horizontal = Spacing.s4, vertical = Spacing.s2),
+                contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s2),
             ) {
                 items(state.tasks, key = { it.task.id }) { TaskTile(it) }
             }
         }
+    }
+
+        ExtendedFloatingActionButton(
+            onClick = onCreateTask,
+            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+            text = { Text(stringResource(R.string.task_create_fab)) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(Spacing.s4),
+        )
     }
 }
 
@@ -244,6 +260,7 @@ private fun TaskListPreview() {
         TaskListScreen(
             state = TaskListUiState(tasks = previewTasks(), hasAnyTask = true),
             onFilterChange = {},
+            onCreateTask = {},
         )
     }
 }
@@ -251,5 +268,5 @@ private fun TaskListPreview() {
 @Preview(showBackground = true)
 @Composable
 private fun TaskListEmptyPreview() {
-    MoaTabTheme { TaskListScreen(state = TaskListUiState(), onFilterChange = {}) }
+    MoaTabTheme { TaskListScreen(state = TaskListUiState(), onFilterChange = {}, onCreateTask = {}) }
 }

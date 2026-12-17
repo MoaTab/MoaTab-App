@@ -35,7 +35,7 @@ private enum class MainTab(val labelRes: Int, val icon: ImageVector) {
 
 /** 하단 탭 3개: 홈 · 작업 목록 · 설정. */
 @Composable
-fun MainScreen() {
+fun MainScreen(onCreateTask: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     val colors = MaterialTheme.colorScheme
 
@@ -63,7 +63,7 @@ fun MainScreen() {
         Box(modifier = Modifier.padding(padding)) {
             when (tab) {
                 MainTab.HOME -> HomeRoute()
-                MainTab.TASKS -> TaskListRoute()
+                MainTab.TASKS -> TaskListRoute(onCreateTask = onCreateTask)
                 MainTab.SETTINGS -> SettingsScreen()
             }
         }
