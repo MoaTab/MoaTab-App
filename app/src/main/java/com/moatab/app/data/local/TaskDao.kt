@@ -28,6 +28,10 @@ abstract class TaskDao {
         return id
     }
 
+    /** 퀵 작업 슬롯 번호를 정하거나(null 이면 해제) 바꾼다. */
+    @Query("UPDATE tasks SET quickSlot = :slot WHERE id = :taskId")
+    abstract suspend fun setQuickSlot(taskId: Long, slot: Int?)
+
     @Delete
     abstract suspend fun delete(task: TaskEntity)
 }

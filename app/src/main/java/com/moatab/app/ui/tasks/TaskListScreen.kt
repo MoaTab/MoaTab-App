@@ -174,7 +174,7 @@ private fun TaskTile(item: TaskWithWebViews, modifier: Modifier = Modifier) {
 
 /** TODO: 파비콘·업로드 이미지 아이콘은 작업 등록 마법사에서 함께 붙인다. 지금은 색 아이콘만 그린다. */
 @Composable
-private fun TaskIcon(task: TaskEntity) {
+internal fun TaskIcon(task: TaskEntity) {
     val color = TaskIconColors.get(task.iconColor)
     Surface(shape = CircleShape, color = color.background, modifier = Modifier.size(Sizes.railItem)) {
         Box(contentAlignment = Alignment.Center) {
@@ -206,7 +206,7 @@ private fun TypeChip(type: TaskType) {
 
 /** 작업 설명은 입력받지 않고 자동으로 만든다. 웹뷰: URL · 표시 형태, 화면 분할: 위 앱 · 아래 앱. */
 @Composable
-private fun describe(item: TaskWithWebViews): String {
+internal fun describe(item: TaskWithWebViews): String {
     val task = item.task
     return when (task.type) {
         TaskType.WEBVIEW -> {
