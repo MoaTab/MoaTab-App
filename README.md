@@ -30,7 +30,7 @@ Android Studio(최신 안정판)로 열거나:
 ./gradlew assembleDebug
 ```
 
-minSdk 26 (오버레이 `TYPE_APPLICATION_OVERLAY`), compileSdk 37, JDK 17.
+minSdk 26 (오버레이 `TYPE_APPLICATION_OVERLAY`), compileSdk 37.2, JDK 17.
 
 ## 기여
 
