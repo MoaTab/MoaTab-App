@@ -3,10 +3,12 @@ package com.moatab.app.ui.taskcreate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.graphics.Bitmap
+import android.net.Uri
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.apps.InstalledAppsRepository
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.local.OverlayDisplay
+import com.moatab.app.icon.TaskIconStore
 import com.moatab.app.data.local.TaskType
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +25,7 @@ private const val ICON_PX = 144
 class TaskCreateViewModel @Inject constructor(
     private val repository: TaskRepository,
     private val installedApps: InstalledAppsRepository,
+    private val iconStore: TaskIconStore,
 ) : ViewModel() {
 
     private val _apps = MutableStateFlow<List<InstalledApp>>(emptyList())
@@ -93,6 +96,31 @@ class TaskCreateViewModel @Inject constructor(
 
     fun setIconColor(index: Int) = _draft.update { it.copy(iconColor = index) }
 
+    /** 고른 이미지를 내부 저장소에 복사해 아이콘으로 쓴다. 이전에 올린 이미지는 지운다. 읽지 못하면 그대로 둔다. */
+    fun setIconImage(uri: Uri) {
+        viewModelScope.launch {
+            val name = iconStore.saveFromUri(uri) ?: return@launch
+            val previous = _draft.value.iconImageFile
+            _draft.update { it.copy(iconImageFile = name) }
+            iconStore.delete(previous)
+        }
+    }
+
+    /** 올린 이미지를 빼고 색 아이콘으로 돌아간다. */
+    fun clearIconImage() {
+        val previous = _draft.value.iconImageFile
+        _draft.update { it.copy(iconImageFile = null) }
+        iconStore.delete(previous)
+    }
+
+    /** 저장하지 않고 나가면 올려 둔 이미지 파일을 지운다. */
+    override fun onCleared() {
+        if (!savedIcon) iconStore.delete(_draft.value.iconImageFile)
+        super.onCleared()
+    }
+
+    private var savedIcon = false
+
     /** 한 단계 뒤로. 첫 단계면 false 를 돌려줘서 마법사를 닫게 한다. */
     fun back(): Boolean {
         if (_draft.value.step <= 1) return false
@@ -107,6 +135,7 @@ class TaskCreateViewModel @Inject constructor(
         viewModelScope.launch {
             val (task, views) = current.toEntities(now = System.currentTimeMillis())
             repository.save(task, views)
+            savedIcon = true
             onSaved()
         }
     }
