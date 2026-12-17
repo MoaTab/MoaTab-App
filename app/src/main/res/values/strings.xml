@@ -42,4 +42,25 @@
     <string name="onboarding_note_xiaomi_body">앱 정보에서 “자동 시작”을 켜고, 배터리 절약을 “제한 없음”으로 바꿔 주세요.</string>
     <string name="onboarding_note_memory_title">메모리가 부족할 때</string>
     <string name="onboarding_note_memory_body">기기가 메모리를 확보하려고 오버레이를 종료할 수 있어요. 이때는 홈에서 전원 버튼을 다시 눌러 주세요.</string>
+
+    <!-- 하단 탭 -->
+    <string name="tab_home">홈</string>
+    <string name="tab_tasks">작업</string>
+    <string name="tab_settings">설정</string>
+    <string name="settings_placeholder">준비 중이에요</string>
+
+    <!-- 작업 목록 -->
+    <string name="task_filter_all">전체</string>
+    <string name="task_type_webview">웹뷰</string>
+    <string name="task_type_split">화면 분할</string>
+    <string name="task_empty_title">아직 만든 작업이 없어요</string>
+    <string name="task_empty_body">작업을 만들면 여기에 모여요</string>
+    <string name="task_empty_filtered_title">이 유형의 작업이 없어요</string>
+    <string name="task_desc_webview">%1$s · %2$s</string>
+    <string name="task_desc_webview_more">%1$s 외 %2$d개 · %3$s</string>
+    <string name="task_desc_split">%1$s · %2$s</string>
+    <string name="task_desc_unknown_app">앱</string>
+    <string name="overlay_display_bottom_sheet">바텀시트</string>
+    <string name="overlay_display_drawer">드로어</string>
+    <string name="overlay_display_popup">팝업</string>
 </resources>
