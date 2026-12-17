@@ -96,5 +96,11 @@
     <string name="quick_picker_empty_body">작업 탭에서 먼저 작업을 만들어 주세요.</string>
 
     <!-- 오버레이 -->
+    <string name="overlay_webview_more">더보기</string>
+    <string name="overlay_webview_close">닫기</string>
+    <string name="overlay_webview_reload">새로고침</string>
+    <string name="overlay_webview_open_browser">브라우저에서 열기</string>
+    <string name="overlay_webview_copy_link">링크 복사</string>
+    <string name="overlay_link_copied">링크를 복사했어요</string>
     <string name="overlay_quickbar_collapse">퀵 작업 바 접기</string>
 </resources>
