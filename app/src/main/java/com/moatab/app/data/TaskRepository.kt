@@ -17,5 +17,7 @@ class TaskRepository @Inject constructor(
     suspend fun save(task: TaskEntity, webViews: List<TaskWebViewEntity> = emptyList()): Long =
         dao.insert(task, webViews)
 
+    suspend fun setQuickSlot(taskId: Long, slot: Int?) = dao.setQuickSlot(taskId, slot)
+
     suspend fun delete(task: TaskEntity) = dao.delete(task)
 }

@@ -89,4 +89,9 @@
     <string name="task_create_icon_color">아이콘 색</string>
     <string name="task_create_icon_color_n">아이콘 색 %1$d</string>
     <string name="task_create_save">저장</string>
+
+    <!-- 퀵 작업 -->
+    <string name="quick_picker_title">퀵 작업에 추가</string>
+    <string name="quick_picker_empty_title">추가할 수 있는 작업이 없어요</string>
+    <string name="quick_picker_empty_body">작업 탭에서 먼저 작업을 만들어 주세요.</string>
 </resources>

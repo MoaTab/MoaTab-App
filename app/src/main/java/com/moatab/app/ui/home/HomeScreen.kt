@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Warning
@@ -24,6 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,6 +54,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val enabled by viewModel.overlayEnabled.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+    val quick by viewModel.quickState.collectAsStateWithLifecycle()
     val requestPermission = rememberPermissionRequester()
 
     // 설정 화면에서 돌아오면 권한 상태를 다시 읽어 배너를 갱신한다.
@@ -74,7 +77,8 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
             if (next) OverlayService.start(context) else OverlayService.stop(context)
         },
         onPermissionAction = requestPermission,
-        onAddQuickTask = { /* TODO: 작업 등록 마법사 */ },
+        quick = quick,
+        onPickQuickTask = viewModel::addQuickTask,
     )
 }
 
@@ -89,9 +93,12 @@ fun HomeScreen(
     permissions: PermissionState,
     onPowerClick: () -> Unit,
     onPermissionAction: (AppPermission) -> Unit,
-    onAddQuickTask: () -> Unit,
+    quick: QuickState,
+    onPickQuickTask: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showPicker by rememberSaveable { mutableStateOf(false) }
+
     // 하단 탭이 있는 MainScreen 안에 놓이므로 시스템 인셋은 바깥 Scaffold 가 처리한다.
     Scaffold(
         modifier = modifier,
@@ -131,14 +138,24 @@ fun HomeScreen(
                 }
             }
 
-            LazyRow(
+            QuickRail(
+                tasks = quick.tasks,
+                canAdd = quick.canAdd,
+                onAddClick = { showPicker = true },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(bottom = Spacing.s8),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally),
-            ) {
-                item { AddQuickChip(onClick = onAddQuickTask) }
+                    .padding(bottom = Spacing.s6),
+            )
+
+            if (showPicker) {
+                QuickTaskPickerSheet(
+                    candidates = quick.candidates,
+                    onPick = {
+                        onPickQuickTask(it)
+                        showPicker = false
+                    },
+                    onDismiss = { showPicker = false },
+                )
             }
         }
     }
@@ -205,44 +222,6 @@ private fun PowerButton(on: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 빈 퀵 작업 슬롯 '추가'. 캡슐 카드 폭 = 원형 아이콘 폭, 제목만 표시. */
-@Composable
-private fun AddQuickChip(onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = colors.surfaceContainer,
-        modifier = Modifier.width(Sizes.quickSlot),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = Spacing.s3),
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = colors.surfaceContainerHighest,
-                modifier = Modifier.size(Sizes.railItem),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_add),
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
-                    )
-                }
-            }
-            Spacer(Modifier.height(Spacing.s1))
-            Text(
-                text = stringResource(R.string.home_quick_add),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
-                maxLines = 2,
-            )
-        }
-    }
-}
-
 @Preview(showBackground = true)
 @Composable
 private fun HomeOffPreview() {
@@ -251,7 +230,8 @@ private fun HomeOffPreview() {
             permissions = PermissionState(overlay = false, notification = false, batteryExempt = true),
             onPowerClick = {},
             onPermissionAction = {},
-            onAddQuickTask = {},
+            quick = QuickState(),
+            onPickQuickTask = {},
         ) }
 }
 
@@ -263,6 +243,7 @@ private fun HomeOnDarkPreview() {
             permissions = PermissionState(overlay = true, notification = true, batteryExempt = true),
             onPowerClick = {},
             onPermissionAction = {},
-            onAddQuickTask = {},
+            quick = QuickState(),
+            onPickQuickTask = {},
         ) }
 }
