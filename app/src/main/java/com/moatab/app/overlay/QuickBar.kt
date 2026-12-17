@@ -38,7 +38,7 @@ import com.moatab.app.ui.theme.Spacing
 /** 레일 아이콘 아래에 쓰는 짧은 라벨(최대 4자). */
 internal const val RAIL_LABEL_MAX = 4
 
-internal fun railLabel(title: String): String = title.trim().take(RAIL_LABEL_MAX)
+internal fun railLabel(title: String): String = title.trim().take(RAIL_LABEL_MAX).trimEnd()
 
 /**
  * 오버레이 퀵 작업 바(Navigation Rail). 화면 가장자리에 붙는 어두운 유리 알약.

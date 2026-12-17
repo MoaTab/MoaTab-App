@@ -7,7 +7,8 @@ class QuickBarLogicTest {
 
     @Test
     fun railLabel_keepsAtMostFourCharacters() {
-        assertEquals("유튜브 쇼", railLabel("유튜브 쇼츠"))
+        assertEquals("유튜브", railLabel("유튜브 쇼츠"))
+        assertEquals("가나다라", railLabel("가나다라마"))
         assertEquals("게임", railLabel("게임"))
     }
 
