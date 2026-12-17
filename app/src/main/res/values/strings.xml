@@ -50,6 +50,14 @@
     <string name="settings_placeholder">준비 중이에요</string>
     <string name="settings_quickbar_side">퀵 작업 바 위치</string>
     <string name="settings_quickbar_side_desc">오버레이 퀵 작업 바가 붙는 화면 가장자리예요.</string>
+    <string name="split_service_label">MoaTab 화면 분할</string>
+    <string name="split_service_description">화면 분할 작업을 실행할 때 시스템의 화면 분할 기능만 켜요. 화면 내용은 읽지 않아요.</string>
+    <string name="settings_split_title">화면 분할 실행</string>
+    <string name="settings_split_desc">화면 분할 작업을 실행하려면 접근성에서 “MoaTab 화면 분할”을 켜야 해요. 화면 내용은 읽지 않고, 시스템의 화면 분할 기능만 호출해요.</string>
+    <string name="settings_split_open">접근성 설정 열기</string>
+    <string name="split_need_service">접근성에서 “MoaTab 화면 분할”을 켜 주세요</string>
+    <string name="split_app_not_found">앱을 찾을 수 없어요: %1$s</string>
+    <string name="split_failed">화면 분할을 켜지 못했어요</string>
     <string name="settings_side_left">왼쪽</string>
     <string name="settings_side_right">오른쪽</string>
 

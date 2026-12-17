@@ -27,16 +27,19 @@ import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.SettingsRepository
+import com.moatab.app.split.SplitScreenService
 import com.moatab.app.ui.theme.MoaTabTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
  * 오버레이 창(퀵 작업 바 등)을 유지하는 포그라운드 서비스.
- * 지금은 퀵 작업 바만 띄우고, 작업을 눌렀을 때의 실제 실행(웹뷰 창, 화면 분할)은 다음 PR에서 붙인다.
+ * 퀵 작업 바와 웹뷰 창을 띄우고, 화면 분할 작업은 접근성 서비스로 분할을 켜서 실행한다.
  */
 @AndroidEntryPoint
 class OverlayService : LifecycleService() {
@@ -134,16 +137,62 @@ class OverlayService : LifecycleService() {
 
     /**
      * 웹뷰 작업은 URL마다 오버레이 창을 띄우고, 이미 실행 중이면 창을 모두 닫는다.
-     * TODO(다음 PR): 화면 분할 작업은 앱 두 개를 나란히 실행한다. 지금은 실행 중 표시(주황 링)만 켜고 끈다.
+     * 화면 분할 작업은 누를 때마다 새로 실행한다([launchSplit]).
      */
     private fun onQuickTaskClick(item: TaskWithWebViews) {
+        if (item.task.type == TaskType.SPLIT) {
+            launchSplit(item)
+            return
+        }
         val id = item.task.id
         val running = id in runningTaskIds.value
-        if (item.task.type == TaskType.WEBVIEW) {
-            if (running) closeTask(id) else openTask(item)
-        }
+        if (running) closeTask(id) else openTask(item)
         runningTaskIds.update { if (running) it - id else it + id }
     }
+
+    private var splitJob: Job? = null
+
+    /**
+     * 화면 분할 작업 실행: 위쪽 앱을 연 뒤 시스템 화면 분할을 켜고, 아래쪽 앱을 옆 칸(LAUNCH_ADJACENT)에 연다.
+     * 비율은 시스템이 정하므로 저장한 비율은 쓰지 못한다(기본 반반, 사용자가 경계선을 끌어 바꾼다).
+     * 오버레이 권한이 있어서 서비스에서도 액티비티를 열 수 있다.
+     */
+    private fun launchSplit(item: TaskWithWebViews) {
+        if (!SplitScreenService.isEnabled) {
+            toast(getString(R.string.split_need_service))
+            SplitScreenService.openAccessibilitySettings(this)
+            return
+        }
+        val top = item.task.splitTopPackage?.let(::launchIntentFor)
+        val bottom = item.task.splitBottomPackage?.let(::launchIntentFor)
+        if (top == null || bottom == null) {
+            val missing = if (top == null) item.task.splitTopLabel else item.task.splitBottomLabel
+            toast(getString(R.string.split_app_not_found, missing.orEmpty()))
+            return
+        }
+        splitJob?.cancel()
+        splitJob = lifecycleScope.launch {
+            startActivity(top.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            delay(SPLIT_STEP_DELAY_MS)
+            if (!SplitScreenService.toggleSplitScreen()) {
+                toast(getString(R.string.split_failed))
+                return@launch
+            }
+            delay(SPLIT_STEP_DELAY_MS)
+            startActivity(
+                bottom.addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                        Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT,
+                ),
+            )
+        }
+    }
+
+    private fun launchIntentFor(packageName: String): Intent? = packageManager.getLaunchIntentForPackage(packageName)
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
 
     private fun openTask(item: TaskWithWebViews) {
         if (!OverlayPermission.isGranted(this)) return
@@ -247,6 +296,7 @@ class OverlayService : LifecycleService() {
         private const val CHANNEL_ID = "overlay"
         private const val NOTIFICATION_ID = 1
         private const val MIN_WINDOW_DP = 160
+        private const val SPLIT_STEP_DELAY_MS = 800L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
