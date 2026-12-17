@@ -1,16 +1,34 @@
 package com.moatab.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.moatab.app.ui.home.HomeRoute
+import com.moatab.app.ui.onboarding.OnboardingRoute
 
 @Composable
-fun MoaTabNavHost() {
-    val backStack = rememberNavBackStack(Home)
+fun MoaTabNavHost(appViewModel: AppViewModel = hiltViewModel()) {
+    val onboardingDone by appViewModel.onboardingDone.collectAsStateWithLifecycle()
+
+    // 저장된 값을 읽은 첫 순간에만 시작 화면을 정한다. 온보딩을 마쳐 값이 바뀌어도 다시 정하지 않는다.
+    val start: NavKey? = remember(onboardingDone != null) {
+        onboardingDone?.let { done -> if (done) Home else Onboarding }
+    }
+
+    start?.let { MoaTabNavDisplay(it) }
+}
+
+@Composable
+private fun MoaTabNavDisplay(start: NavKey) {
+    val backStack = rememberNavBackStack(start)
 
     NavDisplay(
         backStack = backStack,
@@ -21,6 +39,14 @@ fun MoaTabNavHost() {
         ),
         entryProvider = entryProvider {
             entry<Home> { HomeRoute() }
+            entry<Onboarding> {
+                OnboardingRoute(
+                    onFinished = {
+                        backStack.add(Home)
+                        backStack.remove(Onboarding)
+                    },
+                )
+            }
         },
     )
 }
