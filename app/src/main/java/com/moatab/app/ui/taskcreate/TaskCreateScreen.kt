@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.apps.InstalledApp
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.ui.theme.Sizes
@@ -60,6 +62,7 @@ fun TaskCreateRoute(
     viewModel: TaskCreateViewModel = hiltViewModel(),
 ) {
     val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
 
     // 단계 사이에서는 한 단계 뒤로, 첫 단계에서는 마법사를 닫는다.
     BackHandler { if (!viewModel.back()) onClose() }
@@ -67,6 +70,12 @@ fun TaskCreateRoute(
     TaskCreateScreen(
         draft = draft,
         onBack = { if (!viewModel.back()) onClose() },
+        apps = apps,
+        loadIcon = viewModel::loadIcon,
+        onActiveSlot = viewModel::setActiveSlot,
+        onPickApp = viewModel::pickApp,
+        onConfirmApps = viewModel::confirmApps,
+        onRatioChange = viewModel::setSplitRatio,
         onSelectType = viewModel::selectType,
         onUrlChange = viewModel::setUrl,
         onAddUrl = viewModel::addUrl,
@@ -81,10 +90,16 @@ fun TaskCreateRoute(
     )
 }
 
-/** 작업 만들기 4단계: 유형 → 웹 주소 → 배치 → 이름·아이콘. 화면 분할 흐름은 다음 PR. */
+/** 작업 만들기 4단계. 웹뷰: 유형 → 웹 주소 → 배치 → 이름·아이콘. 화면 분할: 유형 → 앱 두 개 → 비율 → 이름·아이콘. */
 @Composable
 fun TaskCreateScreen(
     draft: TaskDraft,
+    apps: List<InstalledApp>,
+    loadIcon: suspend (String) -> Bitmap?,
+    onActiveSlot: (SplitSlot) -> Unit,
+    onPickApp: (InstalledApp) -> Unit,
+    onConfirmApps: () -> Unit,
+    onRatioChange: (Float) -> Unit,
     onBack: () -> Unit,
     onSelectType: (TaskType) -> Unit,
     onUrlChange: (Int, String) -> Unit,
@@ -111,8 +126,16 @@ fun TaskCreateScreen(
         ) {
             when (draft.step) {
                 1 -> TypeStep(onSelectType)
-                2 -> UrlStep(draft, onUrlChange, onAddUrl, onRemoveUrl, onConfirmUrls)
-                3 -> LayoutStep(draft, onDisplayChange, onSizeChange, onNextFromLayout)
+                2 -> if (draft.type == TaskType.SPLIT) {
+                    SplitAppStep(draft, apps, loadIcon, onActiveSlot, onPickApp, onConfirmApps)
+                } else {
+                    UrlStep(draft, onUrlChange, onAddUrl, onRemoveUrl, onConfirmUrls)
+                }
+                3 -> if (draft.type == TaskType.SPLIT) {
+                    SplitRatioStep(draft, onRatioChange, onNextFromLayout)
+                } else {
+                    LayoutStep(draft, onDisplayChange, onSizeChange, onNextFromLayout)
+                }
                 else -> NameStep(draft, onTitleChange, onIconColorChange, onSave)
             }
         }
@@ -152,7 +175,7 @@ private fun Header(step: Int, onBack: () -> Unit) {
 }
 
 @Composable
-private fun StepTitle(title: Int, subtitle: Int? = null) {
+internal fun StepTitle(title: Int, subtitle: Int? = null) {
     Column(modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s4)) {
         Text(
             text = stringResource(title),
@@ -182,12 +205,10 @@ private fun TypeStep(onSelect: (TaskType) -> Unit) {
                 body = R.string.task_create_type_webview_body,
                 onClick = { onSelect(TaskType.WEBVIEW) },
             )
-            // 화면 분할 흐름(앱 2개 선택, 비율)은 다음 PR에서 연다.
             TypeCard(
                 title = R.string.task_type_split,
                 body = R.string.task_create_type_split_body,
-                enabled = false,
-                onClick = {},
+                onClick = { onSelect(TaskType.SPLIT) },
             )
         }
     }
@@ -452,7 +473,7 @@ private fun ColorSwatch(index: Int, selected: Boolean, onClick: () -> Unit) {
 // ---- 공통 ----
 
 @Composable
-private fun BottomButton(text: Int, enabled: Boolean, onClick: () -> Unit) {
+internal fun BottomButton(text: Int, enabled: Boolean, onClick: () -> Unit) {
     Column {
         Button(
             onClick = onClick,

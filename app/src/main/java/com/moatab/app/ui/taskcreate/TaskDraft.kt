@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.apps.InstalledApp
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskEntity
@@ -12,6 +13,39 @@ const val MAX_WEBVIEWS = 3
 
 const val TITLE_MAX_LENGTH = 20
 
+/** 화면 분할 위쪽 앱 비율의 범위와 기본값. */
+const val MIN_SPLIT_RATIO = 0.3f
+const val MAX_SPLIT_RATIO = 0.7f
+const val DEFAULT_SPLIT_RATIO = 0.5f
+
+enum class SplitSlot { TOP, BOTTOM }
+
+/**
+ * 앱을 [slot] 칸에 넣는다. 같은 앱이 다른 칸에 있으면 두 칸을 맞바꾸고,
+ * 아니면 넣은 뒤 아직 비어 있는 칸(없으면 다른 칸)으로 선택을 옮긴다.
+ */
+fun TaskDraft.withSplitApp(slot: SplitSlot, app: InstalledApp): TaskDraft {
+    val other = if (slot == SplitSlot.TOP) splitBottom else splitTop
+    val current = if (slot == SplitSlot.TOP) splitTop else splitBottom
+    val nextTop: InstalledApp?
+    val nextBottom: InstalledApp?
+    if (other?.packageName == app.packageName) {
+        // 이미 다른 칸에 있다: 서로 바꾼다.
+        nextTop = if (slot == SplitSlot.TOP) app else current
+        nextBottom = if (slot == SplitSlot.TOP) current else app
+    } else {
+        nextTop = if (slot == SplitSlot.TOP) app else splitTop
+        nextBottom = if (slot == SplitSlot.BOTTOM) app else splitBottom
+    }
+    val otherSlot = if (slot == SplitSlot.TOP) SplitSlot.BOTTOM else SplitSlot.TOP
+    val otherEmpty = (if (otherSlot == SplitSlot.TOP) nextTop else nextBottom) == null
+    return copy(
+        splitTop = nextTop,
+        splitBottom = nextBottom,
+        splitActive = if (otherEmpty) otherSlot else slot,
+    )
+}
+
 /** 작업 만들기 마법사가 모으는 값. 마지막 단계에서 저장할 때만 DB 엔티티로 바꾼다. */
 data class TaskDraft(
     val step: Int = 1,
@@ -20,7 +54,14 @@ data class TaskDraft(
     val title: String = "",
     val iconColor: Int = 0,
     val saving: Boolean = false,
+    /** 화면 분할: 위·아래 앱, 지금 고르는 칸, 위쪽 앱이 차지하는 비율. */
+    val splitTop: InstalledApp? = null,
+    val splitBottom: InstalledApp? = null,
+    val splitActive: SplitSlot = SplitSlot.TOP,
+    val splitRatio: Float = DEFAULT_SPLIT_RATIO,
 ) {
+    val appsReady: Boolean get() = splitTop != null && splitBottom != null
+
     /** 비어 있지 않은 칸이 모두 올바른 주소이고, 하나 이상 있을 때 다음으로 갈 수 있다. */
     val urlsReady: Boolean
         get() {
@@ -77,8 +118,25 @@ fun normalizeUrl(input: String): String? {
     return if (host != null && host.contains('.') && !host.startsWith('.') && !host.endsWith('.')) withScheme else null
 }
 
-/** 저장용 엔티티로 바꾼다. 웹뷰 작업만 지원한다(화면 분할은 다음 PR). */
+/** 저장용 엔티티로 바꾼다. 화면 분할은 웹뷰 목록이 비어 있다. */
 fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
+    if (type == TaskType.SPLIT) {
+        val top = requireNotNull(splitTop) { "위쪽 앱이 없어요" }
+        val bottom = requireNotNull(splitBottom) { "아래쪽 앱이 없어요" }
+        val task = TaskEntity(
+            title = title.trim(),
+            type = TaskType.SPLIT,
+            iconKind = IconKind.COLOR,
+            iconColor = iconColor,
+            splitTopPackage = top.packageName,
+            splitTopLabel = top.label,
+            splitBottomPackage = bottom.packageName,
+            splitBottomLabel = bottom.label,
+            splitRatio = splitRatio.coerceIn(MIN_SPLIT_RATIO, MAX_SPLIT_RATIO),
+            createdAt = now,
+        )
+        return task to emptyList()
+    }
     val task = TaskEntity(
         title = title.trim(),
         type = TaskType.WEBVIEW,

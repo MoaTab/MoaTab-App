@@ -2,6 +2,9 @@ package com.moatab.app.ui.taskcreate
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.graphics.Bitmap
+import com.moatab.app.apps.InstalledApp
+import com.moatab.app.apps.InstalledAppsRepository
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskType
@@ -14,17 +17,47 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private const val LAST_STEP = 4
+private const val ICON_PX = 144
 
 @HiltViewModel
 class TaskCreateViewModel @Inject constructor(
     private val repository: TaskRepository,
+    private val installedApps: InstalledAppsRepository,
 ) : ViewModel() {
+
+    private val _apps = MutableStateFlow<List<InstalledApp>>(emptyList())
+    val apps: StateFlow<List<InstalledApp>> = _apps.asStateFlow()
+
+    init {
+        viewModelScope.launch { _apps.value = installedApps.load() }
+    }
+
+    /** 앱 선택 격자에서 쓰는 아이콘. */
+    suspend fun loadIcon(packageName: String): Bitmap? = installedApps.icon(packageName, ICON_PX)
 
     private val _draft = MutableStateFlow(TaskDraft())
     val draft: StateFlow<TaskDraft> = _draft.asStateFlow()
 
     /** 1단계: 유형을 고르면 바로 다음 단계로 간다. */
     fun selectType(type: TaskType) = _draft.update { it.copy(type = type, step = 2) }
+
+    // 2단계(화면 분할): 앱 두 개
+    fun setActiveSlot(slot: SplitSlot) = _draft.update { it.copy(splitActive = slot) }
+
+    fun pickApp(app: InstalledApp) = _draft.update { it.withSplitApp(it.splitActive, app) }
+
+    /** 3단계로. 이름이 비어 있으면 두 앱 이름으로 기본 이름을 채운다. */
+    fun confirmApps() = _draft.update { draft ->
+        val top = draft.splitTop
+        val bottom = draft.splitBottom
+        if (top == null || bottom == null) return@update draft
+        val title = draft.title.ifBlank { "${top.label} · ${bottom.label}".take(TITLE_MAX_LENGTH).trimEnd() }
+        draft.copy(title = title, step = 3)
+    }
+
+    fun setSplitRatio(ratio: Float) = _draft.update {
+        it.copy(splitRatio = ratio.coerceIn(MIN_SPLIT_RATIO, MAX_SPLIT_RATIO))
+    }
 
     // 2단계: 웹 주소
     fun setUrl(index: Int, url: String) = updateWebView(index) { it.copy(url = url) }
