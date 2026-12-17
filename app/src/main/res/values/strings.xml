@@ -37,9 +37,9 @@
     <string name="onboarding_notes_title">기기별 주의사항</string>
     <string name="onboarding_notes_body">제조사 절전 정책 때문에 오버레이가 꺼질 수 있어요. 기기에 맞게 확인해 주세요.</string>
     <string name="onboarding_note_samsung_title">삼성</string>
-    <string name="onboarding_note_samsung_body">설정 &gt; 배터리 &gt; 백그라운드 사용 제한에서 MoaTab을 '절전 예외 앱'에 넣어 주세요.</string>
+    <string name="onboarding_note_samsung_body">설정 &gt; 배터리 &gt; 백그라운드 사용 제한에서 MoaTab을 “절전 예외 앱”에 넣어 주세요.</string>
     <string name="onboarding_note_xiaomi_title">샤오미</string>
-    <string name="onboarding_note_xiaomi_body">앱 정보에서 '자동 시작'을 켜고, 배터리 절약을 '제한 없음'으로 바꿔 주세요.</string>
+    <string name="onboarding_note_xiaomi_body">앱 정보에서 “자동 시작”을 켜고, 배터리 절약을 “제한 없음”으로 바꿔 주세요.</string>
     <string name="onboarding_note_memory_title">메모리가 부족할 때</string>
     <string name="onboarding_note_memory_body">기기가 메모리를 확보하려고 오버레이를 종료할 수 있어요. 이때는 홈에서 전원 버튼을 다시 눌러 주세요.</string>
 </resources>
