@@ -32,6 +32,10 @@ abstract class TaskDao {
     @Query("UPDATE tasks SET quickSlot = :slot WHERE id = :taskId")
     abstract suspend fun setQuickSlot(taskId: Long, slot: Int?)
 
+    /** 이름과 아이콘 색을 바꾼다. */
+    @Query("UPDATE tasks SET title = :title, iconColor = :iconColor WHERE id = :taskId")
+    abstract suspend fun updateNameAndColor(taskId: Long, title: String, iconColor: Int)
+
     @Delete
     abstract suspend fun delete(task: TaskEntity)
 }

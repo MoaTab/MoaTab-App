@@ -456,7 +456,7 @@ private fun NameStep(
 }
 
 @Composable
-private fun ColorSwatch(index: Int, selected: Boolean, onClick: () -> Unit) {
+internal fun ColorSwatch(index: Int, selected: Boolean, onClick: () -> Unit) {
     val color = TaskIconColors.get(index)
     val description = stringResource(R.string.task_create_icon_color_n, index + 1)
     Surface(

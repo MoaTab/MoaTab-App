@@ -20,12 +20,14 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,6 +47,8 @@ import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.ui.home.QUICK_MAX
+import com.moatab.app.ui.taskcreate.ColorSwatch
+import com.moatab.app.ui.taskcreate.TITLE_MAX_LENGTH
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Sizes
 import com.moatab.app.ui.theme.Spacing
@@ -59,6 +63,7 @@ fun TaskListRoute(onCreateTask: () -> Unit, viewModel: TaskListViewModel = hiltV
         onCreateTask = onCreateTask,
         onToggleQuick = viewModel::toggleQuick,
         onDelete = viewModel::delete,
+        onEdit = viewModel::edit,
     )
 }
 
@@ -71,10 +76,13 @@ fun TaskListScreen(
     modifier: Modifier = Modifier,
     onToggleQuick: (TaskWithWebViews) -> Unit = {},
     onDelete: (TaskWithWebViews) -> Unit = {},
+    onEdit: (TaskWithWebViews, String, Int) -> Unit = { _, _, _ -> },
 ) {
     // 누른 작업의 id. 목록이 바뀌어도 같은 작업을 가리키게 id 로 들고 있는다.
     var selectedId by remember { mutableStateOf<Long?>(null) }
     var confirmDeleteId by remember { mutableStateOf<Long?>(null) }
+    var editId by remember { mutableStateOf<Long?>(null) }
+    val toEdit = state.tasks.firstOrNull { it.task.id == editId }
     val selected = state.tasks.firstOrNull { it.task.id == selectedId }
     val toDelete = state.tasks.firstOrNull { it.task.id == confirmDeleteId }
 
@@ -134,11 +142,25 @@ fun TaskListScreen(
                 onToggleQuick(selected)
                 selectedId = null
             },
+            onEdit = {
+                editId = selected.task.id
+                selectedId = null
+            },
             onDelete = {
                 confirmDeleteId = selected.task.id
                 selectedId = null
             },
             onDismiss = { selectedId = null },
+        )
+    }
+    if (toEdit != null) {
+        TaskEditDialog(
+            item = toEdit,
+            onSave = { title, color ->
+                onEdit(toEdit, title, color)
+                editId = null
+            },
+            onDismiss = { editId = null },
         )
     }
     if (toDelete != null) {
@@ -166,6 +188,7 @@ private fun TaskActionsSheet(
     item: TaskWithWebViews,
     quickFull: Boolean,
     onToggleQuick: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -194,6 +217,12 @@ private fun TaskActionsSheet(
                 onClick = onToggleQuick,
             )
             ActionRow(
+                label = stringResource(R.string.task_action_edit),
+                hint = null,
+                enabled = true,
+                onClick = onEdit,
+            )
+            ActionRow(
                 label = stringResource(R.string.task_action_delete),
                 hint = null,
                 enabled = true,
@@ -202,6 +231,45 @@ private fun TaskActionsSheet(
             )
         }
     }
+}
+
+/** 이름과 아이콘 색을 고치는 대화상자. 배치·주소·앱은 지우고 다시 만들어서 바꾼다. */
+@Composable
+private fun TaskEditDialog(item: TaskWithWebViews, onSave: (String, Int) -> Unit, onDismiss: () -> Unit) {
+    var title by remember { mutableStateOf(item.task.title) }
+    var color by remember { mutableIntStateOf(item.task.iconColor) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.task_edit_title)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(TITLE_MAX_LENGTH) },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.task_create_name_label)) },
+                    supportingText = { Text("${title.length}/$TITLE_MAX_LENGTH") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = stringResource(R.string.task_create_icon_color),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = Spacing.s3, bottom = Spacing.s2),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    repeat(TaskIconColors.COUNT) { index ->
+                        ColorSwatch(index = index, selected = index == color, onClick = { color = index })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(title, color) }, enabled = title.isNotBlank()) {
+                Text(stringResource(R.string.task_edit_save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.task_delete_cancel)) } },
+    )
 }
 
 @Composable
