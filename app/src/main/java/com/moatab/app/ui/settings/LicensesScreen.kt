@@ -12,9 +12,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import com.moatab.app.R
 import com.moatab.app.ui.theme.Spacing
@@ -40,6 +42,7 @@ fun LicensesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        LibrariesContainer(modifier = Modifier.fillMaxSize())
+        val libraries by produceLibraries(R.raw.aboutlibraries)
+        LibrariesContainer(libraries = libraries, modifier = Modifier.fillMaxSize())
     }
 }
