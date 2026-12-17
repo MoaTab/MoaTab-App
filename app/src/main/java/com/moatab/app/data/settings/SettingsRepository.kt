@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -32,12 +33,24 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
     }
 
+    /** 오버레이를 켠 시각(epoch millis). 꺼져 있으면 null. 홈의 실행 시간 표시에 쓴다. */
+    val overlayStartedAt: Flow<Long?> = dataStore.data.map { it[Keys.OVERLAY_STARTED_AT] }
+
     suspend fun setOverlayEnabled(enabled: Boolean) {
-        dataStore.edit { it[Keys.OVERLAY_ENABLED] = enabled }
+        dataStore.edit {
+            val wasEnabled = it[Keys.OVERLAY_ENABLED] ?: false
+            if (!enabled) {
+                it.remove(Keys.OVERLAY_STARTED_AT)
+            } else if (!wasEnabled || it[Keys.OVERLAY_STARTED_AT] == null) {
+                it[Keys.OVERLAY_STARTED_AT] = System.currentTimeMillis()
+            }
+            it[Keys.OVERLAY_ENABLED] = enabled
+        }
     }
 
     private object Keys {
         val OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
+        val OVERLAY_STARTED_AT = longPreferencesKey("overlay_started_at")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val QUICK_BAR_SIDE = stringPreferencesKey("quick_bar_side")
     }

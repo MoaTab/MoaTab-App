@@ -34,6 +34,9 @@ class HomeViewModel @Inject constructor(
     val overlayEnabled: StateFlow<Boolean> = settings.overlayEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val overlayStartedAt: StateFlow<Long?> = settings.overlayStartedAt
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val permissions: StateFlow<PermissionState> = permissionRepository.state
 
     fun refreshPermissions() = permissionRepository.refresh()

@@ -22,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +49,7 @@ import com.moatab.app.permission.rememberPermissionRequester
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Sizes
 import com.moatab.app.ui.theme.Spacing
+import kotlinx.coroutines.delay
 
 @Composable
 fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
@@ -55,6 +57,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
     val enabled by viewModel.overlayEnabled.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val quick by viewModel.quickState.collectAsStateWithLifecycle()
+    val startedAt by viewModel.overlayStartedAt.collectAsStateWithLifecycle()
     val requestPermission = rememberPermissionRequester()
 
     // 설정 화면에서 돌아오면 권한 상태를 다시 읽어 배너를 갱신한다.
@@ -79,6 +82,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
         onPermissionAction = requestPermission,
         quick = quick,
         onPickQuickTask = viewModel::addQuickTask,
+        startedAtMillis = startedAt,
     )
 }
 
@@ -96,6 +100,7 @@ fun HomeScreen(
     quick: QuickState,
     onPickQuickTask: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    startedAtMillis: Long? = null,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
 
@@ -124,6 +129,10 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
+                // 켜져 있을 때만 경과 시간을 보여주되, 자리는 늘 잡아 두어 전원 버튼 위치가 그대로이게 한다.
+                Box(modifier = Modifier.height(Spacing.s6), contentAlignment = Alignment.Center) {
+                    if (overlayEnabled && startedAtMillis != null) ElapsedTime(startedAtMillis)
+                }
             }
 
             Column(
@@ -246,4 +255,20 @@ private fun HomeOnDarkPreview() {
             quick = QuickState(),
             onPickQuickTask = {},
         ) }
+}
+
+/** 오버레이를 켠 뒤 지난 시간. 1초마다 갱신한다. */
+@Composable
+private fun ElapsedTime(startedAtMillis: Long) {
+    val now by produceState(initialValue = System.currentTimeMillis(), startedAtMillis) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(1_000)
+        }
+    }
+    Text(
+        text = formatElapsed(now - startedAtMillis),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
