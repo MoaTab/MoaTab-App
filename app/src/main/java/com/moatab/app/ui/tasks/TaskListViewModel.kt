@@ -59,6 +59,13 @@ class TaskListViewModel @Inject constructor(
         }
     }
 
+    /** 이름과 아이콘 색을 고친다. 이름이 비어 있으면 무시한다. */
+    fun edit(item: TaskWithWebViews, title: String, iconColor: Int) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch { repository.updateNameAndColor(item.task.id, trimmed, iconColor) }
+    }
+
     fun delete(item: TaskWithWebViews) {
         viewModelScope.launch { repository.delete(item.task) }
     }

@@ -19,5 +19,8 @@ class TaskRepository @Inject constructor(
 
     suspend fun setQuickSlot(taskId: Long, slot: Int?) = dao.setQuickSlot(taskId, slot)
 
+    suspend fun updateNameAndColor(taskId: Long, title: String, iconColor: Int) =
+        dao.updateNameAndColor(taskId, title, iconColor)
+
     suspend fun delete(task: TaskEntity) = dao.delete(task)
 }
