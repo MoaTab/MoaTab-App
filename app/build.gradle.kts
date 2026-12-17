@@ -66,6 +66,8 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    // 기본 아이콘(Icons.Rounded.*). 확장 세트는 크기가 커서 쓰지 않는다.
+    implementation(libs.compose.material.icons.core)
     debugImplementation(libs.compose.ui.tooling)
 
     implementation(libs.hilt.android)
