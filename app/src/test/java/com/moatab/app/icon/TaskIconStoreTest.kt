@@ -28,7 +28,7 @@ class TaskIconStoreTest {
     @Test
     fun sampleSize_halvesWhileLongSideStaysAtLeastTarget() {
         assertEquals(2, sampleSizeFor(2048, 1500, 1024))
-        assertEquals(4, sampleSizeFor(4000, 3000, 1024))
+        assertEquals(2, sampleSizeFor(4000, 3000, 1024))
         assertEquals(8, sampleSizeFor(8192, 6000, 1024))
     }
 }
