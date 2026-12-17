@@ -14,14 +14,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,6 +44,7 @@ import com.moatab.app.data.local.TaskEntity
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
+import com.moatab.app.ui.home.QUICK_MAX
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Sizes
 import com.moatab.app.ui.theme.Spacing
@@ -45,7 +53,13 @@ import com.moatab.app.ui.theme.TaskIconColors
 @Composable
 fun TaskListRoute(onCreateTask: () -> Unit, viewModel: TaskListViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TaskListScreen(state = state, onFilterChange = viewModel::setFilter, onCreateTask = onCreateTask)
+    TaskListScreen(
+        state = state,
+        onFilterChange = viewModel::setFilter,
+        onCreateTask = onCreateTask,
+        onToggleQuick = viewModel::toggleQuick,
+        onDelete = viewModel::delete,
+    )
 }
 
 /** 작업 목록: 필터(전체 / 웹뷰 / 화면 분할) + 작업 타일. 앱바는 없고 제목만 둔다. */
@@ -55,7 +69,15 @@ fun TaskListScreen(
     onFilterChange: (TaskFilter) -> Unit,
     onCreateTask: () -> Unit,
     modifier: Modifier = Modifier,
+    onToggleQuick: (TaskWithWebViews) -> Unit = {},
+    onDelete: (TaskWithWebViews) -> Unit = {},
 ) {
+    // 누른 작업의 id. 목록이 바뀌어도 같은 작업을 가리키게 id 로 들고 있는다.
+    var selectedId by remember { mutableStateOf<Long?>(null) }
+    var confirmDeleteId by remember { mutableStateOf<Long?>(null) }
+    val selected = state.tasks.firstOrNull { it.task.id == selectedId }
+    val toDelete = state.tasks.firstOrNull { it.task.id == confirmDeleteId }
+
     Box(modifier = modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
@@ -87,7 +109,9 @@ fun TaskListScreen(
                 contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, top = Spacing.s2, bottom = 88.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s2),
             ) {
-                items(state.tasks, key = { it.task.id }) { TaskTile(it) }
+                items(state.tasks, key = { it.task.id }) { item ->
+                    TaskTile(item, onClick = { selectedId = item.task.id })
+                }
             }
         }
     }
@@ -100,6 +124,110 @@ fun TaskListScreen(
                 .align(Alignment.BottomEnd)
                 .padding(Spacing.s4),
         )
+    }
+
+    if (selected != null) {
+        TaskActionsSheet(
+            item = selected,
+            quickFull = state.quickCount >= QUICK_MAX,
+            onToggleQuick = {
+                onToggleQuick(selected)
+                selectedId = null
+            },
+            onDelete = {
+                confirmDeleteId = selected.task.id
+                selectedId = null
+            },
+            onDismiss = { selectedId = null },
+        )
+    }
+    if (toDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteId = null },
+            title = { Text(stringResource(R.string.task_delete_title, toDelete.task.title)) },
+            text = { Text(stringResource(R.string.task_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(toDelete)
+                    confirmDeleteId = null
+                }) { Text(stringResource(R.string.task_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteId = null }) { Text(stringResource(R.string.task_delete_cancel)) }
+            },
+        )
+    }
+}
+
+/** 작업을 누르면 나오는 시트: 퀵 작업 넣기/빼기, 삭제. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TaskActionsSheet(
+    item: TaskWithWebViews,
+    quickFull: Boolean,
+    onToggleQuick: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val isQuick = item.task.quickSlot != null
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = Spacing.s4)
+                .padding(bottom = Spacing.s6),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+        ) {
+            Text(
+                text = item.task.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            ActionRow(
+                label = stringResource(
+                    if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
+                ),
+                hint = if (!isQuick && quickFull) stringResource(R.string.task_action_quick_full) else null,
+                enabled = isQuick || !quickFull,
+                onClick = onToggleQuick,
+            )
+            ActionRow(
+                label = stringResource(R.string.task_action_delete),
+                hint = null,
+                enabled = true,
+                destructive = true,
+                onClick = onDelete,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(label: String, hint: String?, enabled: Boolean, onClick: () -> Unit, destructive: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(Spacing.s4)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = when {
+                    !enabled -> colors.outline
+                    destructive -> colors.error
+                    else -> colors.onSurface
+                },
+            )
+            if (hint != null) {
+                Text(text = hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -135,9 +263,10 @@ private fun EmptyState(hasAnyTask: Boolean) {
 }
 
 @Composable
-private fun TaskTile(item: TaskWithWebViews, modifier: Modifier = Modifier) {
+private fun TaskTile(item: TaskWithWebViews, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
+        onClick = onClick,
         shape = MaterialTheme.shapes.medium,
         color = colors.surfaceContainer,
         modifier = modifier.fillMaxWidth(),
