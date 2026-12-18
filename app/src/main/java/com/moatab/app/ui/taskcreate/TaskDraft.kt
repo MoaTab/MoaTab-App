@@ -3,6 +3,7 @@ package com.moatab.app.ui.taskcreate
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
+import com.moatab.app.data.local.TaskGlyph
 import com.moatab.app.data.local.TaskEntity
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
@@ -53,8 +54,11 @@ data class TaskDraft(
     val webViews: List<WebViewDraft> = listOf(WebViewDraft()),
     val title: String = "",
     val iconColor: Int = 0,
-    /** 올린 아이콘 이미지의 내부 저장소 파일 이름. null 이면 색 아이콘. */
+    /** 올린 아이콘 이미지의 내부 저장소 파일 이름. [iconKind] 가 IMAGE 일 때만 쓴다. */
     val iconImageFile: String? = null,
+    /** 대표 아이콘 종류: COLOR = 첫 글자, IMAGE = 올린 이미지, GLYPH = 고른 그림([iconGlyph]). */
+    val iconKind: IconKind = IconKind.COLOR,
+    val iconGlyph: TaskGlyph? = null,
     val saving: Boolean = false,
     /** 화면 분할: 위·아래 앱, 지금 고르는 칸, 위쪽 앱이 차지하는 비율. */
     val splitTop: InstalledApp? = null,
@@ -72,7 +76,20 @@ data class TaskDraft(
         }
 
     val canSave: Boolean get() = title.isNotBlank() && !saving
+
+    /** 첫 글자 아이콘에 쓸 글자: 이름의 첫 글자, 없으면 주소(웹뷰)나 위쪽 앱(화면 분할)의 첫 글자. */
+    val iconLetter: String
+        get() {
+            val source = title.trim().ifEmpty {
+                if (type == TaskType.SPLIT) splitTop?.label.orEmpty()
+                else webViews.firstOrNull { it.url.isNotBlank() }?.url.orEmpty().removeUrlScheme()
+            }
+            return source.firstOrNull { it.isLetterOrDigit() }?.uppercase().orEmpty()
+        }
 }
+
+private fun String.removeUrlScheme(): String =
+    trim().removePrefix("https://").removePrefix("http://").removePrefix("www.").removePrefix("m.")
 
 data class WebViewDraft(
     val url: String = "",
@@ -120,6 +137,13 @@ fun normalizeUrl(input: String): String? {
     return if (host != null && host.contains('.') && !host.startsWith('.') && !host.endsWith('.')) withScheme else null
 }
 
+/** 이미지나 그림이 비어 있으면 첫 글자 아이콘으로 저장한다. */
+private fun TaskDraft.savedIconKind(): IconKind = when {
+    iconKind == IconKind.IMAGE && iconImageFile != null -> IconKind.IMAGE
+    iconKind == IconKind.GLYPH && iconGlyph != null -> IconKind.GLYPH
+    else -> IconKind.COLOR
+}
+
 /** 저장용 엔티티로 바꾼다. 화면 분할은 웹뷰 목록이 비어 있다. */
 fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
     if (type == TaskType.SPLIT) {
@@ -128,9 +152,10 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
         val task = TaskEntity(
             title = title.trim(),
             type = TaskType.SPLIT,
-            iconKind = if (iconImageFile != null) IconKind.IMAGE else IconKind.COLOR,
+            iconKind = savedIconKind(),
             iconColor = iconColor,
-            iconImageFile = iconImageFile,
+            iconImageFile = iconImageFile.takeIf { iconKind == IconKind.IMAGE },
+            iconGlyph = iconGlyph?.key.takeIf { iconKind == IconKind.GLYPH },
             splitTopPackage = top.packageName,
             splitTopLabel = top.label,
             splitBottomPackage = bottom.packageName,
@@ -143,9 +168,10 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
     val task = TaskEntity(
         title = title.trim(),
         type = TaskType.WEBVIEW,
-        iconKind = if (iconImageFile != null) IconKind.IMAGE else IconKind.COLOR,
+        iconKind = savedIconKind(),
         iconColor = iconColor,
-        iconImageFile = iconImageFile,
+        iconImageFile = iconImageFile.takeIf { iconKind == IconKind.IMAGE },
+        iconGlyph = iconGlyph?.key.takeIf { iconKind == IconKind.GLYPH },
         createdAt = now,
     )
     val views = webViews

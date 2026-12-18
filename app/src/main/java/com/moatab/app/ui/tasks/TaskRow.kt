@@ -66,6 +66,10 @@ internal fun TaskRow(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    /** 작업 만들기 미리보기처럼 이름이 아직 없을 때 대신 보여 줄 글자와 색. */
+    title: String = item.task.title,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    iconLetter: String? = null,
     menu: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -84,12 +88,12 @@ internal fun TaskRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TaskIcon(item.task, size = 56.dp)
+            TaskIcon(item.task, size = 56.dp, letter = iconLetter)
             Column(modifier = Modifier.weight(1f).padding(vertical = 10.dp)) {
                 Text(
-                    text = item.task.title,
+                    text = title,
                     style = RowTitle,
-                    color = colors.onSurface,
+                    color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
