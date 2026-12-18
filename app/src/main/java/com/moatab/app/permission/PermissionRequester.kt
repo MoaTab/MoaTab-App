@@ -47,12 +47,28 @@ fun rememberPermissionRequester(): (AppPermission) -> Unit {
                         )
                     }
 
-                // 목록 화면으로 보낸다. 직접 요청 팝업(REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)은
-                // 스토어 정책 심사 대상이라 쓰지 않는다.
-                AppPermission.BATTERY ->
-                    context.startActivitySafely(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                // 이 앱만 대상으로 하는 '배터리 최적화 제외' 요청 창을 띄운다.
+                // 설정의 최적화 목록에는 이 앱이 안 보이는 기기가 많아서, 목록으로 보내는 것은 대신하는 길이다.
+                // (스토어 정책: REQUEST_IGNORE_BATTERY_OPTIMIZATIONS 는 오버레이처럼 백그라운드 유지가
+                // 핵심 기능인 앱에 허용되며, 올릴 때 사용 목적을 신고해야 한다.)
+                AppPermission.BATTERY -> requestBatteryExemption(context)
             }
         }
+    }
+}
+
+private fun requestBatteryExemption(context: Context) {
+    val direct = Intent(
+        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        Uri.parse("package:${context.packageName}"),
+    )
+    try {
+        context.startActivity(direct)
+    } catch (_: ActivityNotFoundException) {
+        // 요청 창이 없는 기기: 최적화 목록 화면으로(그것도 없으면 앱 정보 화면으로).
+        context.startActivitySafely(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    } catch (_: SecurityException) {
+        context.startActivitySafely(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
     }
 }
 
