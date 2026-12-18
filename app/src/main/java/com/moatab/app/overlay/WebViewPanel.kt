@@ -10,12 +10,14 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -29,6 +31,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -112,13 +118,22 @@ internal fun WebViewPanel(
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().height(32.dp).padding(start = 12.dp),
+                Modifier.fillMaxWidth().height(40.dp).padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Icon(
+                    painterResource(R.drawable.ic_link),
+                    contentDescription = null,
+                    tint = OverlayColors.onGlassVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = displayUrl(url),
                     color = OverlayColors.onGlassVariant,
+                    fontFamily = FontFamily.Monospace,
                     fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -134,16 +149,16 @@ internal fun WebViewPanel(
                     Icon(
                         Icons.Rounded.MoreVert,
                         contentDescription = stringResource(R.string.overlay_webview_more),
-                        tint = OverlayColors.onGlass,
-                        modifier = Modifier.size(18.dp),
+                        tint = OverlayColors.onGlassVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 HeaderIcon(onClick = onClose) {
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.overlay_webview_close),
-                        tint = OverlayColors.onGlass,
-                        modifier = Modifier.size(18.dp),
+                        tint = OverlayColors.onGlassVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -189,24 +204,26 @@ internal fun WebViewPanel(
         }
 
         if (menuOpen) {
+            val menuShape = RoundedCornerShape(16.dp)
             Column(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 32.dp, end = 8.dp)
-                    .width(176.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(OverlayColors.glass)
-                    .border(1.dp, OverlayColors.glassBorder, RoundedCornerShape(8.dp)),
+                    .padding(top = 40.dp, end = 12.dp)
+                    .width(208.dp)
+                    .clip(menuShape)
+                    .background(Color(0xF52C2C2E))
+                    .border(1.dp, OverlayColors.glassBorder, menuShape)
+                    .padding(vertical = 8.dp),
             ) {
-                MenuItem(stringResource(R.string.overlay_webview_reload)) {
+                MenuItem(painterResource(R.drawable.ic_refresh), stringResource(R.string.overlay_webview_reload)) {
                     menuOpen = false
                     webView?.reload()
                 }
-                MenuItem(stringResource(R.string.overlay_webview_open_browser)) {
+                MenuItem(painterResource(R.drawable.ic_open_in_new), stringResource(R.string.overlay_webview_open_browser)) {
                     menuOpen = false
                     onOpenInBrowser()
                 }
-                MenuItem(stringResource(R.string.overlay_webview_copy_link)) {
+                MenuItem(painterResource(R.drawable.ic_content_copy), stringResource(R.string.overlay_webview_copy_link)) {
                     menuOpen = false
                     onCopyLink()
                 }
@@ -218,17 +235,19 @@ internal fun WebViewPanel(
 @Composable
 private fun HeaderIcon(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(32.dp).clickable(onClick = onClick),
+        Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
 @Composable
-private fun MenuItem(label: String, onClick: () -> Unit) {
-    Text(
-        text = label,
-        color = OverlayColors.onGlass,
-        fontSize = 14.sp,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-    )
+private fun MenuItem(icon: Painter, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = OverlayColors.onGlassVariant, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(text = label, color = OverlayColors.onGlass, fontSize = 14.sp)
+    }
 }
