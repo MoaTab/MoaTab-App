@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -374,10 +375,10 @@ private fun TaskTile(item: TaskWithWebViews, onClick: () -> Unit, modifier: Modi
 
 /** 작업 아이콘: 올린 이미지가 있으면 그 이미지, 아니면 이름 첫 글자와 색. (파비콘은 아직 없다.) */
 @Composable
-internal fun TaskIcon(task: TaskEntity) {
+internal fun TaskIcon(task: TaskEntity, size: Dp = Sizes.railItem) {
     val image = rememberTaskIconBitmap(if (task.iconKind == IconKind.IMAGE) task.iconImageFile else null)
     val color = TaskIconColors.get(task.iconColor)
-    Surface(shape = CircleShape, color = color.background, modifier = Modifier.size(Sizes.railItem)) {
+    Surface(shape = CircleShape, color = color.background, modifier = Modifier.size(size)) {
         if (image != null) {
             Image(
                 bitmap = image,
@@ -479,4 +480,18 @@ private fun TaskListPreview() {
 @Composable
 private fun TaskListEmptyPreview() {
     MoaTabTheme { TaskListScreen(state = TaskListUiState(), onFilterChange = {}, onCreateTask = {}) }
+}
+
+/** 홈 작업 목록의 한 줄 설명: 웹뷰는 첫 주소만, 화면 분할은 `앱 A + 앱 B`. */
+@Composable
+internal fun describeShort(item: TaskWithWebViews): String {
+    val task = item.task
+    return when (task.type) {
+        TaskType.WEBVIEW -> item.webViews.minByOrNull { it.position }?.let { displayUrl(it.url) }.orEmpty()
+        TaskType.SPLIT -> stringResource(
+            R.string.task_desc_split,
+            task.splitTopLabel ?: stringResource(R.string.task_desc_unknown_app),
+            task.splitBottomLabel ?: stringResource(R.string.task_desc_unknown_app),
+        )
+    }
 }

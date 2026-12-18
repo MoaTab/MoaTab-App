@@ -14,3 +14,9 @@ fun formatElapsed(elapsedMillis: Long): String {
         String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
     }
 }
+
+/** 머리줄·히어로에 쓰는 `hh:mm:ss`(항상 두 자리). 음수는 0 으로 본다. */
+fun formatElapsedClock(elapsedMillis: Long): String {
+    val total = (elapsedMillis / 1000).coerceAtLeast(0)
+    return String.format(Locale.ROOT, "%02d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+}

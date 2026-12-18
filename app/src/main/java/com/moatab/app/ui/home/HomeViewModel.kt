@@ -19,6 +19,8 @@ import javax.inject.Inject
 data class QuickState(
     /** 슬롯 번호 순서로 정렬된 퀵 작업. */
     val tasks: List<TaskWithWebViews> = emptyList(),
+    /** 퀵 작업 여부와 상관없이 모든 작업(홈 작업 목록용). */
+    val all: List<TaskWithWebViews> = emptyList(),
     /** 퀵 작업이 아닌 작업들(추가 목록에 보여준다). */
     val candidates: List<TaskWithWebViews> = emptyList(),
     val canAdd: Boolean = true,
@@ -46,6 +48,7 @@ class HomeViewModel @Inject constructor(
             val quick = all.filter { it.task.quickSlot != null }.sortedBy { it.task.quickSlot }
             QuickState(
                 tasks = quick,
+                all = all,
                 candidates = all.filter { it.task.quickSlot == null },
                 canAdd = quick.size < QUICK_MAX,
             )
@@ -60,6 +63,11 @@ class HomeViewModel @Inject constructor(
             val slot = nextQuickSlot(current.tasks.mapNotNull { it.task.quickSlot })
             taskRepository.setQuickSlot(taskId, slot)
         }
+    }
+
+    /** 작업을 퀵 작업에서 뺀다. */
+    fun removeQuickTask(taskId: Long) {
+        viewModelScope.launch { taskRepository.setQuickSlot(taskId, null) }
     }
 
     fun setOverlayEnabled(enabled: Boolean) {

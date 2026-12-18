@@ -1,7 +1,14 @@
 <resources>
     <string name="app_name">MoaTab</string>
-    <string name="home_status_on">오버레이가 켜져 있어요</string>
-    <string name="home_status_off">오버레이가 꺼져 있어요</string>
+    <string name="home_status_on">오버레이 켜짐</string>
+    <string name="home_status_off">오버레이 꺼짐</string>
+    <string name="home_sub_off">눌러서 다른 앱 위에 퀵 바 띄우기</string>
+    <string name="home_sub_on_running">%1$s 실행 중</string>
+    <string name="home_power_label_on">ON</string>
+    <string name="home_power_label_off">OFF</string>
+    <string name="home_quick_title">퀵 작업</string>
+    <string name="home_tasks_title">작업 목록</string>
+    <string name="home_task_more">%1$s 더보기</string>
     <string name="home_power_on">오버레이 켜기</string>
     <string name="home_power_off">오버레이 끄기</string>
     <string name="home_quick_add">추가</string>
@@ -22,7 +29,7 @@
     <string name="permission_open_settings">설정</string>
 
     <!-- 권한 상태 배너 -->
-    <string name="banner_overlay">다른 앱 위에 표시 권한이 필요해요</string>
+    <string name="banner_overlay">그리기 권한이 필요해요</string>
     <string name="banner_notification">알림 권한이 필요해요</string>
     <string name="banner_battery">배터리 최적화 제외가 필요해요</string>
 
@@ -53,7 +60,7 @@
 
     <!-- 하단 탭 -->
     <string name="tab_home">홈</string>
-    <string name="tab_tasks">작업</string>
+    <string name="tab_tasks">작업 목록</string>
     <string name="tab_settings">설정</string>
     <string name="settings_placeholder">준비 중이에요</string>
     <string name="settings_quickbar_side">퀵 작업 바 위치</string>
@@ -80,7 +87,7 @@
     <string name="task_empty_filtered_title">이 유형의 작업이 없어요</string>
     <string name="task_desc_webview">%1$s · %2$s</string>
     <string name="task_desc_webview_more">%1$s 외 %2$d개 · %3$s</string>
-    <string name="task_desc_split">%1$s · %2$s</string>
+    <string name="task_desc_split">%1$s + %2$s</string>
     <string name="task_desc_unknown_app">앱</string>
     <string name="overlay_display_bottom_sheet">바텀시트</string>
     <string name="overlay_display_drawer">드로어</string>
