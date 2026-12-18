@@ -22,6 +22,21 @@ const val DEFAULT_SPLIT_RATIO = 0.5f
 enum class SplitSlot { TOP, BOTTOM }
 
 /**
+ * 앱 격자에서 앱을 누를 때: 이미 고른 앱이면 빼고(아래 앱이 위로 올라온다),
+ * 아니면 먼저 비어 있는 칸(위 → 아래)에 넣는다. 둘 다 찼으면 그대로 둔다(최대 2개).
+ */
+fun TaskDraft.withToggledSplitApp(app: InstalledApp): TaskDraft = when {
+    splitTop?.packageName == app.packageName -> copy(splitTop = splitBottom, splitBottom = null)
+    splitBottom?.packageName == app.packageName -> copy(splitBottom = null)
+    splitTop == null -> copy(splitTop = app)
+    splitBottom == null -> copy(splitBottom = app)
+    else -> this
+}
+
+/** 위·아래 앱을 서로 바꾼다. 비율은 그대로(위 칸 비율이 새 위 앱의 비율이 된다). */
+fun TaskDraft.withSwappedSplitApps(): TaskDraft = copy(splitTop = splitBottom, splitBottom = splitTop)
+
+/**
  * 앱을 [slot] 칸에 넣는다. 같은 앱이 다른 칸에 있으면 두 칸을 맞바꾸고,
  * 아니면 넣은 뒤 아직 비어 있는 칸(없으면 다른 칸)으로 선택을 옮긴다.
  */

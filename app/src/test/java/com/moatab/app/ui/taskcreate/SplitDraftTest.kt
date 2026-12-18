@@ -63,3 +63,30 @@ class SplitDraftTest {
         assertTrue(views.isEmpty())
     }
 }
+
+class SplitToggleTest {
+    private val a = InstalledApp("a", "A")
+    private val b = InstalledApp("b", "B")
+    private val c = InstalledApp("c", "C")
+
+    @Test
+    fun toggle_fillsTopThenBottomAndIgnoresThird() {
+        val draft = TaskDraft().withToggledSplitApp(a).withToggledSplitApp(b).withToggledSplitApp(c)
+        assertEquals(a, draft.splitTop)
+        assertEquals(b, draft.splitBottom)
+    }
+
+    @Test
+    fun toggle_removingTopMovesBottomUp() {
+        val draft = TaskDraft().withToggledSplitApp(a).withToggledSplitApp(b).withToggledSplitApp(a)
+        assertEquals(b, draft.splitTop)
+        assertNull(draft.splitBottom)
+    }
+
+    @Test
+    fun swap_exchangesTopAndBottom() {
+        val draft = TaskDraft().withToggledSplitApp(a).withToggledSplitApp(b).withSwappedSplitApps()
+        assertEquals(b, draft.splitTop)
+        assertEquals(a, draft.splitBottom)
+    }
+}
