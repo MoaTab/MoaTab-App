@@ -29,6 +29,34 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.QUICK_BAR_SIDE] = side.key }
     }
 
+    /** 화면 테마(시스템/라이트/다크). */
+    val themeMode: Flow<ThemeMode> = dataStore.data.map { ThemeMode.fromKey(it[Keys.THEME_MODE]) }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[Keys.THEME_MODE] = mode.key }
+    }
+
+    /** 부팅 시 오버레이 자동 시작. 저장만 하고 실제 동작은 아직 없다. */
+    val bootStart: Flow<Boolean> = dataStore.data.map { it[Keys.BOOT_START] ?: false }
+
+    suspend fun setBootStart(value: Boolean) {
+        dataStore.edit { it[Keys.BOOT_START] = value }
+    }
+
+    /** 창이 가려져도 미디어 계속 재생. 기본 켜짐. 저장만 하고 실제 동작은 아직 없다. */
+    val keepMedia: Flow<Boolean> = dataStore.data.map { it[Keys.KEEP_MEDIA] ?: true }
+
+    suspend fun setKeepMedia(value: Boolean) {
+        dataStore.edit { it[Keys.KEEP_MEDIA] = value }
+    }
+
+    /** 데스크톱 웹 모드로 불러오기. 저장만 하고 실제 동작은 아직 없다. */
+    val desktopMode: Flow<Boolean> = dataStore.data.map { it[Keys.DESKTOP_MODE] ?: false }
+
+    suspend fun setDesktopMode(value: Boolean) {
+        dataStore.edit { it[Keys.DESKTOP_MODE] = value }
+    }
+
     suspend fun setOnboardingDone(done: Boolean) {
         dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
     }
@@ -53,5 +81,9 @@ class SettingsRepository @Inject constructor(
         val OVERLAY_STARTED_AT = longPreferencesKey("overlay_started_at")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val QUICK_BAR_SIDE = stringPreferencesKey("quick_bar_side")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val BOOT_START = booleanPreferencesKey("boot_start")
+        val KEEP_MEDIA = booleanPreferencesKey("keep_media")
+        val DESKTOP_MODE = booleanPreferencesKey("desktop_mode")
     }
 }
