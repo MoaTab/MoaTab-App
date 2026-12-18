@@ -36,7 +36,7 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.THEME_MODE] = mode.key }
     }
 
-    /** 부팅 시 오버레이 자동 시작. 저장만 하고 실제 동작은 아직 없다. */
+    /** 부팅 시 오버레이 자동 시작. BootReceiver 가 읽는다. */
     val bootStart: Flow<Boolean> = dataStore.data.map { it[Keys.BOOT_START] ?: false }
 
     suspend fun setBootStart(value: Boolean) {
