@@ -91,3 +91,42 @@ class TaskDraftTest {
         const val EPS = 1e-6f
     }
 }
+
+class TaskDraftIconTest {
+    private fun webDraft(url: String = "m.youtube.com/shorts") = TaskDraft(
+        type = com.moatab.app.data.local.TaskType.WEBVIEW,
+        title = "쇼츠",
+        webViews = listOf(WebViewDraft(url = url)),
+    )
+
+    @org.junit.Test
+    fun glyphKind_isSavedWithItsKey() {
+        val draft = webDraft().copy(
+            iconKind = com.moatab.app.data.local.IconKind.GLYPH,
+            iconGlyph = com.moatab.app.data.local.TaskGlyph.MUSIC,
+        )
+        val (task, _) = draft.toEntities(now = 1)
+        org.junit.Assert.assertEquals(com.moatab.app.data.local.IconKind.GLYPH, task.iconKind)
+        org.junit.Assert.assertEquals("music", task.iconGlyph)
+    }
+
+    @org.junit.Test
+    fun imageKindWithoutFile_fallsBackToLetter() {
+        val draft = webDraft().copy(iconKind = com.moatab.app.data.local.IconKind.IMAGE, iconImageFile = null)
+        val (task, _) = draft.toEntities(now = 1)
+        org.junit.Assert.assertEquals(com.moatab.app.data.local.IconKind.COLOR, task.iconKind)
+    }
+
+    @org.junit.Test
+    fun unusedImageFile_isNotSavedWhenAnotherIconIsChosen() {
+        val draft = webDraft().copy(iconKind = com.moatab.app.data.local.IconKind.COLOR, iconImageFile = "a.png")
+        val (task, _) = draft.toEntities(now = 1)
+        org.junit.Assert.assertNull(task.iconImageFile)
+    }
+
+    @org.junit.Test
+    fun iconLetter_prefersTitleThenHost() {
+        org.junit.Assert.assertEquals("쇼", webDraft().iconLetter)
+        org.junit.Assert.assertEquals("Y", webDraft().copy(title = "").iconLetter)
+    }
+}

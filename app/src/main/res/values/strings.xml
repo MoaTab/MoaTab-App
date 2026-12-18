@@ -82,6 +82,7 @@
     <string name="task_filter_all">전체</string>
     <string name="task_type_webview">웹뷰</string>
     <string name="task_type_split">화면 분할</string>
+    <string name="task_type_webview_overlay">웹뷰 오버레이</string>
     <string name="task_empty_title">아직 만든 작업이 없어요</string>
     <string name="task_empty_body">작업을 만들면 여기에 모여요</string>
     <string name="task_empty_filtered_title">이 유형의 작업이 없어요</string>
@@ -95,6 +96,7 @@
 
     <!-- 작업 만들기 -->
     <string name="action_back">뒤로</string>
+    <string name="action_close">닫기</string>
     <string name="task_action_quick_add">퀵 작업에 넣기</string>
     <string name="task_action_quick_remove">퀵 작업에서 빼기</string>
     <string name="task_action_quick_full">퀵 작업이 가득 찼어요</string>
@@ -126,9 +128,9 @@
     <string name="task_desc_display_popup">팝업</string>
     <string name="task_create_header">작업 만들기 · %1$d/%2$d</string>
     <string name="task_create_type_title">어떤 작업을 만들까요?</string>
-    <string name="task_create_type_subtitle">유형을 고르면 바로 다음으로 넘어가요.</string>
-    <string name="task_create_type_webview_body">지금 보는 화면 위에 웹 화면을 띄워요.</string>
-    <string name="task_create_type_split_body">앱 두 개를 위아래로 나눠 한 번에 실행해요.</string>
+    <string name="task_create_type_subtitle">만들 작업의 유형을 선택해 주세요</string>
+    <string name="task_create_type_webview_body">유튜브 쇼츠나 웹 화면을 다른 앱 위에 띄워요</string>
+    <string name="task_create_type_split_body">타사 앱 2개를 화면 분할로 동시에 실행해요</string>
     <string name="task_create_coming_soon">곧 만들 거예요</string>
     <string name="task_create_url_title">웹 주소를 넣어 주세요</string>
     <string name="task_create_url_subtitle">주소마다 오버레이 창이 하나씩 떠요. 최대 3개까지 넣을 수 있어요.</string>
@@ -149,14 +151,19 @@
     <string name="task_split_ratio_title">화면을 어떻게 나눌까요?</string>
     <string name="task_split_ratio_subtitle">위쪽 앱이 차지하는 비율을 정해요.</string>
     <string name="task_split_ratio_value">위 %1$d%% · 아래 %2$d%%</string>
-    <string name="task_create_name_title">이름을 정해 주세요</string>
-    <string name="task_create_name_subtitle">설명은 자동으로 만들어져요.</string>
-    <string name="task_create_name_label">작업 이름</string>
+    <string name="task_create_name_title">작업 정보를 정해요</string>
+    <string name="task_create_name_subtitle">목록에 보일 아이콘과 이름을 정해요</string>
+    <string name="task_create_name_label">작업 제목</string>
     <string name="task_create_icon_color">아이콘 색</string>
     <string name="task_create_icon_image_pick">이미지 고르기</string>
     <string name="task_create_icon_image_clear">이미지 빼기</string>
     <string name="task_create_icon_color_n">아이콘 색 %1$d</string>
     <string name="task_create_save">저장</string>
+    <string name="task_create_save_task">작업 저장</string>
+    <string name="task_create_previous">이전</string>
+    <string name="task_create_name_hint">작업 이름을 입력해 주세요</string>
+    <string name="task_create_name_placeholder_row">작업 제목</string>
+    <string name="task_create_icon_title">대표 아이콘</string>
 
     <!-- 퀵 작업 -->
     <string name="quick_picker_title">퀵 작업에 추가</string>

@@ -7,7 +7,10 @@ import android.net.Uri
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.apps.InstalledAppsRepository
 import com.moatab.app.data.TaskRepository
+import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
+import com.moatab.app.data.local.TaskGlyph
+import com.moatab.app.ui.theme.TaskIconColors
 import com.moatab.app.icon.TaskIconStore
 import com.moatab.app.data.local.TaskType
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -41,8 +44,11 @@ class TaskCreateViewModel @Inject constructor(
     private val _draft = MutableStateFlow(TaskDraft())
     val draft: StateFlow<TaskDraft> = _draft.asStateFlow()
 
-    /** 1단계: 유형을 고르면 바로 다음 단계로 간다. */
-    fun selectType(type: TaskType) = _draft.update { it.copy(type = type, step = 2) }
+    /** 1단계: 유형을 고른다(카드를 누르면 표시만 바뀌고, '다음'을 눌러야 넘어간다). */
+    fun selectType(type: TaskType) = _draft.update { it.copy(type = type) }
+
+    /** 1단계 → 2단계. 유형을 고르지 않았으면 가지 않는다. */
+    fun confirmType() = _draft.update { if (it.type == null) it else it.copy(step = 2) }
 
     // 2단계(화면 분할): 앱 두 개
     fun setActiveSlot(slot: SplitSlot) = _draft.update { it.copy(splitActive = slot) }
@@ -55,7 +61,15 @@ class TaskCreateViewModel @Inject constructor(
         val bottom = draft.splitBottom
         if (top == null || bottom == null) return@update draft
         val title = draft.title.ifBlank { "${top.label} · ${bottom.label}".take(TITLE_MAX_LENGTH).trimEnd() }
-        draft.copy(title = title, step = 3)
+        // 화면 분할의 기본 아이콘은 청록 바탕의 두 칸 그림(목록 디자인과 같다).
+        val default = draft.iconKind == IconKind.COLOR && draft.iconGlyph == null && draft.iconColor == 0
+        draft.copy(
+            title = title,
+            step = 3,
+            iconKind = if (default) IconKind.GLYPH else draft.iconKind,
+            iconGlyph = if (default) TaskGlyph.COLUMNS else draft.iconGlyph,
+            iconColor = if (default) TaskIconColors.SPLIT_DEFAULT else draft.iconColor,
+        )
     }
 
     fun setSplitRatio(ratio: Float) = _draft.update {
@@ -96,12 +110,21 @@ class TaskCreateViewModel @Inject constructor(
 
     fun setIconColor(index: Int) = _draft.update { it.copy(iconColor = index) }
 
+    /** 첫 글자 아이콘으로 되돌린다. */
+    fun selectIconLetter() = _draft.update { it.copy(iconKind = IconKind.COLOR, iconGlyph = null) }
+
+    /** 고른 그림을 아이콘으로 쓴다. */
+    fun selectIconGlyph(glyph: TaskGlyph) = _draft.update { it.copy(iconKind = IconKind.GLYPH, iconGlyph = glyph) }
+
+    /** 이미 올려 둔 이미지를 다시 아이콘으로 쓴다. */
+    fun selectIconImage() = _draft.update { if (it.iconImageFile == null) it else it.copy(iconKind = IconKind.IMAGE) }
+
     /** 고른 이미지를 내부 저장소에 복사해 아이콘으로 쓴다. 이전에 올린 이미지는 지운다. 읽지 못하면 그대로 둔다. */
     fun setIconImage(uri: Uri) {
         viewModelScope.launch {
             val name = iconStore.saveFromUri(uri) ?: return@launch
             val previous = _draft.value.iconImageFile
-            _draft.update { it.copy(iconImageFile = name) }
+            _draft.update { it.copy(iconImageFile = name, iconKind = IconKind.IMAGE) }
             iconStore.delete(previous)
         }
     }
@@ -109,7 +132,7 @@ class TaskCreateViewModel @Inject constructor(
     /** 올린 이미지를 빼고 색 아이콘으로 돌아간다. */
     fun clearIconImage() {
         val previous = _draft.value.iconImageFile
-        _draft.update { it.copy(iconImageFile = null) }
+        _draft.update { it.copy(iconImageFile = null, iconKind = IconKind.COLOR) }
         iconStore.delete(previous)
     }
 
@@ -135,6 +158,8 @@ class TaskCreateViewModel @Inject constructor(
         viewModelScope.launch {
             val (task, views) = current.toEntities(now = System.currentTimeMillis())
             repository.save(task, views)
+            // 이미지를 올렸다가 다른 아이콘을 골랐다면 안 쓰는 파일은 지운다.
+            if (task.iconImageFile == null) iconStore.delete(current.iconImageFile)
             savedIcon = true
             onSaved()
         }

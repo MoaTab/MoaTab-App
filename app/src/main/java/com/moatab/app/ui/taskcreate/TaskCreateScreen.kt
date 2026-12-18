@@ -55,13 +55,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.data.local.OverlayDisplay
+import com.moatab.app.data.local.TaskGlyph
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.ui.tasks.rememberTaskIconBitmap
 import com.moatab.app.ui.theme.Sizes
 import com.moatab.app.ui.theme.Spacing
 import com.moatab.app.ui.theme.TaskIconColors
 
-private const val STEP_COUNT = 4
+internal const val STEP_COUNT = 4
 
 @Composable
 fun TaskCreateRoute(
@@ -84,6 +85,7 @@ fun TaskCreateRoute(
         onConfirmApps = viewModel::confirmApps,
         onRatioChange = viewModel::setSplitRatio,
         onSelectType = viewModel::selectType,
+        onConfirmType = viewModel::confirmType,
         onUrlChange = viewModel::setUrl,
         onAddUrl = viewModel::addUrl,
         onRemoveUrl = viewModel::removeUrl,
@@ -93,8 +95,10 @@ fun TaskCreateRoute(
         onNextFromLayout = viewModel::nextStep,
         onTitleChange = viewModel::setTitle,
         onIconColorChange = viewModel::setIconColor,
+        onSelectIconLetter = viewModel::selectIconLetter,
+        onSelectIconGlyph = viewModel::selectIconGlyph,
+        onSelectIconImage = viewModel::selectIconImage,
         onPickIconImage = viewModel::setIconImage,
-        onClearIconImage = viewModel::clearIconImage,
         onSave = { viewModel.save(onSaved = onClose) },
     )
 }
@@ -111,6 +115,7 @@ fun TaskCreateScreen(
     onRatioChange: (Float) -> Unit,
     onBack: () -> Unit,
     onSelectType: (TaskType) -> Unit,
+    onConfirmType: () -> Unit,
     onUrlChange: (Int, String) -> Unit,
     onAddUrl: () -> Unit,
     onRemoveUrl: (Int) -> Unit,
@@ -120,23 +125,26 @@ fun TaskCreateScreen(
     onNextFromLayout: () -> Unit,
     onTitleChange: (String) -> Unit,
     onIconColorChange: (Int) -> Unit,
+    onSelectIconLetter: () -> Unit,
+    onSelectIconGlyph: (TaskGlyph) -> Unit,
+    onSelectIconImage: () -> Unit,
     onPickIconImage: (Uri) -> Unit,
-    onClearIconImage: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
         modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = { Header(step = draft.step, onBack = onBack) },
     ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = Spacing.s4),
+                .padding(horizontal = 20.dp),
         ) {
             when (draft.step) {
-                1 -> TypeStep(onSelectType)
+                1 -> TypeStep(draft.type, onSelectType, onConfirmType)
                 2 -> if (draft.type == TaskType.SPLIT) {
                     SplitAppStep(draft, apps, loadIcon, onActiveSlot, onPickApp, onConfirmApps)
                 } else {
@@ -147,112 +155,9 @@ fun TaskCreateScreen(
                 } else {
                     LayoutStep(draft, onDisplayChange, onSizeChange, onNextFromLayout)
                 }
-                else -> NameStep(draft, onTitleChange, onIconColorChange, onPickIconImage, onClearIconImage, onSave)
-            }
-        }
-    }
-}
-
-/** '← 작업 만들기 · N/4' 와 진행 막대. */
-@Composable
-private fun Header(step: Int, onBack: () -> Unit) {
-    Column(modifier = Modifier.padding(top = Spacing.s2)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s2),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.action_back),
-                )
-            }
-            Text(
-                text = stringResource(R.string.task_create_header, step, STEP_COUNT),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        LinearProgressIndicator(
-            progress = { step / STEP_COUNT.toFloat() },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-            trackColor = MaterialTheme.colorScheme.outlineVariant,
-        )
-    }
-}
-
-@Composable
-internal fun StepTitle(title: Int, subtitle: Int? = null) {
-    Column(modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s4)) {
-        Text(
-            text = stringResource(title),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (subtitle != null) {
-            Text(
-                text = stringResource(subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.s1),
-            )
-        }
-    }
-}
-
-// ---- 1단계: 유형 ----
-
-@Composable
-private fun TypeStep(onSelect: (TaskType) -> Unit) {
-    Column {
-        StepTitle(R.string.task_create_type_title, R.string.task_create_type_subtitle)
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-            TypeCard(
-                title = R.string.task_type_webview,
-                body = R.string.task_create_type_webview_body,
-                onClick = { onSelect(TaskType.WEBVIEW) },
-            )
-            TypeCard(
-                title = R.string.task_type_split,
-                body = R.string.task_create_type_split_body,
-                onClick = { onSelect(TaskType.SPLIT) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun TypeCard(title: Int, body: Int, onClick: () -> Unit, enabled: Boolean = true) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        color = colors.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(Spacing.s4)) {
-            Text(
-                text = stringResource(title),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.s1),
-            )
-            if (!enabled) {
-                Text(
-                    text = stringResource(R.string.task_create_coming_soon),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.outline,
-                    modifier = Modifier.padding(top = Spacing.s2),
+                else -> NameStep(
+                    draft, onTitleChange, onIconColorChange, onSelectIconLetter, onSelectIconGlyph,
+                    onSelectIconImage, onPickIconImage, onSave, onBack,
                 )
             }
         }
@@ -405,126 +310,4 @@ private fun OverlayDisplay.sizeLabelRes(): Int = when (this) {
     OverlayDisplay.BOTTOM_SHEET -> R.string.task_create_size_height
     OverlayDisplay.DRAWER -> R.string.task_create_size_width
     OverlayDisplay.POPUP -> R.string.task_create_size_both
-}
-
-// ---- 4단계: 이름·아이콘 ----
-
-@Composable
-private fun NameStep(
-    draft: TaskDraft,
-    onTitleChange: (String) -> Unit,
-    onIconColorChange: (Int) -> Unit,
-    onPickImage: (Uri) -> Unit,
-    onClearImage: () -> Unit,
-    onSave: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val preview = TaskIconColors.get(draft.iconColor)
-    val image = rememberTaskIconBitmap(draft.iconImageFile)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) onPickImage(uri)
-    }
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            StepTitle(R.string.task_create_name_title, R.string.task_create_name_subtitle)
-            Surface(
-                shape = CircleShape,
-                color = preview.background,
-                modifier = Modifier
-                    .size(72.dp)
-                    .align(Alignment.CenterHorizontally),
-            ) {
-                if (image != null) {
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = draft.title.trim().firstOrNull()?.toString().orEmpty(),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = preview.content,
-                        )
-                    }
-                }
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = Spacing.s2),
-            ) {
-                OutlinedButton(
-                    onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                ) { Text(stringResource(R.string.task_create_icon_image_pick)) }
-                if (draft.iconImageFile != null) {
-                    OutlinedButton(onClick = onClearImage) {
-                        Text(stringResource(R.string.task_create_icon_image_clear))
-                    }
-                }
-            }
-            OutlinedTextField(
-                value = draft.title,
-                onValueChange = onTitleChange,
-                singleLine = true,
-                label = { Text(stringResource(R.string.task_create_name_label)) },
-                supportingText = { Text("${draft.title.length}/$TITLE_MAX_LENGTH") },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = Spacing.s6),
-            )
-            Text(
-                text = stringResource(R.string.task_create_icon_color),
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.onSurface,
-                modifier = Modifier.padding(top = Spacing.s4, bottom = Spacing.s2),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                repeat(TaskIconColors.COUNT) { index ->
-                    ColorSwatch(index = index, selected = index == draft.iconColor, onClick = { onIconColorChange(index) })
-                }
-            }
-        }
-        BottomButton(text = R.string.task_create_save, enabled = draft.canSave, onClick = onSave)
-    }
-}
-
-@Composable
-internal fun ColorSwatch(index: Int, selected: Boolean, onClick: () -> Unit) {
-    val color = TaskIconColors.get(index)
-    val description = stringResource(R.string.task_create_icon_color_n, index + 1)
-    Surface(
-        shape = CircleShape,
-        color = color.background,
-        border = if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface) else null,
-        modifier = Modifier
-            .size(36.dp)
-            .semantics { contentDescription = description }
-            .clickable(onClick = onClick),
-    ) {}
-}
-
-// ---- 공통 ----
-
-@Composable
-internal fun BottomButton(text: Int, enabled: Boolean, onClick: () -> Unit) {
-    Column {
-        Button(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(Sizes.bottomCtaHeight),
-        ) {
-            Text(stringResource(text), style = MaterialTheme.typography.labelLarge)
-        }
-        Spacer(Modifier.height(Spacing.s4))
-    }
 }

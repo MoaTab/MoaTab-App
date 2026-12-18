@@ -49,7 +49,7 @@ internal fun TaskGlyph.drawableRes(): Int = when (this) {
  * 아니면 색 위에 이름 첫 글자.
  */
 @Composable
-internal fun TaskIcon(task: TaskEntity, size: Dp = Sizes.railItem) {
+internal fun TaskIcon(task: TaskEntity, size: Dp = Sizes.railItem, letter: String? = null) {
     val image = rememberTaskIconBitmap(if (task.iconKind == IconKind.IMAGE) task.iconImageFile else null)
     val color = TaskIconColors.get(task.iconColor)
     val glyph = if (task.iconKind == IconKind.GLYPH) TaskGlyph.fromKey(task.iconGlyph) else null
@@ -71,7 +71,7 @@ internal fun TaskIcon(task: TaskEntity, size: Dp = Sizes.railItem) {
             }
             else -> Box(contentAlignment = Alignment.Center) {
                 Text(
-                    text = task.title.firstOrNull()?.toString().orEmpty(),
+                    text = letter ?: task.title.firstOrNull()?.toString().orEmpty(),
                     style = TextStyle(fontSize = (size.value * 0.39f).sp, fontWeight = FontWeight.Bold),
                     color = color.content,
                 )
