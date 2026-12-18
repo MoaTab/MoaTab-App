@@ -83,15 +83,24 @@ class TaskCreateViewModel @Inject constructor(
         it.copy(splitRatio = ratio.coerceIn(MIN_SPLIT_RATIO, MAX_SPLIT_RATIO))
     }
 
-    // 2단계: 웹 주소
-    fun setUrl(index: Int, url: String) = updateWebView(index) { it.copy(url = url) }
+    // 2단계: 웹뷰 목록
+    /** '웹뷰 추가': 웹 화면을 고르는 브라우저를 연다. 3개가 차 있으면 열지 않는다. */
+    fun openWebPicker() = _draft.update { if (it.canAddWebView) it.copy(pickingWeb = true) else it }
 
-    fun addUrl() = _draft.update {
-        if (it.webViews.size >= MAX_WEBVIEWS) it else it.copy(webViews = it.webViews + WebViewDraft())
+    fun closeWebPicker() = _draft.update { it.copy(pickingWeb = false) }
+
+    /** 브라우저에서 '이 화면 선택': 지금 보는 주소와 페이지 제목으로 웹뷰를 하나 더한다. */
+    fun addWebView(url: String, title: String) = _draft.update { draft ->
+        val normalized = normalizeUrl(url) ?: return@update draft.copy(pickingWeb = false)
+        if (!draft.canAddWebView) return@update draft.copy(pickingWeb = false)
+        draft.copy(
+            webViews = draft.webViews + WebViewDraft(url = normalized, title = title.trim()),
+            pickingWeb = false,
+        )
     }
 
-    fun removeUrl(index: Int) = _draft.update {
-        if (it.webViews.size <= 1) it else it.copy(webViews = it.webViews.filterIndexed { i, _ -> i != index })
+    fun removeWebView(index: Int) = _draft.update {
+        it.copy(webViews = it.webViews.filterIndexed { i, _ -> i != index })
     }
 
     /** 3단계로: 빈 칸은 버리고 주소를 정리해서 넘긴다. */
@@ -104,11 +113,13 @@ class TaskCreateViewModel @Inject constructor(
     }
 
     // 3단계: 배치
-    fun setDisplay(index: Int, display: OverlayDisplay) = updateWebView(index) { it.copy(display = display) }
+    /** 표시 방식을 바꾸면 끌어 정한 배치는 버리고 그 방식의 기본 배치로 돌아간다. */
+    fun setDisplay(index: Int, display: OverlayDisplay) = updateWebView(index) { it.copy(display = display, placement = null) }
 
-    fun setSize(index: Int, size: Float) = updateWebView(index) {
-        it.copy(size = size.coerceIn(WebViewDraft.MIN_SIZE, WebViewDraft.MAX_SIZE))
-    }
+    /** 3단계: 웹뷰 창을 끌거나 키운 위치·크기(화면 비율). */
+    fun setPlacement(index: Int, placement: Placement) = updateWebView(index) { it.copy(placement = placement) }
+
+    fun resetPlacement(index: Int) = updateWebView(index) { it.copy(placement = null) }
 
     fun nextStep() = _draft.update { it.copy(step = (it.step + 1).coerceAtMost(LAST_STEP)) }
 
@@ -153,6 +164,10 @@ class TaskCreateViewModel @Inject constructor(
 
     /** 한 단계 뒤로. 첫 단계면 false 를 돌려줘서 마법사를 닫게 한다. */
     fun back(): Boolean {
+        if (_draft.value.pickingWeb) {
+            _draft.update { it.copy(pickingWeb = false) }
+            return true
+        }
         if (_draft.value.step <= 1) return false
         _draft.update { it.copy(step = it.step - 1) }
         return true

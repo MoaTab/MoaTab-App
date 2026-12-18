@@ -66,7 +66,9 @@ fun TaskDraft.withSplitApp(slot: SplitSlot, app: InstalledApp): TaskDraft {
 data class TaskDraft(
     val step: Int = 1,
     val type: TaskType? = null,
-    val webViews: List<WebViewDraft> = listOf(WebViewDraft()),
+    val webViews: List<WebViewDraft> = emptyList(),
+    /** 웹 화면을 고르는 브라우저를 열어 둔 상태. */
+    val pickingWeb: Boolean = false,
     val title: String = "",
     val iconColor: Int = 0,
     /** 올린 아이콘 이미지의 내부 저장소 파일 이름. [iconKind] 가 IMAGE 일 때만 쓴다. */
@@ -90,6 +92,8 @@ data class TaskDraft(
             return filled.isNotEmpty() && filled.all { normalizeUrl(it.url) != null }
         }
 
+    val canAddWebView: Boolean get() = webViews.size < MAX_WEBVIEWS
+
     val canSave: Boolean get() = title.isNotBlank() && !saving
 
     /** 첫 글자 아이콘에 쓸 글자: 이름의 첫 글자, 없으면 주소(웹뷰)나 위쪽 앱(화면 분할)의 첫 글자. */
@@ -111,7 +115,17 @@ data class WebViewDraft(
     val display: OverlayDisplay = OverlayDisplay.BOTTOM_SHEET,
     /** 표시 형태마다 '큰 쪽 길이' 하나로 크기를 정한다(0.3~0.9). [placementFor] 참고. */
     val size: Float = DEFAULT_SIZE,
+    /** 고른 웹 페이지 이름(없으면 주소의 호스트). */
+    val title: String = "",
+    /** 3단계에서 끌어 정한 위치·크기. null 이면 [display] 와 [size] 로 정한 기본 배치. */
+    val placement: Placement? = null,
 ) {
+    /** 목록·칩에 보일 이름. */
+    val label: String
+        get() = title.ifBlank { url.removePrefix("https://").removePrefix("http://").removePrefix("www.").substringBefore('/') }
+
+    val effectivePlacement: Placement get() = placement ?: placementFor(display, size)
+
     companion object {
         const val MIN_SIZE = 0.3f
         const val MAX_SIZE = 0.9f
@@ -192,7 +206,7 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
     val views = webViews
         .filter { it.url.isNotBlank() }
         .mapIndexed { index, draft ->
-            val placement = placementFor(draft.display, draft.size)
+            val placement = draft.effectivePlacement
             TaskWebViewEntity(
                 taskId = 0, // 저장할 때 DAO 가 만들어진 작업 id 로 채운다.
                 url = requireNotNull(normalizeUrl(draft.url)) { "올바르지 않은 주소: ${draft.url}" },
