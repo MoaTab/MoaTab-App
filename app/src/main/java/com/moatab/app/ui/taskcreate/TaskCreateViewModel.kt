@@ -55,6 +55,13 @@ class TaskCreateViewModel @Inject constructor(
 
     fun pickApp(app: InstalledApp) = _draft.update { it.withSplitApp(it.splitActive, app) }
 
+    /** 앱 격자: 누르면 고르고, 고른 앱을 다시 누르면 뺀다. */
+    fun toggleApp(app: InstalledApp) = _draft.update { it.withToggledSplitApp(app) }
+
+    fun swapSplitApps() = _draft.update { it.withSwappedSplitApps() }
+
+    fun resetSplitRatio() = _draft.update { it.copy(splitRatio = DEFAULT_SPLIT_RATIO) }
+
     /** 3단계로. 이름이 비어 있으면 두 앱 이름으로 기본 이름을 채운다. */
     fun confirmApps() = _draft.update { draft ->
         val top = draft.splitTop

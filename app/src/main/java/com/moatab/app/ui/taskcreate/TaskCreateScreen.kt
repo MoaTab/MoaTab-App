@@ -80,10 +80,11 @@ fun TaskCreateRoute(
         onBack = { if (!viewModel.back()) onClose() },
         apps = apps,
         loadIcon = viewModel::loadIcon,
-        onActiveSlot = viewModel::setActiveSlot,
-        onPickApp = viewModel::pickApp,
+        onToggleApp = viewModel::toggleApp,
         onConfirmApps = viewModel::confirmApps,
         onRatioChange = viewModel::setSplitRatio,
+        onSwapApps = viewModel::swapSplitApps,
+        onResetRatio = viewModel::resetSplitRatio,
         onSelectType = viewModel::selectType,
         onConfirmType = viewModel::confirmType,
         onUrlChange = viewModel::setUrl,
@@ -109,10 +110,11 @@ fun TaskCreateScreen(
     draft: TaskDraft,
     apps: List<InstalledApp>,
     loadIcon: suspend (String) -> Bitmap?,
-    onActiveSlot: (SplitSlot) -> Unit,
-    onPickApp: (InstalledApp) -> Unit,
+    onToggleApp: (InstalledApp) -> Unit,
     onConfirmApps: () -> Unit,
     onRatioChange: (Float) -> Unit,
+    onSwapApps: () -> Unit,
+    onResetRatio: () -> Unit,
     onBack: () -> Unit,
     onSelectType: (TaskType) -> Unit,
     onConfirmType: () -> Unit,
@@ -141,17 +143,17 @@ fun TaskCreateScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = if (draft.step == 3 && draft.type == TaskType.SPLIT) 0.dp else 20.dp),
         ) {
             when (draft.step) {
                 1 -> TypeStep(draft.type, onSelectType, onConfirmType)
                 2 -> if (draft.type == TaskType.SPLIT) {
-                    SplitAppStep(draft, apps, loadIcon, onActiveSlot, onPickApp, onConfirmApps)
+                    SplitAppStep(draft, apps, loadIcon, onToggleApp, onConfirmApps, onBack)
                 } else {
                     UrlStep(draft, onUrlChange, onAddUrl, onRemoveUrl, onConfirmUrls)
                 }
                 3 -> if (draft.type == TaskType.SPLIT) {
-                    SplitRatioStep(draft, onRatioChange, onNextFromLayout)
+                    SplitRatioStep(draft, onRatioChange, onSwapApps, onResetRatio, onNextFromLayout, onBack)
                 } else {
                     LayoutStep(draft, onDisplayChange, onSizeChange, onNextFromLayout)
                 }
