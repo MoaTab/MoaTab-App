@@ -1,0 +1,1023 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "BottomSheet.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "③ 바텀시트 뷰",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "DesignBottomSheet.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "③ 바텀시트 뷰",
+      "w": 390,
+      "x": 940,
+      "y": 1520
+    },
+    "DesignDrawerClosed.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "④ 엣지 드로어 접힘",
+      "w": 390,
+      "x": 1880,
+      "y": 1520
+    },
+    "DesignDrawerOpen.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "⑤ 엣지 드로어 펼침",
+      "w": 390,
+      "x": 2350,
+      "y": 1520
+    },
+    "DesignFloating.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "⑥ 팝업",
+      "w": 390,
+      "x": 2820,
+      "y": 1520
+    },
+    "DesignHomeDark.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "홈 · 켜짐 · 다크",
+      "w": 390,
+      "x": 470,
+      "y": 1520
+    },
+    "DesignHomeLight.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "홈 · 꺼짐 · 라이트",
+      "w": 390,
+      "x": 0,
+      "y": 1520
+    },
+    "DesignHomeScrolled.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "홈 · 스크롤 후 · 라이트",
+      "w": 390,
+      "x": 940,
+      "y": 1520
+    },
+    "DesignHomeScrolledDark.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "홈 · 스크롤 후 · 다크",
+      "w": 390,
+      "x": 1410,
+      "y": 1520
+    },
+    "DesignRail.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "① 퀵 바 펼침",
+      "w": 390,
+      "x": 0,
+      "y": 1520
+    },
+    "DesignRailCollapsed.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "② 퀵 바 접힘",
+      "w": 390,
+      "x": 470,
+      "y": 1520
+    },
+    "DesignSettings.dc.html": {
+      "h": 1380,
+      "page": "app",
+      "radius": 12,
+      "title": "설정 · 라이트",
+      "w": 390,
+      "x": 3760,
+      "y": 1520
+    },
+    "DesignSettingsDark.dc.html": {
+      "h": 1380,
+      "page": "app",
+      "radius": 12,
+      "title": "설정 · 다크",
+      "w": 390,
+      "x": 4230,
+      "y": 1520
+    },
+    "DesignSheetMenu.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "③-1 바텀시트 더보기 메뉴",
+      "w": 390,
+      "x": 1410,
+      "y": 1520
+    },
+    "DesignStep1Empty.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "1단계 · 선택 전 · 라이트",
+      "w": 390,
+      "x": 0,
+      "y": 1520
+    },
+    "DesignStep1EmptyDark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "1단계 · 선택 전 · 다크",
+      "w": 390,
+      "x": 940,
+      "y": 1520
+    },
+    "DesignStep1Selected.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "1단계 · 선택 후 · 라이트",
+      "w": 390,
+      "x": 470,
+      "y": 1520
+    },
+    "DesignStep1SelectedDark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "1단계 · 선택 후 · 다크",
+      "w": 390,
+      "x": 1410,
+      "y": 1520
+    },
+    "DesignStep2A0.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-A · 선택 전 · 라이트",
+      "w": 390,
+      "x": 1880,
+      "y": 1520
+    },
+    "DesignStep2A1.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-A · 1개 선택 · 라이트",
+      "w": 390,
+      "x": 2350,
+      "y": 1520
+    },
+    "DesignStep2A2.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-A · 2개 선택 · 라이트",
+      "w": 390,
+      "x": 2820,
+      "y": 1520
+    },
+    "DesignStep2A2Dark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-A · 2개 선택 · 다크",
+      "w": 390,
+      "x": 3290,
+      "y": 1520
+    },
+    "DesignStep2B1.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · WebView 없음 · 라이트",
+      "w": 390,
+      "x": 3760,
+      "y": 1520
+    },
+    "DesignStep2B1Dark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · WebView 없음 · 다크",
+      "w": 390,
+      "x": 5640,
+      "y": 1520
+    },
+    "DesignStep2B2.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 내장 브라우저 · 라이트",
+      "w": 390,
+      "x": 4230,
+      "y": 1520
+    },
+    "DesignStep2B2Dark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 내장 브라우저 · 다크",
+      "w": 390,
+      "x": 6110,
+      "y": 1520
+    },
+    "DesignStep2B3.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 페이지 1 (바텀시트) · 라이트",
+      "w": 390,
+      "x": 4700,
+      "y": 1520
+    },
+    "DesignStep2B3Dark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 페이지 1 (바텀시트) · 다크",
+      "w": 390,
+      "x": 6580,
+      "y": 1520
+    },
+    "DesignStep2B4.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 페이지 2 (에지 드로어) · 라이트",
+      "w": 390,
+      "x": 5170,
+      "y": 1520
+    },
+    "DesignStep2B4Dark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 페이지 2 (에지 드로어) · 다크",
+      "w": 390,
+      "x": 7050,
+      "y": 1520
+    },
+    "DesignTaskList.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "작업 목록 · 라이트",
+      "w": 390,
+      "x": 1880,
+      "y": 1520
+    },
+    "DesignTaskListDark.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "작업 목록 · 다크",
+      "w": 390,
+      "x": 2350,
+      "y": 1520
+    },
+    "DesignTaskListMenu.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "더보기 메뉴 · 라이트",
+      "w": 390,
+      "x": 2820,
+      "y": 1520
+    },
+    "DesignTaskListMenuDark.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "더보기 메뉴 · 다크",
+      "w": 390,
+      "x": 3290,
+      "y": 1520
+    },
+    "DrawerClosed.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "④ 엣지 드로어 접힘",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "DrawerOpen.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "⑤ 엣지 드로어 펼침",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "Floating.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "⑥ 팝업",
+      "w": 390,
+      "x": 2350,
+      "y": 0
+    },
+    "HomeDark.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "홈 · 켜짐",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "HomeLight.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "홈 · 꺼짐 (권한 필요)",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "HomeScrolled.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "홈 · 스크롤 후 (버튼 축소·상단 고정)",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "① 퀵 바 펼침",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "RailCollapsed.dc.html": {
+      "h": 844,
+      "page": "overlay",
+      "radius": 32,
+      "title": "② 퀵 바 접힘",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Settings.dc.html": {
+      "h": 1380,
+      "page": "app",
+      "radius": 12,
+      "title": "설정 (전체 스크롤)",
+      "w": 390,
+      "x": 2350,
+      "y": 0
+    },
+    "Step1Empty.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "1단계 · 선택 전",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "Step1Selected.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "1단계 · 선택 후",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Step2A0.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-A · 앱 선택 전",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Step2A1.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-A · 1개 선택",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "Step2A2.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-A · 2개 선택",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "Step2B1.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · WebView 없음",
+      "w": 390,
+      "x": 2350,
+      "y": 0
+    },
+    "Step2B2.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 내장 브라우저",
+      "w": 390,
+      "x": 2820,
+      "y": 0
+    },
+    "Step2B3.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 페이지 1 (바텀시트)",
+      "w": 390,
+      "x": 3290,
+      "y": 0
+    },
+    "Step2B4.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "2단계-B · 페이지 2 (에지 드로어)",
+      "w": 390,
+      "x": 3760,
+      "y": 0
+    },
+    "DesignStep3A.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · Window Divider 비율 · 라이트",
+      "w": 390,
+      "x": 7520,
+      "y": 1520
+    },
+    "DesignStep3B1.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · WebView 바텀시트 배치 · 라이트",
+      "w": 390,
+      "x": 7990,
+      "y": 1520
+    },
+    "DesignStep3B2.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · WebView 에지 드로어 배치 · 라이트",
+      "w": 390,
+      "x": 8460,
+      "y": 1520
+    },
+    "DesignStep3ADark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · Window Divider 비율 · 다크",
+      "w": 390,
+      "x": 8930,
+      "y": 1520
+    },
+    "DesignStep3B1Dark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · WebView 바텀시트 배치 · 다크",
+      "w": 390,
+      "x": 9400,
+      "y": 1520
+    },
+    "DesignStep3B2Dark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · WebView 에지 드로어 배치 · 다크",
+      "w": 390,
+      "x": 9870,
+      "y": 1520
+    },
+    "Step3A.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · Window Divider 비율",
+      "w": 390,
+      "x": 4230,
+      "y": 0
+    },
+    "Step3B1.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · WebView 바텀시트 배치",
+      "w": 390,
+      "x": 4700,
+      "y": 0
+    },
+    "Step3B2.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "3단계 · WebView 에지 드로어 배치",
+      "w": 390,
+      "x": 5170,
+      "y": 0
+    },
+    "Step4A.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 제목 입력 전",
+      "w": 390,
+      "x": 5640,
+      "y": 0
+    },
+    "Step4B.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 입력 완료",
+      "w": 390,
+      "x": 6110,
+      "y": 0
+    },
+    "DesignStep4A.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 제목 입력 전 · 라이트",
+      "w": 390,
+      "x": 10340,
+      "y": 1520
+    },
+    "DesignStep4B.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 입력 완료 · 라이트",
+      "w": 390,
+      "x": 10810,
+      "y": 1520
+    },
+    "DesignStep4ADark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 제목 입력 전 · 다크",
+      "w": 390,
+      "x": 11280,
+      "y": 1520
+    },
+    "DesignStep4BDark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 입력 완료 · 다크",
+      "w": 390,
+      "x": 11750,
+      "y": 1520
+    },
+    "Step4C.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 이미지 선택",
+      "w": 390,
+      "x": 6580,
+      "y": 0
+    },
+    "DesignStep4C.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 이미지 선택 · 라이트",
+      "w": 390,
+      "x": 12220,
+      "y": 1520
+    },
+    "DesignStep4CDark.dc.html": {
+      "h": 844,
+      "page": "wizard",
+      "radius": 12,
+      "title": "4단계 · 이미지 선택 · 다크",
+      "w": 390,
+      "x": 12690,
+      "y": 1520
+    },
+    "Onb1.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "1/5 · 기능 소개 ①", "w": 390, "x": 0, "y": 0},
+    "DesignOnb1.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "1/5 · 기능 소개 ① · 라이트", "w": 390, "x": 0, "y": 1520},
+    "DesignOnb1Dark.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "1/5 · 기능 소개 ① · 다크", "w": 390, "x": 2820, "y": 1520},
+    "Onb2.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "2/5 · 기능 소개 ②", "w": 390, "x": 470, "y": 0},
+    "DesignOnb2.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "2/5 · 기능 소개 ② · 라이트", "w": 390, "x": 470, "y": 1520},
+    "DesignOnb2Dark.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "2/5 · 기능 소개 ② · 다크", "w": 390, "x": 3290, "y": 1520},
+    "Onb3.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "3/5 · 기능 소개 ③", "w": 390, "x": 940, "y": 0},
+    "DesignOnb3.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "3/5 · 기능 소개 ③ · 라이트", "w": 390, "x": 940, "y": 1520},
+    "DesignOnb3Dark.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "3/5 · 기능 소개 ③ · 다크", "w": 390, "x": 3760, "y": 1520},
+    "Onb4A.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "4/5 · 권한 설정 (허용 전)", "w": 390, "x": 1410, "y": 0},
+    "DesignOnb4A.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "4/5 · 권한 설정 (허용 전) · 라이트", "w": 390, "x": 1410, "y": 1520},
+    "DesignOnb4ADark.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "4/5 · 권한 설정 (허용 전) · 다크", "w": 390, "x": 4230, "y": 1520},
+    "Onb4B.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "4/5 · 권한 설정 (필수 허용 후)", "w": 390, "x": 1880, "y": 0},
+    "DesignOnb4B.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "4/5 · 권한 설정 (필수 허용 후) · 라이트", "w": 390, "x": 1880, "y": 1520},
+    "DesignOnb4BDark.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "4/5 · 권한 설정 (필수 허용 후) · 다크", "w": 390, "x": 4700, "y": 1520},
+    "Onb5.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "5/5 · 주의사항", "w": 390, "x": 2350, "y": 0},
+    "DesignOnb5.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "5/5 · 주의사항 · 라이트", "w": 390, "x": 2350, "y": 1520},
+    "DesignOnb5Dark.dc.html": {"h": 844, "page": "onboarding", "radius": 12, "title": "5/5 · 주의사항 · 다크", "w": 390, "x": 5170, "y": 1520},
+    "TaskList.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "작업 목록",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "TaskListMenu.dc.html": {
+      "h": 844,
+      "page": "app",
+      "radius": 12,
+      "title": "작업 목록 · 더보기 메뉴",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-14T01:44:00Z",
+    "v": 1
+  },
+  "designSystems": [
+    {
+      "artifact": "https://claude.ai/artifact/UF7oeKS14nmcZ4ud1cyiyo",
+      "copiedAt": "2026-12-14T01:42:47Z",
+      "namespace": "moatab",
+      "title": "MoaTab",
+      "version": null
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "title",
+    "n1",
+    "n2",
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "secWire",
+    "secDesign",
+    "appTitle",
+    "homeNote",
+    "secAppWire",
+    "secAppDesign",
+    "listNote",
+    "setNote",
+    "wizTitle",
+    "secWizWire",
+    "secWizDesign",
+    "wizNote",
+    "wizNote2",
+    "wizNote3",
+    "wizNote4",
+    "wizNote5"
+  ],
+  "notes": {
+    "appTitle": {
+      "kind": "title1",
+      "maxW": 2260,
+      "page": "app",
+      "text": "MoaTab 앱 화면 와이어프레임",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    },
+    "homeNote": {
+      "fill": "gray",
+      "page": "app",
+      "text": "디자인 섹션과 같은 구조의 회색 와이어프레임. 첫 화면은 큰 원형 전원 버튼(아이콘 중앙, ON/OFF 글자는 아래에 겹침, 켜면 입체 효과·꺼지면 평면), 권한 안내는 한 줄 토스트형 배너(조건부). 스크롤하면 버튼이 상단 고정 바로 접히고, 퀵 작업은 레일을 눕힌 가로 띠(한 페이지에 3개씩 넘김, 끝에 '추가'), 그 아래 작업 목록은 카드 하나 안의 리스트(원 아이콘 + 제목/설명, 우측 상단 more_vert, 우측 끝 유형 칩).",
+      "w": 1330,
+      "x": 0,
+      "y": 924
+    },
+    "listNote": {
+      "fill": "gray",
+      "page": "app",
+      "text": "작업 목록 화면(기획서 4장). 상단: 제목 + 총 개수, 오른쪽에 그룹 추가·작업 추가 아이콘 버튼. 그 아래 유형 필터 칩(전체 / WebView / 화면 분할). 본문은 그룹별로 헤더(접기/펴기) + 작업 타일 리스트. 타일 = 대표 아이콘 · 제목 · 자동 설명(WebView: 주소 · UI 유형, 화면 분할: 앱 조합) · 우측 유형 칩 · 우측 상단 more_vert. more_vert 메뉴: Quick 실행, 홈 퀵 작업 등록/해제, 작업 수정, 작업 삭제.",
+      "w": 860,
+      "x": 1410,
+      "y": 924
+    },
+    "n1": {
+      "fill": "gray",
+      "page": "overlay",
+      "text": "화면 오른쪽(설정에서 좌/우 선택)에 붙는 유리 알약. 퀵 작업 아이콘 + 4자 라벨. 실행 중인 작업만 오렌지 링. 맨 아래 화살표로 접기. Rail 자체를 길게 눌러 위아래로 이동.",
+      "w": 390,
+      "x": 0,
+      "y": 924
+    },
+    "n2": {
+      "fill": "gray",
+      "page": "overlay",
+      "text": "접히면 가장자리에 좀은 세로 막대 손잡이(14×72, 막대 4×36)만 남음. 화살표가 있는 둔근 드로어 손잡이와 구분됨. 실행 중인 작업이 있으면 막대가 오렌지. 탭하거나 안쪽으로 스와이프하면 펼침.",
+      "w": 390,
+      "x": 470,
+      "y": 924
+    },
+    "n3": {
+      "fill": "gray",
+      "page": "overlay",
+      "text": "WebView를 크게 보는 게 목적이라 좌우·하단 여백 0, 콘텐츠가 시트 폭을 꽉 채움. 상단만 핸들 + 얇은 한 줄(링크, more_vert, X). 새로고침·브라우저로 열기·링크 복사 등은 more_vert 팝업 메뉴로. 미디어 전용 컨트롤 없음(WebView가 영상이라는 보장이 없음). 핸들 드래그로 높이 조절, 끝까지 내리면 닫힘.",
+      "w": 390,
+      "x": 940,
+      "y": 924
+    },
+    "n4": {
+      "fill": "gray",
+      "page": "overlay",
+      "text": "평소엔 화면 가장자리의 반원 손잡이만 보임. 탭하거나 안쪽으로 스와이프하면 드로어가 펼쳐짐. 손잡이 위치는 세로로 드래그해 옮길 수 있음.",
+      "w": 390,
+      "x": 1410,
+      "y": 924
+    },
+    "n5": {
+      "fill": "gray",
+      "page": "overlay",
+      "text": "측면에서 펼쳐진 WebView. 바텀시트와 같은 원칙: 여백 0, 상단 한 줄에 링크·more_vert(팝업 메뉴)·X만. 안쪽 모서리만 28 라운드. 창 밖 오른쪽 아래 모서리 핸들로 폭·높이 조절(팝업과 같은 핸들, 웹 콘텐츠 조작을 막지 않도록 창 밖에 둠), 상단 줄을 잡고 위아래 이동. 작업 수정(Step 3)에서는 처음 열릴 때의 기본 크기·위치만 지정. 바깥 영역 탭 또는 손잡이 탭으로 접힘.",
+      "w": 390,
+      "x": 1880,
+      "y": 924
+    },
+    "n6": {
+      "fill": "gray",
+      "page": "overlay",
+      "text": "작게 떠 있는 팝업 창. 바텀시트와 같은 원칙: 여백 0, 상단 한 줄에 링크·more_vert·X만. 상단 줄을 잡고 이동, 창 밖 오른쪽 아래 모서리 핸들로 크기 조절(최소 폭 200, 웹 콘텐츠 조작을 막지 않도록 창 밖에 둠). 뒤 앱은 딤 없이 그대로 조작 가능.",
+      "w": 390,
+      "x": 2350,
+      "y": 924
+    },
+    "secAppDesign": {
+      "h": 1004,
+      "kind": "section",
+      "name": "디자인",
+      "page": "app",
+      "w": 1910,
+      "x": -80,
+      "y": 1440
+    },
+    "secAppWire": {
+      "h": 1330,
+      "kind": "section",
+      "name": "와이어프레임",
+      "page": "app",
+      "w": 1500,
+      "x": -80,
+      "y": -80
+    },
+    "secDesign": {
+      "h": 1004,
+      "kind": "section",
+      "name": "디자인",
+      "page": "overlay",
+      "w": 3370,
+      "x": -80,
+      "y": 1440
+    },
+    "secWire": {
+      "h": 1330,
+      "kind": "section",
+      "name": "와이어프레임",
+      "page": "overlay",
+      "w": 2900,
+      "x": -80,
+      "y": -80
+    },
+    "secWizDesign": {
+      "h": 1004,
+      "kind": "section",
+      "name": "디자인",
+      "page": "wizard",
+      "w": 13240,
+      "x": -80,
+      "y": 1440
+    },
+    "secWizWire": {
+      "h": 1330,
+      "kind": "section",
+      "name": "와이어프레임",
+      "page": "wizard",
+      "w": 7130,
+      "x": -80,
+      "y": -80
+    },
+    "obTitle": {"kind": "title1", "maxW": 5720, "page": "onboarding", "text": "MoaTab 온보딩 · 기능 소개 → 권한 설정 → 주의사항 (5단계)", "w": 240, "x": 0, "y": -260},
+    "secObWire": {"h": 1330, "kind": "section", "name": "와이어프레임", "page": "onboarding", "w": 2900, "x": -80, "y": -80},
+    "secObDesign": {"h": 1004, "kind": "section", "name": "디자인", "page": "onboarding", "w": 5720, "x": -80, "y": 1440},
+    "obNote": {"fill": "gray", "page": "onboarding", "text": "온보딩 (기획서 2장). 앱 최초 실행 시 5단계. 상단은 작업 등록과 같은 구조(이전 + 진행 막대 5칸). ① 1~3단계 기능 소개 슬라이드: 일러스트 + 제목 + 설명, 하단 '다음'으로 넘김(웹뷰 오버레이 / 바텀시트·드로어·팝업 / 화면 분할) ② 4단계 권한 설정: 권한별 타일(필수·권장 태그, 허용 전엔 '허용' 버튼, 허용되면 '허용됨' 칩, 누르면 시스템 설정으로 이동). 필수 2개(다른 앱 위에 그리기·알림)를 허용해야 '다음' 활성화, 배터리 최적화 제외는 권장이라 허용 안 해도 진행 가능(해석) ③ 5단계 주의사항: 제조사 절전 설정·메모리 부족 안내 카드, '시작하기'를 누르면 온보딩을 끝내고 홈으로 이동. 시스템 설정에서 돌아오면 앱이 권한 상태를 다시 확인해 타일을 갱신.", "w": 1330, "x": 0, "y": 924},
+    "setNote": {
+      "fill": "gray",
+      "page": "app",
+      "text": "설정 화면(기획서 6장). 섹션별 타일 그룹: ① 오버레이 & 레일(레일 위치 세그먼트, 크기·투명도 초기화, 부팅 시 자동 시작 스위치) ② WebView(백그라운드 재생·데스크톱 모드 스위치, 캐시·쿠키 정제) ③ 권한(허용됨/필요 상태 칩, 탭하면 시스템 설정으로 이동) ④ 데이터 & 백업(백업·복원, 전체 초기화) ⑤ 앱 정보(테마, 버전, 오픈소스 라이선스). 앱바 없이 상단 제목만, 긴 화면이라 전체 스크롤 높이로 그림.",
+      "w": 380,
+      "x": 2790,
+      "y": 0
+    },
+    "title": {
+      "kind": "title1",
+      "maxW": 3210,
+      "page": "overlay",
+      "text": "MoaTab 오버레이 UI 와이어프레임",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    },
+    "wizNote": {
+      "fill": "gray",
+      "page": "wizard",
+      "text": "Step 1 (기획서 5.1). 상단: 닫기 + 진행 표시(1/4). 유형 카드 2개(WebView 오버레이 / Window Divider) 중 하나를 고르는 라디오 방식. 선택 전에는 하단 고정 '다음' 버튼이 비활성, 선택하면 활성화되어 Step 2로 이동.",
+      "w": 860,
+      "x": 0,
+      "y": 924
+    },
+    "wizNote2": {
+      "fill": "gray",
+      "page": "wizard",
+      "text": "Step 2-A Window Divider (기획서 5.2). 기기에 설치된 앱을 점선 영역 안에, 영역 맨 위에 검색창(설치된 앱이 많을 때 대비)과 함께 4열 그리드로 보여주고, 앱 서랍처럼 좌우로 넘기는 페이지뷰(하단 페이지 점 표시). 최대 2개까지 선택, 선택한 앱에는 선택 순서 번호 배지. 2개를 고르면 하단 '다음'이 활성화되어 Step 3으로 이동. (3번째 앱을 누르면 선택 불가 안내 또는 무시)",
+      "w": 1330,
+      "x": 940,
+      "y": 924
+    },
+    "wizNote3": {
+      "fill": "gray",
+      "page": "wizard",
+      "text": "Step 2-B WebView (기획서 5.3). 상단에 'WebView 추가' 버튼이 있는 헤더. 추가하면 내장 가상 브라우저가 열리고 '이 화면 선택'으로 URL을 지정 → 아래 페이지뷰에 WebView 하나가 한 페이지로 추가됨. 각 페이지: URL 정보 + 표시 방식(바텀시트 / 에지 드로어 / 팝업)이 적용된 미리보기 + 표시 방식 선택. 좌우로 넘겨 WebView별로 설정, 하단 점으로 페이지 위치 표시. WebView가 1개 이상이면 '다음' 활성화.",
+      "w": 1800,
+      "x": 2350,
+      "y": 924
+    },
+    "wizNote4": {
+      "fill": "gray",
+      "page": "wizard",
+      "text": "Step 3 화면 배치·비율 (기획서 5.4). 상단에 시스템 제어 옵션 툴바(해석: 현재 비율 표시 또는 WebView 선택 + 초기화). ① Window Divider: 두 앱 영역 사이 분할선을 드래그해 비율 조절, 각 영역에 현재 비율(%) 표시 ② WebView: 샘플 화면 위에서 바텀시트/드로어/팝업 영역을 직접 드래그해 초기 위치·크기 지정, 툴바 칩으로 WebView 전환. 하단 '다음'으로 Step 4 이동.",
+      "w": 1330,
+      "x": 4230,
+      "y": 924
+    },
+    "wizNote5": {
+      "fill": "gray",
+      "page": "wizard",
+      "text": "Step 4 목록 표시 정보와 최종 저장 (기획서 5.5). 맨 위에 작업 목록에 보일 타일 미리보기(아이콘 + 제목 + 자동 설명 + 유형 칩). 작업 제목 입력(최대 20자), 대표 아이콘 선택(첫 칸은 사이트 아이콘 자동, 나머지는 기본 아이콘). 설명 입력란은 없고 URL·UI 유형 또는 앱 이름 조합이 자동으로 설명에 반영됨. 제목을 입력해야 하단 '작업 저장'이 활성화되고, 저장하면 작업 목록으로 돌아감. 대표 아이콘 외에 '이미지 추가'(갤러리에서 선택 → 정사각 크롭 → 앱 내부 저장소에 복사해 그 경로를 저장)도 가능하고, 선택하면 타일 미리보기에도 이미지가 반영됨.",
+      "w": 1330,
+      "x": 5640,
+      "y": 924
+    },
+    "wizTitle": {
+      "kind": "title1",
+      "maxW": 13240,
+      "page": "wizard",
+      "text": "작업 등록 흐름 · 1단계 작업 유형 선택",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "RailCollapsed.dc.html",
+    "BottomSheet.dc.html",
+    "DrawerClosed.dc.html",
+    "DrawerOpen.dc.html",
+    "Floating.dc.html",
+    "DesignRail.dc.html",
+    "DesignRailCollapsed.dc.html",
+    "DesignBottomSheet.dc.html",
+    "DesignSheetMenu.dc.html",
+    "DesignDrawerClosed.dc.html",
+    "DesignDrawerOpen.dc.html",
+    "DesignFloating.dc.html",
+    "HomeLight.dc.html",
+    "HomeDark.dc.html",
+    "HomeScrolled.dc.html",
+    "DesignHomeLight.dc.html",
+    "DesignHomeDark.dc.html",
+    "DesignHomeScrolled.dc.html",
+    "DesignHomeScrolledDark.dc.html",
+    "TaskList.dc.html",
+    "TaskListMenu.dc.html",
+    "DesignTaskList.dc.html",
+    "DesignTaskListDark.dc.html",
+    "DesignTaskListMenu.dc.html",
+    "DesignTaskListMenuDark.dc.html",
+    "Settings.dc.html",
+    "DesignSettings.dc.html",
+    "DesignSettingsDark.dc.html",
+    "Step1Empty.dc.html",
+    "Step1Selected.dc.html",
+    "DesignStep1Empty.dc.html",
+    "DesignStep1Selected.dc.html",
+    "DesignStep1EmptyDark.dc.html",
+    "DesignStep1SelectedDark.dc.html",
+    "Step2A0.dc.html",
+    "Step2A1.dc.html",
+    "Step2A2.dc.html",
+    "DesignStep2A0.dc.html",
+    "DesignStep2A1.dc.html",
+    "DesignStep2A2.dc.html",
+    "DesignStep2A2Dark.dc.html",
+    "Step2B1.dc.html",
+    "Step2B2.dc.html",
+    "Step2B3.dc.html",
+    "DesignStep2B1.dc.html",
+    "DesignStep2B2.dc.html",
+    "DesignStep2B3.dc.html",
+    "DesignStep2B1Dark.dc.html",
+    "DesignStep2B2Dark.dc.html",
+    "DesignStep2B3Dark.dc.html",
+    "Step2B4.dc.html",
+    "DesignStep2B4.dc.html",
+    "DesignStep2B4Dark.dc.html",
+    "Step3A.dc.html",
+    "Step3B1.dc.html",
+    "Step3B2.dc.html",
+    "DesignStep3A.dc.html",
+    "DesignStep3B1.dc.html",
+    "DesignStep3B2.dc.html",
+    "DesignStep3ADark.dc.html",
+    "DesignStep3B1Dark.dc.html",
+    "DesignStep3B2Dark.dc.html",
+    "Step4A.dc.html",
+    "Step4B.dc.html",
+    "DesignStep4A.dc.html",
+    "DesignStep4B.dc.html",
+    "DesignStep4ADark.dc.html",
+    "DesignStep4BDark.dc.html",
+    "Step4C.dc.html",
+    "DesignStep4C.dc.html",
+    "DesignStep4CDark.dc.html",
+    "Onb1.dc.html",
+    "Onb2.dc.html",
+    "Onb3.dc.html",
+    "Onb4A.dc.html",
+    "Onb4B.dc.html",
+    "Onb5.dc.html",
+    "DesignOnb1.dc.html",
+    "DesignOnb2.dc.html",
+    "DesignOnb3.dc.html",
+    "DesignOnb4A.dc.html",
+    "DesignOnb4B.dc.html",
+    "DesignOnb5.dc.html",
+    "DesignOnb1Dark.dc.html",
+    "DesignOnb2Dark.dc.html",
+    "DesignOnb3Dark.dc.html",
+    "DesignOnb4ADark.dc.html",
+    "DesignOnb4BDark.dc.html",
+    "DesignOnb5Dark.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "overlay",
+      "name": "오버레이"
+    },
+    {
+      "id": "app",
+      "name": "앱 화면"
+    },
+    {
+      "id": "wizard",
+      "name": "작업 등록"
+    },
+    {
+      "id": "onboarding",
+      "name": "온보딩"
+    }
+  ],
+  "title": "MoaTab 오버레이 와이어프레임"
+}
