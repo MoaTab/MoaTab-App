@@ -4,7 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [TaskEntity::class, TaskWebViewEntity::class],
+    entities = [TaskEntity::class, TaskWebViewEntity::class, TaskGroupEntity::class],
     version = 1,
     exportSchema = true,
 )

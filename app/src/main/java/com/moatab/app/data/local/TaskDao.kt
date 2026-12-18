@@ -11,14 +11,20 @@ import kotlinx.coroutines.flow.Flow
 abstract class TaskDao {
 
     @Transaction
-    @Query("SELECT * FROM tasks ORDER BY createdAt DESC, id DESC")
+    @Query("SELECT * FROM tasks ORDER BY createdAt ASC, id ASC")
     abstract fun observeAll(): Flow<List<TaskWithWebViews>>
+
+    @Query("SELECT * FROM task_groups ORDER BY position ASC, id ASC")
+    abstract fun observeGroups(): Flow<List<TaskGroupEntity>>
 
     @Insert
     protected abstract suspend fun insertTask(task: TaskEntity): Long
 
     @Insert
     protected abstract suspend fun insertWebViews(webViews: List<TaskWebViewEntity>)
+
+    @Insert
+    abstract suspend fun insertGroup(group: TaskGroupEntity): Long
 
     /** 작업과 웹뷰 URL들을 한 번에 저장한다. 만들어진 작업 id 를 돌려준다. */
     @Transaction
@@ -35,6 +41,20 @@ abstract class TaskDao {
     /** 이름과 아이콘 색을 바꾼다. */
     @Query("UPDATE tasks SET title = :title, iconColor = :iconColor WHERE id = :taskId")
     abstract suspend fun updateNameAndColor(taskId: Long, title: String, iconColor: Int)
+
+    /** 작업을 그룹에 넣는다(null 이면 미분류). */
+    @Query("UPDATE tasks SET groupId = :groupId WHERE id = :taskId")
+    abstract suspend fun setGroup(taskId: Long, groupId: Long?)
+
+    @Query("UPDATE task_groups SET collapsed = :collapsed WHERE id = :groupId")
+    abstract suspend fun setGroupCollapsed(groupId: Long, collapsed: Boolean)
+
+    @Query("UPDATE task_groups SET name = :name WHERE id = :groupId")
+    abstract suspend fun renameGroup(groupId: Long, name: String)
+
+    /** 그룹을 지운다. 그 그룹의 작업은 미분류로 돌아간다. */
+    @Query("DELETE FROM task_groups WHERE id = :groupId")
+    abstract suspend fun deleteGroup(groupId: Long)
 
     @Delete
     abstract suspend fun delete(task: TaskEntity)

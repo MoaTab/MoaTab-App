@@ -69,6 +69,9 @@ import com.moatab.app.permission.AppPermission
 import com.moatab.app.permission.PermissionState
 import com.moatab.app.permission.rememberPermissionRequester
 import com.moatab.app.ui.tasks.TaskIcon
+import com.moatab.app.ui.tasks.RowDivider
+import com.moatab.app.ui.tasks.TaskRow
+import com.moatab.app.ui.tasks.TaskRowCard
 import com.moatab.app.ui.tasks.describeShort
 import com.moatab.app.ui.theme.MoaTabTheme
 import kotlinx.coroutines.delay
@@ -89,9 +92,6 @@ private val HeaderSub = type(13, 18, FontWeight.Normal)
 private val SectionTitle = type(18, 24, FontWeight.Bold)
 private val SectionCount = type(13, 18, FontWeight.Normal)
 private val QuickLabel = type(13, 16, FontWeight.Bold)
-private val RowTitle = type(15, 22, FontWeight.SemiBold)
-private val RowSub = type(12, 16, FontWeight.Normal)
-private val RowChip = type(10, 16, FontWeight.Bold)
 
 private val HeaderHeight = 88.dp
 private val PowerHeroSize = 200.dp
@@ -494,105 +494,39 @@ private fun TaskListSection(
     quickFull: Boolean,
     onToggleQuick: (TaskWithWebViews) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     Column {
         SectionHeader(title = stringResource(R.string.home_tasks_title), count = tasks.size.toString())
         Spacer(Modifier.height(12.dp))
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = colors.surfaceContainer,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp),
-        ) {
+        TaskRowCard(modifier = Modifier.padding(horizontal = 12.dp)) {
             Column {
                 tasks.forEachIndexed { index, item ->
-                    if (index > 0) {
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.surfaceVariant))
-                    }
-                    TaskRow(item = item, quickFull = quickFull, onToggleQuick = { onToggleQuick(item) })
+                    if (index > 0) RowDivider()
+                    var menuOpen by remember { mutableStateOf(false) }
+                    val isQuick = item.task.quickSlot != null
+                    TaskRow(
+                        item = item,
+                        subtitle = describeShort(item),
+                        onMore = { menuOpen = true },
+                        menu = {
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
+                                            ),
+                                        )
+                                    },
+                                    enabled = isQuick || !quickFull,
+                                    onClick = {
+                                        menuOpen = false
+                                        onToggleQuick(item)
+                                    },
+                                )
+                            }
+                        },
+                    )
                 }
-            }
-        }
-    }
-}
-
-/** 작업 한 줄: 56dp 아이콘, 제목·설명 한 줄씩, 오른쪽 아래 유형 칩, 오른쪽 위 더보기. */
-@Composable
-private fun TaskRow(item: TaskWithWebViews, quickFull: Boolean, onToggleQuick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    var menuOpen by remember { mutableStateOf(false) }
-    val isQuick = item.task.quickSlot != null
-    val chipColor = if (item.task.type == TaskType.SPLIT) colors.tertiary else colors.primary
-    val chipLabel = if (item.task.type == TaskType.SPLIT) R.string.task_type_split else R.string.task_type_webview
-    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, top = 4.dp, bottom = 4.dp, end = 84.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            TaskIcon(item.task, size = 56.dp)
-            Column(modifier = Modifier.weight(1f).padding(vertical = 10.dp)) {
-                Text(
-                    text = item.task.title,
-                    style = RowTitle,
-                    color = colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = describeShort(item),
-                    style = RowSub,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 1.dp),
-                )
-            }
-        }
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = chipColor,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = 14.dp)
-                .height(16.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 7.dp)) {
-                Text(text = stringResource(chipLabel), style = RowChip, color = Color.White)
-            }
-        }
-        Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 8.dp)) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(28.dp)
-                    .clickable(onClick = { menuOpen = true })
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_more_dots),
-                    contentDescription = stringResource(R.string.home_task_more, item.task.title),
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
-                            ),
-                        )
-                    },
-                    enabled = isQuick || !quickFull,
-                    onClick = {
-                        menuOpen = false
-                        onToggleQuick()
-                    },
-                )
             }
         }
     }
