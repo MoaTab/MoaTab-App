@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 배터리 최적화 제외 요청 창(백그라운드에서 오버레이를 유지하기 위해) -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 설정의 "부팅 시 자동 시작" -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 웹뷰 작업 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -48,6 +50,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps user-configured overlay windows (quick bar, WebView panels) visible over other apps." />
         </service>
+
+        <receiver
+            android:name=".overlay.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- 화면 분할 작업을 실행할 때 시스템의 화면 분할 동작을 호출하는 접근성 서비스 -->
         <service
