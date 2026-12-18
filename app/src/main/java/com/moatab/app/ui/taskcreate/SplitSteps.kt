@@ -340,7 +340,7 @@ internal fun SplitRatioStep(
 }
 
 @Composable
-private fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit) {
+internal fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,

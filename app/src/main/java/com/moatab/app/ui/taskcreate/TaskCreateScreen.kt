@@ -87,12 +87,14 @@ fun TaskCreateRoute(
         onResetRatio = viewModel::resetSplitRatio,
         onSelectType = viewModel::selectType,
         onConfirmType = viewModel::confirmType,
-        onUrlChange = viewModel::setUrl,
-        onAddUrl = viewModel::addUrl,
-        onRemoveUrl = viewModel::removeUrl,
+        onOpenWebPicker = viewModel::openWebPicker,
+        onCloseWebPicker = viewModel::closeWebPicker,
+        onPickWeb = viewModel::addWebView,
+        onRemoveWebView = viewModel::removeWebView,
         onConfirmUrls = viewModel::confirmUrls,
         onDisplayChange = viewModel::setDisplay,
-        onSizeChange = viewModel::setSize,
+        onPlacementChange = viewModel::setPlacement,
+        onResetPlacement = viewModel::resetPlacement,
         onNextFromLayout = viewModel::nextStep,
         onTitleChange = viewModel::setTitle,
         onIconColorChange = viewModel::setIconColor,
@@ -118,12 +120,14 @@ fun TaskCreateScreen(
     onBack: () -> Unit,
     onSelectType: (TaskType) -> Unit,
     onConfirmType: () -> Unit,
-    onUrlChange: (Int, String) -> Unit,
-    onAddUrl: () -> Unit,
-    onRemoveUrl: (Int) -> Unit,
+    onOpenWebPicker: () -> Unit,
+    onCloseWebPicker: () -> Unit,
+    onPickWeb: (String, String) -> Unit,
+    onRemoveWebView: (Int) -> Unit,
     onConfirmUrls: () -> Unit,
     onDisplayChange: (Int, OverlayDisplay) -> Unit,
-    onSizeChange: (Int, Float) -> Unit,
+    onPlacementChange: (Int, Placement) -> Unit,
+    onResetPlacement: (Int) -> Unit,
     onNextFromLayout: () -> Unit,
     onTitleChange: (String) -> Unit,
     onIconColorChange: (Int) -> Unit,
@@ -134,6 +138,10 @@ fun TaskCreateScreen(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (draft.pickingWeb) {
+        WebPickerScreen(onClose = onCloseWebPicker, onPick = onPickWeb)
+        return
+    }
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -143,19 +151,19 @@ fun TaskCreateScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = if (draft.step == 3 && draft.type == TaskType.SPLIT) 0.dp else 20.dp),
+                .padding(horizontal = if (draft.step == 3) 0.dp else 20.dp),
         ) {
             when (draft.step) {
                 1 -> TypeStep(draft.type, onSelectType, onConfirmType)
                 2 -> if (draft.type == TaskType.SPLIT) {
                     SplitAppStep(draft, apps, loadIcon, onToggleApp, onConfirmApps, onBack)
                 } else {
-                    UrlStep(draft, onUrlChange, onAddUrl, onRemoveUrl, onConfirmUrls)
+                    WebSettingsStep(draft, onOpenWebPicker, onRemoveWebView, onDisplayChange, onConfirmUrls, onBack)
                 }
                 3 -> if (draft.type == TaskType.SPLIT) {
                     SplitRatioStep(draft, onRatioChange, onSwapApps, onResetRatio, onNextFromLayout, onBack)
                 } else {
-                    LayoutStep(draft, onDisplayChange, onSizeChange, onNextFromLayout)
+                    WebPlacementStep(draft, onPlacementChange, onResetPlacement, onNextFromLayout, onBack)
                 }
                 else -> NameStep(
                     draft, onTitleChange, onIconColorChange, onSelectIconLetter, onSelectIconGlyph,
@@ -164,152 +172,4 @@ fun TaskCreateScreen(
             }
         }
     }
-}
-
-// ---- 2단계: 웹 주소 ----
-
-@Composable
-private fun UrlStep(
-    draft: TaskDraft,
-    onUrlChange: (Int, String) -> Unit,
-    onAdd: () -> Unit,
-    onRemove: (Int) -> Unit,
-    onConfirm: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            StepTitle(R.string.task_create_url_title, R.string.task_create_url_subtitle)
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                draft.webViews.forEachIndexed { index, view ->
-                    val invalid = view.url.isNotBlank() && normalizeUrl(view.url) == null
-                    OutlinedTextField(
-                        value = view.url,
-                        onValueChange = { onUrlChange(index, it) },
-                        singleLine = true,
-                        isError = invalid,
-                        label = { Text(stringResource(R.string.task_create_url_label, index + 1)) },
-                        placeholder = { Text(stringResource(R.string.task_create_url_placeholder)) },
-                        supportingText = if (invalid) {
-                            { Text(stringResource(R.string.task_create_url_invalid)) }
-                        } else {
-                            null
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        trailingIcon = if (draft.webViews.size > 1) {
-                            {
-                                IconButton(onClick = { onRemove(index) }) {
-                                    Icon(
-                                        Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.task_create_url_remove),
-                                    )
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-            if (draft.webViews.size < MAX_WEBVIEWS) {
-                OutlinedButton(onClick = onAdd, modifier = Modifier.padding(top = Spacing.s3)) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(Spacing.s1))
-                    Text(stringResource(R.string.task_create_url_add))
-                }
-            }
-        }
-        BottomButton(text = R.string.onboarding_next, enabled = draft.urlsReady, onClick = onConfirm)
-    }
-}
-
-// ---- 3단계: 배치 ----
-
-@Composable
-private fun LayoutStep(
-    draft: TaskDraft,
-    onDisplayChange: (Int, OverlayDisplay) -> Unit,
-    onSizeChange: (Int, Float) -> Unit,
-    onNext: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-        ) {
-            Spacer(Modifier.height(Spacing.s2))
-            draft.webViews.forEachIndexed { index, view ->
-                LayoutCard(
-                    view = view,
-                    onDisplayChange = { onDisplayChange(index, it) },
-                    onSizeChange = { onSizeChange(index, it) },
-                )
-            }
-        }
-        BottomButton(text = R.string.onboarding_next, enabled = true, onClick = onNext)
-    }
-}
-
-@Composable
-private fun LayoutCard(
-    view: WebViewDraft,
-    onDisplayChange: (OverlayDisplay) -> Unit,
-    onSizeChange: (Float) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(Spacing.s4)) {
-            Text(
-                text = displayHost(view.url),
-                style = MaterialTheme.typography.titleSmall,
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-                modifier = Modifier.padding(top = Spacing.s3),
-            ) {
-                OverlayDisplay.entries.forEach { display ->
-                    FilterChip(
-                        selected = view.display == display,
-                        onClick = { onDisplayChange(display) },
-                        label = { Text(stringResource(display.labelRes())) },
-                    )
-                }
-            }
-            Text(
-                text = stringResource(view.display.sizeLabelRes(), (view.size * 100).toInt()),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.s3),
-            )
-            Slider(
-                value = view.size,
-                onValueChange = onSizeChange,
-                valueRange = WebViewDraft.MIN_SIZE..WebViewDraft.MAX_SIZE,
-            )
-        }
-    }
-}
-
-private fun displayHost(url: String): String =
-    url.removePrefix("https://").removePrefix("http://").removePrefix("www.").trimEnd('/')
-
-private fun OverlayDisplay.labelRes(): Int = when (this) {
-    OverlayDisplay.BOTTOM_SHEET -> R.string.overlay_display_bottom_sheet
-    OverlayDisplay.DRAWER -> R.string.overlay_display_drawer
-    OverlayDisplay.POPUP -> R.string.overlay_display_popup
-}
-
-private fun OverlayDisplay.sizeLabelRes(): Int = when (this) {
-    OverlayDisplay.BOTTOM_SHEET -> R.string.task_create_size_height
-    OverlayDisplay.DRAWER -> R.string.task_create_size_width
-    OverlayDisplay.POPUP -> R.string.task_create_size_both
 }

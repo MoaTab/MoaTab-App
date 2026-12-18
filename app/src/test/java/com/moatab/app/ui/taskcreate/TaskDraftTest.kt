@@ -130,3 +130,28 @@ class TaskDraftIconTest {
         org.junit.Assert.assertEquals("Y", webDraft().copy(title = "").iconLetter)
     }
 }
+
+class WebViewDraftTest {
+    @org.junit.Test
+    fun label_prefersTitleThenHost() {
+        org.junit.Assert.assertEquals("뉴스", WebViewDraft(url = "https://m.news.example.com/a", title = "뉴스").label)
+        org.junit.Assert.assertEquals("m.news.example.com", WebViewDraft(url = "https://m.news.example.com/a").label)
+    }
+
+    @org.junit.Test
+    fun draggedPlacement_isSavedInsteadOfDefault() {
+        val moved = Placement(0.1f, 0.2f, 0.5f, 0.4f)
+        val draft = TaskDraft(webViews = listOf(WebViewDraft(url = "example.com", placement = moved)))
+        val (_, views) = draft.toEntities(now = 1)
+        org.junit.Assert.assertEquals(0.1f, views[0].x, 1e-6f)
+        org.junit.Assert.assertEquals(0.2f, views[0].y, 1e-6f)
+        org.junit.Assert.assertEquals(0.5f, views[0].width, 1e-6f)
+    }
+
+    @org.junit.Test
+    fun canAddWebView_stopsAtThree() {
+        val three = TaskDraft(webViews = List(3) { WebViewDraft(url = "example.com") })
+        org.junit.Assert.assertFalse(three.canAddWebView)
+        org.junit.Assert.assertTrue(TaskDraft().canAddWebView)
+    }
+}
