@@ -18,6 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Menu
@@ -78,8 +83,9 @@ fun OnboardingRoute(
 }
 
 /**
- * 소개 슬라이드 3장 → 권한 설정 → 제조사별 주의사항.
- * 권한 단계는 필수 권한 3종이 모두 허용돼야 '다음'이 켜지고, 마지막 '시작하기'로 온보딩을 마친다.
+ * 디자인의 온보딩 5단계: 소개 3장 → 권한 → 안내.
+ * 위에 "시작하기 · N/5" 머리줄과 5칸 진행 막대, 아래에 큰 CTA.
+ * 권한 단계는 필수 2종(그리기·알림)이 허용돼야 '다음'이 켜지고, 배터리 제외는 권장이다.
  */
 @Composable
 fun OnboardingScreen(
@@ -92,7 +98,7 @@ fun OnboardingScreen(
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     val step = steps[stepIndex]
     val isLast = stepIndex == steps.lastIndex
-    val nextEnabled = step != OnboardingStep.PERMISSIONS || permissions.allGranted
+    val nextEnabled = step != OnboardingStep.PERMISSIONS || permissions.requiredGranted
 
     BackHandler(enabled = stepIndex > 0) { stepIndex -= 1 }
 
@@ -100,18 +106,44 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = Spacing.s4),
+                .padding(padding),
         ) {
-            StepDots(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .then(if (stepIndex > 0) Modifier.clickable { stepIndex -= 1 } else Modifier),
+                ) {
+                    if (stepIndex > 0) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.onboarding_back),
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.onboarding_progress, stepIndex + 1, steps.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = Spacing.s2),
+                )
+            }
+            ProgressBar(
                 current = stepIndex,
                 total = steps.size,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = Spacing.s4),
+                modifier = Modifier.padding(horizontal = 20.dp),
             )
 
-            Box(modifier = Modifier.weight(1f)) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 20.dp),
+            ) {
                 when (step) {
                     OnboardingStep.INTRO_1 -> IntroPage(
                         icon = Icons.Rounded.Search,
@@ -133,11 +165,30 @@ fun OnboardingScreen(
                 }
             }
 
+            if (step == OnboardingStep.PERMISSIONS) {
+                Text(
+                    text = stringResource(
+                        if (permissions.requiredGranted) {
+                            R.string.onboarding_permissions_done
+                        } else {
+                            R.string.onboarding_permissions_hint
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.s6, vertical = Spacing.s2),
+                )
+            }
             Button(
                 onClick = { if (isLast) onStart() else stepIndex += 1 },
                 enabled = nextEnabled,
+                shape = RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
                     .height(Sizes.bottomCtaHeight),
             ) {
                 Text(
@@ -145,39 +196,44 @@ fun OnboardingScreen(
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            Spacer(Modifier.height(Spacing.s4))
+            Spacer(Modifier.height(Spacing.s6))
         }
     }
 }
 
+/** 5칸 진행 막대: 지나온 단계는 주 색, 남은 단계는 회색. */
 @Composable
-private fun StepDots(current: Int, total: Int, modifier: Modifier = Modifier) {
+private fun ProgressBar(current: Int, total: Int, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(total) { index ->
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .weight(1f)
+                    .height(4.dp)
                     .background(
-                        color = if (index == current) colors.primary else colors.outlineVariant,
-                        shape = CircleShape,
+                        color = if (index <= current) colors.primary else colors.outlineVariant,
+                        shape = RoundedCornerShape(2.dp),
                     ),
             )
         }
     }
 }
 
+/** 소개 슬라이드: 큰 둥근 카드(그림 자리) 아래에 제목과 설명. */
 @Composable
 private fun IntroPage(icon: ImageVector, title: String, body: String) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Surface(shape = CircleShape, color = colors.surfaceContainerHigh, modifier = Modifier.size(120.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(top = Spacing.s4)) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = colors.surfaceContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(56.dp))
+                Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(72.dp))
             }
         }
         Spacer(Modifier.height(Spacing.s6))
@@ -185,15 +241,14 @@ private fun IntroPage(icon: ImageVector, title: String, body: String) {
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             color = colors.onSurface,
-            textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(Spacing.s3))
+        Spacer(Modifier.height(Spacing.s2))
         Text(
             text = body,
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(Spacing.s4))
     }
 }
 
@@ -206,8 +261,8 @@ private fun PermissionsPage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = Spacing.s8),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            .padding(top = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
     ) {
         Text(
             text = stringResource(R.string.onboarding_permissions_title),
@@ -219,7 +274,7 @@ private fun PermissionsPage(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(Spacing.s4))
+        Spacer(Modifier.height(Spacing.s1))
         AppPermission.entries.forEach { permission ->
             PermissionTile(
                 permission = permission,
@@ -233,6 +288,7 @@ private fun PermissionsPage(
 @Composable
 private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val required = permission != AppPermission.BATTERY
     val (icon, title, desc) = when (permission) {
         AppPermission.OVERLAY -> Triple(
             Icons.Rounded.Lock,
@@ -251,14 +307,18 @@ private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick:
         )
     }
 
-    Surface(shape = MaterialTheme.shapes.medium, color = colors.surfaceContainer) {
+    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(Spacing.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = colors.onSurfaceVariant)
+            Surface(shape = CircleShape, color = colors.surface, modifier = Modifier.size(48.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = colors.onSurface)
+                }
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -274,39 +334,48 @@ private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick:
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(Spacing.s2))
+                RequirementChip(required)
             }
             if (granted) {
                 GrantedChip()
             } else {
-                FilledTonalButton(onClick = onClick) {
-                    Text(stringResource(R.string.permission_open_settings))
+                Button(onClick = onClick, shape = RoundedCornerShape(18.dp)) {
+                    Text(stringResource(R.string.permission_allow))
                 }
             }
         }
     }
 }
 
+/** 필수는 채운 회색, 권장은 테두리만. */
+@Composable
+private fun RequirementChip(required: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (required) colors.outlineVariant else colors.surfaceContainer,
+        border = if (required) null else BorderStroke(1.5.dp, colors.outline),
+    ) {
+        Text(
+            text = stringResource(if (required) R.string.permission_required else R.string.permission_recommended),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (required) colors.onSurface else colors.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+        )
+    }
+}
+
 @Composable
 private fun GrantedChip() {
     val status = MoaTabTheme.statusColors
-    Surface(shape = MaterialTheme.shapes.small, color = status.successContainer) {
-        Row(
-            modifier = Modifier.padding(horizontal = Spacing.s2, vertical = Spacing.s1),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Rounded.Check,
-                contentDescription = null,
-                tint = status.onSuccessContainer,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(Spacing.s1))
-            Text(
-                text = stringResource(R.string.permission_granted),
-                style = MaterialTheme.typography.labelMedium,
-                color = status.onSuccessContainer,
-            )
-        }
+    Surface(shape = RoundedCornerShape(12.dp), color = status.successContainer) {
+        Text(
+            text = stringResource(R.string.permission_granted),
+            style = MaterialTheme.typography.labelMedium,
+            color = status.onSuccessContainer,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -316,8 +385,8 @@ private fun NotesPage() {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = Spacing.s8),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+            .padding(top = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
     ) {
         Text(
             text = stringResource(R.string.onboarding_notes_title),
@@ -329,33 +398,61 @@ private fun NotesPage() {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(Spacing.s4))
-        NoteCard(R.string.onboarding_note_samsung_title, R.string.onboarding_note_samsung_body)
-        NoteCard(R.string.onboarding_note_xiaomi_title, R.string.onboarding_note_xiaomi_body)
-        NoteCard(R.string.onboarding_note_memory_title, R.string.onboarding_note_memory_body)
+        Spacer(Modifier.height(Spacing.s1))
+        NoteCard(
+            icon = Icons.Rounded.Settings,
+            title = R.string.onboarding_note_vendor_title,
+            body = R.string.onboarding_note_vendor_body,
+            tags = listOf(R.string.onboarding_tag_samsung, R.string.onboarding_tag_xiaomi, R.string.onboarding_tag_other),
+        )
+        NoteCard(
+            icon = Icons.Rounded.Notifications,
+            title = R.string.onboarding_note_memory_title,
+            body = R.string.onboarding_note_memory_body,
+            tags = emptyList(),
+        )
     }
 }
 
 @Composable
-private fun NoteCard(title: Int, body: Int) {
-    val status = MoaTabTheme.statusColors
-    Surface(shape = MaterialTheme.shapes.medium, color = status.warningContainer) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(Spacing.s4),
-        ) {
-            Text(
-                text = stringResource(title),
-                style = MaterialTheme.typography.titleSmall,
-                color = status.onWarningContainer,
-            )
-            Spacer(Modifier.height(Spacing.s1))
+private fun NoteCard(icon: ImageVector, title: Int, body: Int, tags: List<Int>) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
+        Column(modifier = Modifier.fillMaxWidth().padding(Spacing.s4)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = CircleShape, color = colors.surface, modifier = Modifier.size(44.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(22.dp))
+                    }
+                }
+                Spacer(Modifier.width(Spacing.s3))
+                Text(
+                    text = stringResource(title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                )
+            }
+            Spacer(Modifier.height(Spacing.s3))
             Text(
                 text = stringResource(body),
                 style = MaterialTheme.typography.bodyMedium,
-                color = status.onWarningContainer,
+                color = colors.onSurfaceVariant,
             )
+            if (tags.isNotEmpty()) {
+                Spacer(Modifier.height(Spacing.s3))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tags.forEach { tag ->
+                        Surface(shape = RoundedCornerShape(12.dp), color = colors.surface) {
+                            Text(
+                                text = stringResource(tag),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
