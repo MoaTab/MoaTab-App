@@ -1,7 +1,9 @@
 package com.moatab.app.ui.onboarding
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,27 +12,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,11 +34,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,10 +52,18 @@ import com.moatab.app.permission.AppPermission
 import com.moatab.app.permission.PermissionState
 import com.moatab.app.permission.rememberPermissionRequester
 import com.moatab.app.ui.theme.MoaTabTheme
-import com.moatab.app.ui.theme.Sizes
-import com.moatab.app.ui.theme.Spacing
 
 private enum class OnboardingStep { INTRO_1, INTRO_2, INTRO_3, PERMISSIONS, NOTES }
+
+// 캔버스 "온보딩" 디자인(390x844)의 글자 수치를 그대로 옮긴 스타일.
+private fun type(size: Int, line: Int, weight: FontWeight) =
+    TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+
+private val PageTitle = type(24, 32, FontWeight.Bold)
+private val PageSubtitle = type(14, 20, FontWeight.Normal)
+private val IntroBody = type(15, 22, FontWeight.Normal)
+private val HeaderLabel = type(14, 20, FontWeight.SemiBold)
+private val CtaLabel = type(16, 24, FontWeight.Bold)
 
 @Composable
 fun OnboardingRoute(
@@ -99,6 +103,7 @@ fun OnboardingScreen(
     val step = steps[stepIndex]
     val isLast = stepIndex == steps.lastIndex
     val nextEnabled = step != OnboardingStep.PERMISSIONS || permissions.requiredGranted
+    val colors = MaterialTheme.colorScheme
 
     BackHandler(enabled = stepIndex > 0) { stepIndex -= 1 }
 
@@ -108,9 +113,11 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
+            // 머리줄: 위 8dp, 좌우 12dp, 44dp 이전 버튼 + 라벨
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = Spacing.s3, vertical = Spacing.s2),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -121,42 +128,43 @@ fun OnboardingScreen(
                 ) {
                     if (stepIndex > 0) {
                         Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            painterResource(R.drawable.ic_ob_back),
                             contentDescription = stringResource(R.string.onboarding_back),
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(24.dp),
                         )
                     }
                 }
                 Text(
                     text = stringResource(R.string.onboarding_progress, stepIndex + 1, steps.size),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = Spacing.s2),
+                    style = HeaderLabel,
+                    color = colors.onSurfaceVariant,
                 )
             }
-            ProgressBar(
-                current = stepIndex,
-                total = steps.size,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
+            Spacer(Modifier.height(6.dp))
+            ProgressBar(current = stepIndex, total = steps.size, modifier = Modifier.padding(horizontal = 20.dp))
+            Spacer(Modifier.height(22.dp))
 
-            Box(
+            Column(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp),
             ) {
                 when (step) {
                     OnboardingStep.INTRO_1 -> IntroPage(
-                        icon = Icons.Rounded.Search,
+                        art = IntroArt.OVERLAY,
                         title = stringResource(R.string.onboarding_intro1_title),
                         body = stringResource(R.string.onboarding_intro1_body),
                     )
                     OnboardingStep.INTRO_2 -> IntroPage(
-                        icon = Icons.Rounded.Menu,
+                        art = IntroArt.STYLES,
                         title = stringResource(R.string.onboarding_intro2_title),
                         body = stringResource(R.string.onboarding_intro2_body),
                     )
                     OnboardingStep.INTRO_3 -> IntroPage(
-                        icon = Icons.Rounded.Home,
+                        art = IntroArt.SPLIT,
                         title = stringResource(R.string.onboarding_intro3_title),
                         body = stringResource(R.string.onboarding_intro3_body),
                     )
@@ -174,34 +182,39 @@ fun OnboardingScreen(
                             R.string.onboarding_permissions_hint
                         },
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = type(13, 19, FontWeight.Normal),
+                    color = colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = Spacing.s6, vertical = Spacing.s2),
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
                 )
+                Spacer(Modifier.height(12.dp))
             }
             Button(
                 onClick = { if (isLast) onStart() else stepIndex += 1 },
                 enabled = nextEnabled,
                 shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(
+                    disabledContainerColor = colors.surfaceVariant,
+                    disabledContentColor = colors.onSurfaceVariant,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .height(Sizes.bottomCtaHeight),
+                    .height(56.dp),
             ) {
                 Text(
                     text = stringResource(if (isLast) R.string.onboarding_start else R.string.onboarding_next),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = CtaLabel,
                 )
             }
-            Spacer(Modifier.height(Spacing.s6))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-/** 5칸 진행 막대: 지나온 단계는 주 색, 남은 단계는 회색. */
+/** 5칸 진행 막대: 높이 4dp, 칸 간격 6dp. 지나온 단계는 주 색, 남은 단계는 회색. */
 @Composable
 private fun ProgressBar(current: Int, total: Int, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -212,7 +225,7 @@ private fun ProgressBar(current: Int, total: Int, modifier: Modifier = Modifier)
                     .weight(1f)
                     .height(4.dp)
                     .background(
-                        color = if (index <= current) colors.primary else colors.outlineVariant,
+                        color = if (index <= current) colors.primary else colors.surfaceVariant,
                         shape = RoundedCornerShape(2.dp),
                     ),
             )
@@ -220,36 +233,26 @@ private fun ProgressBar(current: Int, total: Int, modifier: Modifier = Modifier)
     }
 }
 
-/** 소개 슬라이드: 큰 둥근 카드(그림 자리) 아래에 제목과 설명. */
+/** 소개 슬라이드: 높이 440dp 둥근 카드 안에 폰 일러스트, 24dp 아래 제목, 8dp 아래 설명. */
 @Composable
-private fun IntroPage(icon: ImageVector, title: String, body: String) {
+private fun IntroPage(art: IntroArt, title: String, body: String) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier = Modifier.fillMaxSize().padding(top = Spacing.s4)) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = colors.surfaceContainer,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(72.dp))
-            }
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = colors.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(440.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            IntroIllustration(art, modifier = Modifier.size(width = 188.dp, height = 338.dp))
         }
-        Spacer(Modifier.height(Spacing.s6))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = colors.onSurface,
-        )
-        Spacer(Modifier.height(Spacing.s2))
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Spacing.s4))
     }
+    Spacer(Modifier.height(24.dp))
+    Text(text = title, style = PageTitle, color = colors.onSurface)
+    Spacer(Modifier.height(8.dp))
+    Text(text = body, style = IntroBody, color = colors.onSurfaceVariant)
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable
@@ -257,30 +260,37 @@ private fun PermissionsPage(
     permissions: PermissionState,
     onRequestPermission: (AppPermission) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-    ) {
-        Text(
-            text = stringResource(R.string.onboarding_permissions_title),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(R.string.onboarding_permissions_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Spacing.s1))
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = stringResource(R.string.onboarding_permissions_title),
+        style = PageTitle,
+        color = colors.onSurface,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = stringResource(R.string.onboarding_permissions_body),
+        style = PageSubtitle,
+        color = colors.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(22.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppPermission.entries.forEach { permission ->
             PermissionTile(
                 permission = permission,
                 granted = permissions.isGranted(permission),
                 onClick = { onRequestPermission(permission) },
             )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+@Composable
+private fun IconCircle(icon: Painter, circle: Int, glyph: Int) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = CircleShape, color = colors.surfaceContainerLowest, modifier = Modifier.size(circle.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(glyph.dp))
         }
     }
 }
@@ -291,17 +301,17 @@ private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick:
     val required = permission != AppPermission.BATTERY
     val (icon, title, desc) = when (permission) {
         AppPermission.OVERLAY -> Triple(
-            Icons.Rounded.Lock,
+            R.drawable.ic_ob_overlay,
             R.string.permission_overlay_title,
             R.string.permission_overlay_desc,
         )
         AppPermission.NOTIFICATION -> Triple(
-            Icons.Rounded.Notifications,
+            R.drawable.ic_ob_bell,
             R.string.permission_notification_title,
             R.string.permission_notification_desc,
         )
         AppPermission.BATTERY -> Triple(
-            Icons.Rounded.Settings,
+            R.drawable.ic_ob_battery,
             R.string.permission_battery_title,
             R.string.permission_battery_desc,
         )
@@ -311,144 +321,146 @@ private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick:
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(Spacing.s4),
+                .heightIn(min = 124.dp)
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Surface(shape = CircleShape, color = colors.surface, modifier = Modifier.size(48.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, tint = colors.onSurface)
-                }
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = Spacing.s3),
-            ) {
+            IconCircle(painterResource(icon), circle = 48, glyph = 24)
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = type(16, 22, FontWeight.Bold),
                     color = colors.onSurface,
                 )
                 Text(
                     text = stringResource(desc),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = type(13, 19, FontWeight.Normal),
                     color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 3.dp),
                 )
-                Spacer(Modifier.height(Spacing.s2))
-                RequirementChip(required)
+                RequirementChip(required, modifier = Modifier.padding(top = 8.dp))
             }
             if (granted) {
                 GrantedChip()
             } else {
-                Button(onClick = onClick, shape = RoundedCornerShape(18.dp)) {
-                    Text(stringResource(R.string.permission_allow))
+                Button(
+                    onClick = onClick,
+                    shape = RoundedCornerShape(18.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier.height(36.dp),
+                ) {
+                    Text(stringResource(R.string.permission_allow), style = type(14, 20, FontWeight.Bold))
                 }
             }
         }
     }
 }
 
-/** 필수는 채운 회색, 권장은 테두리만. */
+/** 필수는 채운 회색 칩, 권장은 테두리만(높이 20dp, 글자 11sp). */
 @Composable
-private fun RequirementChip(required: Boolean) {
+private fun RequirementChip(required: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = if (required) colors.outlineVariant else colors.surfaceContainer,
+        color = if (required) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent,
         border = if (required) null else BorderStroke(1.5.dp, colors.outline),
+        modifier = modifier.height(20.dp),
     ) {
-        Text(
-            text = stringResource(if (required) R.string.permission_required else R.string.permission_recommended),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (required) colors.onSurface else colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-        )
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 7.dp)) {
+            Text(
+                text = stringResource(if (required) R.string.permission_required else R.string.permission_recommended),
+                style = type(11, 16, FontWeight.Bold),
+                color = if (required) colors.onSurface else colors.onSurfaceVariant,
+            )
+        }
     }
 }
 
 @Composable
 private fun GrantedChip() {
     val status = MoaTabTheme.statusColors
-    Surface(shape = RoundedCornerShape(12.dp), color = status.successContainer) {
-        Text(
-            text = stringResource(R.string.permission_granted),
-            style = MaterialTheme.typography.labelMedium,
-            color = status.onSuccessContainer,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+    Surface(shape = RoundedCornerShape(12.dp), color = status.successContainer, modifier = Modifier.height(24.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+            Text(
+                text = stringResource(R.string.permission_granted),
+                style = type(12, 16, FontWeight.Bold),
+                color = status.onSuccessContainer,
+            )
+        }
     }
 }
 
 @Composable
 private fun NotesPage() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-    ) {
-        Text(
-            text = stringResource(R.string.onboarding_notes_title),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(R.string.onboarding_notes_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(Spacing.s1))
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text = stringResource(R.string.onboarding_notes_title),
+        style = PageTitle,
+        color = colors.onSurface,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = stringResource(R.string.onboarding_notes_body),
+        style = PageSubtitle,
+        color = colors.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(22.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NoteCard(
-            icon = Icons.Rounded.Settings,
+            icon = R.drawable.ic_ob_battery,
             title = R.string.onboarding_note_vendor_title,
             body = R.string.onboarding_note_vendor_body,
             tags = listOf(R.string.onboarding_tag_samsung, R.string.onboarding_tag_xiaomi, R.string.onboarding_tag_other),
         )
         NoteCard(
-            icon = Icons.Rounded.Notifications,
+            icon = R.drawable.ic_ob_chip,
             title = R.string.onboarding_note_memory_title,
             body = R.string.onboarding_note_memory_body,
             tags = emptyList(),
         )
     }
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable
-private fun NoteCard(icon: ImageVector, title: Int, body: Int, tags: List<Int>) {
+private fun NoteCard(icon: Int, title: Int, body: Int, tags: List<Int>) {
     val colors = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
-        Column(modifier = Modifier.fillMaxWidth().padding(Spacing.s4)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = colors.surface, modifier = Modifier.size(44.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(icon, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(22.dp))
-                    }
-                }
-                Spacer(Modifier.width(Spacing.s3))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconCircle(painterResource(icon), circle = 44, glyph = 22)
                 Text(
                     text = stringResource(title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = type(17, 24, FontWeight.Bold),
                     color = colors.onSurface,
                 )
             }
-            Spacer(Modifier.height(Spacing.s3))
             Text(
                 text = stringResource(body),
-                style = MaterialTheme.typography.bodyMedium,
+                style = type(14, 21, FontWeight.Normal),
                 color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp),
             )
             if (tags.isNotEmpty()) {
-                Spacer(Modifier.height(Spacing.s3))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 12.dp)) {
                     tags.forEach { tag ->
-                        Surface(shape = RoundedCornerShape(12.dp), color = colors.surface) {
-                            Text(
-                                text = stringResource(tag),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.surface,
+                            modifier = Modifier.height(24.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                Text(
+                                    text = stringResource(tag),
+                                    style = type(12, 16, FontWeight.SemiBold),
+                                    color = colors.onSurface,
+                                )
+                            }
                         }
                     }
                 }
