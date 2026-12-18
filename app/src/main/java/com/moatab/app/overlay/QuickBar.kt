@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,13 +86,20 @@ private fun ExpandedBar(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.padding(vertical = Spacing.s2),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
         ) {
+            tasks.forEach { item ->
+                QuickBarItem(
+                    item = item,
+                    running = item.task.id in runningTaskIds,
+                    onClick = { onTaskClick(item) },
+                )
+            }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(Sizes.touchTarget)
+                    .size(width = Sizes.touchTarget, height = 32.dp)
                     .clickable(onClick = onCollapse),
             ) {
                 Icon(
@@ -104,13 +110,6 @@ private fun ExpandedBar(
                     },
                     contentDescription = stringResource(R.string.overlay_quickbar_collapse),
                     tint = OverlayColors.onGlassVariant,
-                )
-            }
-            tasks.forEach { item ->
-                QuickBarItem(
-                    item = item,
-                    running = item.task.id in runningTaskIds,
-                    onClick = { onTaskClick(item) },
                 )
             }
         }
@@ -141,7 +140,7 @@ private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -
         Text(
             text = railLabel(item.task.title),
             style = MaterialTheme.typography.labelSmall,
-            color = if (running) OverlayColors.railActive else OverlayColors.onGlass,
+            color = if (running) OverlayColors.railActive else OverlayColors.onGlassVariant,
             maxLines = 1,
             overflow = TextOverflow.Clip,
             textAlign = TextAlign.Center,
@@ -149,28 +148,31 @@ private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -
     }
 }
 
-/** 접힌 상태: 가장자리의 얇은 세로 막대(터치 영역은 24dp). 드로어의 화살표 손잡이와 모양이 다르다. */
+/** 접힌 상태: 가장자리의 14x72dp 유리 손잡이와 안쪽 4x36dp 막대(실행 중이면 주황). */
 @Composable
 private fun CollapsedHandle(running: Boolean, side: QuickBarSide, onClick: () -> Unit, modifier: Modifier) {
     val right = side == QuickBarSide.RIGHT
+    val shape = if (right) {
+        RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)
+    } else {
+        RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)
+    }
     Box(
-        contentAlignment = if (right) Alignment.CenterEnd else Alignment.CenterStart,
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .width(24.dp)
-            .height(96.dp)
+            .width(14.dp)
+            .height(72.dp)
+            .background(OverlayColors.glass, shape)
+            .border(1.dp, OverlayColors.glassBorder, shape)
             .clickable(onClick = onClick),
     ) {
         Box(
             modifier = Modifier
-                .width(Sizes.edgeHandleWidth)
-                .fillMaxHeight()
+                .width(4.dp)
+                .height(36.dp)
                 .background(
                     color = if (running) OverlayColors.railActive else OverlayColors.handle,
-                    shape = if (right) {
-                        RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)
-                    } else {
-                        RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
-                    },
+                    shape = RoundedCornerShape(2.dp),
                 ),
         )
     }
