@@ -18,5 +18,8 @@ data class PermissionState(
 
     val allGranted: Boolean get() = missing.isEmpty()
 
+    /** 온보딩 '다음'을 켜는 조건: 필수 권한 2종(그리기·알림). 배터리 제외는 권장. */
+    val requiredGranted: Boolean get() = overlay && notification
+
     fun isGranted(permission: AppPermission): Boolean = permission !in missing
 }

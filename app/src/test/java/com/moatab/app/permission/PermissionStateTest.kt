@@ -22,4 +22,10 @@ class PermissionStateTest {
         assertFalse(state.isGranted(AppPermission.OVERLAY))
         assertTrue(state.isGranted(AppPermission.NOTIFICATION))
     }
+
+    @Test
+    fun requiredGranted_ignoresBattery() {
+        assertTrue(PermissionState(overlay = true, notification = true, batteryExempt = false).requiredGranted)
+        assertFalse(PermissionState(overlay = true, notification = false, batteryExempt = true).requiredGranted)
+    }
 }
