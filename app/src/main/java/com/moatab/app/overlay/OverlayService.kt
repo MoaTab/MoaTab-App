@@ -562,9 +562,12 @@ class OverlayService : LifecycleService() {
         // 손잡이가 패널 바깥에 다 보이게 폭을 제한한다.
         val maxW = (screenW - openW).coerceAtLeast(minW)
         val startW = saved.width.coerceAtMost(maxW)
+        // 상태 표시줄은 덮지 않는다.
+        val area = screenAndUsableArea().second
+        val minTop = area.y
         var rect = WindowRect(
             x = if (onRight) screenW - startW else 0,
-            y = saved.y.coerceIn(0, (screenH - minH - gap).coerceAtLeast(0)),
+            y = saved.y.coerceIn(minTop, (screenH - minH - gap).coerceAtLeast(minTop)),
             width = startW,
             height = saved.height,
         )
@@ -577,9 +580,16 @@ class OverlayService : LifecycleService() {
         var resizer: ResizeWindow? = null
         val handleH = (HandleHeight.value * density).toInt()
         val closedW = (HandleClosedWidth.value * density).toInt()
-        var closedTop = (screenH * DRAWER_CLOSED_TOP_RATIO).toInt()
-        // 끌어 옮길 때 상태 표시줄을 덮지 않는다.
-        val minTop = screenAndUsableArea().second.y
+        // 접힌 손잡이는 드로어 가운데 높이에서 시작한다. 여닫을 때 옆으로만 움직인다.
+        fun centeredHandleTop() = rect.y + (rect.height - handleH) / 2
+        var closedTop = centeredHandleTop()
+
+        // 옮긴 자리를 작업의 배치에 남긴다. 다음에 실행해도 그 자리에서 열린다.
+        fun savePosition() {
+            val x = if (onRight) (1f - webView.width).coerceAtLeast(0f) else 0f
+            val y = ((rect.y - area.y).toFloat() / area.height).coerceIn(0f, 1f)
+            lifecycleScope.launch { taskRepository.setWebViewPosition(webView.id, x, y) }
+        }
 
         // 접힌 손잡이를 끌어 떼는 동안: 가장자리에서 떨어진 거리, 손잡이 창 너비, 동그래진 정도.
         val liftedW = (HandleLiftedSize.value * density).toInt()
@@ -660,6 +670,7 @@ class OverlayService : LifecycleService() {
             private var startTop = 0
             private var grabX = 0f
             private var grabY = 0f
+            private var moved = false
 
             override fun onGrab(x: Float, y: Float) {
                 grabX = x
@@ -669,6 +680,7 @@ class OverlayService : LifecycleService() {
             override fun onStart() {
                 snap?.cancel()
                 startInward = inward
+                moved = false
                 if (expanded.value) {
                     slide?.cancel()
                     progress.value = 1f
@@ -688,15 +700,17 @@ class OverlayService : LifecycleService() {
             // 펼친 상태에서는 위아래로 옮기고, 접힌 상태에서는 퀵 바처럼 떼어 어디로든 옮긴다.
             override fun onDrag(dx: Int, dy: Int) {
                 if (expanded.value) {
-                    val top = (startTop + dy).coerceIn(minTop, (screenH - rect.height - gap).coerceAtLeast(minTop))
+                    val top = (startTop + dy).coerceIn(minTop, (area.y + area.height - rect.height - gap).coerceAtLeast(minTop))
+                    moved = moved || top != rect.y
                     rect = rect.copy(y = top)
                     panel.update(rect)
                 } else {
-                    val moved = startInward + if (onRight) -dx else dx
-                    val pull = (moved / (LIFT_DISTANCE_DP * density)).coerceIn(0f, 1f)
+                    moved = true
+                    val pulled = startInward + if (onRight) -dx else dx
+                    val pull = (pulled / (LIFT_DISTANCE_DP * density)).coerceIn(0f, 1f)
                     // 떨어지는 만큼 원의 가운데가 손가락 밑으로 온다.
                     val fromEdge = if (onRight) closedW - grabX else grabX
-                    val x = moved - ((liftedW / 2f - fromEdge) * pull).roundToInt()
+                    val x = pulled - ((liftedW / 2f - fromEdge) * pull).roundToInt()
                     moveInward(x.coerceIn(0, (screenW - liftedW).coerceAtLeast(0)))
                     handleW = liftedW
                     closedTop = (startTop + dy + ((grabY - handleH / 2f) * pull).roundToInt()).coerceIn(minTop, (screenH - handleH).coerceAtLeast(minTop))
@@ -708,6 +722,8 @@ class OverlayService : LifecycleService() {
                 if (expanded.value) {
                     resizer?.follow(rect)
                     resizer?.window?.setVisible(true)
+                    closedTop = centeredHandleTop()
+                    if (moved) savePosition()
                     return
                 }
                 val toRight = rawX >= screenW / 2f
@@ -716,11 +732,17 @@ class OverlayService : LifecycleService() {
                     moveInward((screenW - inward - handleW).coerceAtLeast(0))
                     onRight = toRight
                     side.value = toRight
-                    rect = rect.copy(x = if (toRight) screenW - rect.width else 0)
-                    panel.update(rect)
-                    resizer?.follow(rect)
                     handle?.update(handleRect(0f))
                 }
+                // 드로어도 손잡이를 놓은 높이와 가장자리로 옮긴다.
+                rect = rect.copy(
+                    x = if (onRight) screenW - rect.width else 0,
+                    y = (closedTop + (handleH - rect.height) / 2)
+                        .coerceIn(minTop, (area.y + area.height - rect.height - gap).coerceAtLeast(minTop)),
+                )
+                panel.update(rect)
+                resizer?.follow(rect)
+                savePosition()
                 snap = lifecycleScope.launch(AndroidUiDispatcher.Main) {
                     animate(
                         initialValue = inward.toFloat(),
@@ -949,7 +971,6 @@ class OverlayService : LifecycleService() {
 
         private const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 0x40
         private const val SCRIM_DIM = 0.32f
-        private const val DRAWER_CLOSED_TOP_RATIO = 0.355f
         private const val SPLIT_STEP_DELAY_MS = 800L
         private const val SPLIT_HOME_DELAY_MS = 200L
         private const val SPLIT_WINDOW_TIMEOUT_MS = 1500L

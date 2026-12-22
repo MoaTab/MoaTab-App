@@ -35,6 +35,9 @@ abstract class TaskDao {
     }
 
     /** 퀵 작업 슬롯 번호를 정하거나(null 이면 해제) 바꾼다. */
+    @Query("UPDATE task_webviews SET x = :x, y = :y WHERE id = :webViewId")
+    abstract suspend fun setWebViewPosition(webViewId: Long, x: Float, y: Float)
+
     @Query("UPDATE tasks SET quickSlot = :slot WHERE id = :taskId")
     abstract suspend fun setQuickSlot(taskId: Long, slot: Int?)
 
