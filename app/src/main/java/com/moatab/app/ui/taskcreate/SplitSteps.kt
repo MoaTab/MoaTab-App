@@ -88,6 +88,9 @@ private val RatioLabel = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Sem
 private val PaneName = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 private val PanePercent = TextStyle(fontSize = 12.sp)
 
+/** 앱 아이콘·이름·비율을 세로로 쌓을 수 있는 칸 높이. */
+private val PANE_STACKED_MIN = 140.dp
+
 /**
  * 화면 분할 2단계: 설치된 앱 격자에서 최대 2개를 고른다. 먼저 누른 앱이 위(1), 다음이 아래(2).
  * 고른 앱을 다시 누르면 빠진다. 격자는 한 면에 4x4 이고 옆으로 넘긴다.
@@ -315,7 +318,7 @@ internal fun StepTitleRich(title: Int, subtitle: AnnotatedString) {
 
 /**
  * 화면 분할 3단계: 화면 전체 폭으로 위·아래 앱이 비율대로 나뉘어 보이고, 가운데 분할선을 끌어 비율을 정한다.
- * 위에 현재 비율(`5 : 5`)과 위아래 바꾸기·초기화 버튼.
+ * 위에 현재 비율(`50 : 50`)과 위아래 바꾸기·초기화 버튼.
  */
 @Composable
 internal fun SplitRatioStep(
@@ -329,7 +332,7 @@ internal fun SplitRatioStep(
 ) {
     val colors = MaterialTheme.colorScheme
     val ratio = draft.splitRatio
-    val top = (ratio * 10).roundToInt()
+    val top = (ratio * 100).roundToInt()
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -344,7 +347,7 @@ internal fun SplitRatioStep(
                     append(stringResource(R.string.task_split_ratio_current))
                     append(" ")
                     withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.SemiBold)) {
-                        append("$top : ${10 - top}")
+                        append("$top : ${100 - top}")
                     }
                 },
                 style = RatioLabel,
@@ -396,7 +399,7 @@ internal fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit) {
     }
 }
 
-/** 위(흰색)·아래(회색) 칸과 가운데 어두운 분할선. 분할선을 위아래로 끌면 비율이 바뀐다(30~70%). */
+/** 위(흰색)·아래(회색) 칸과 가운데 어두운 분할선. 화면 아무 데나 위아래로 끌면 비율이 바뀐다(10~90%). */
 @Composable
 private fun SplitPreview(
     top: InstalledApp?,
@@ -423,7 +426,18 @@ private fun SplitPreview(
                 drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
             }
             .padding(vertical = 1.dp)
-            .onSizeChanged { totalPx = it.height.toFloat() },
+            .onSizeChanged { totalPx = it.height.toFloat() }
+            .pointerInput(totalPx) {
+                var dragged = 0f
+                detectVerticalDragGestures(onDragStart = { dragged = currentRatio }) { change, dragAmount ->
+                    change.consume()
+                    val room = totalPx - dividerPx
+                    if (room > 0f) {
+                        dragged += dragAmount / room
+                        currentOnChange(dragged)
+                    }
+                }
+            },
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Pane(
@@ -439,14 +453,7 @@ private fun SplitPreview(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(dividerHeight)
-                    .background(if (dark) Color(0xFF1A1A1C) else colors.onSurface)
-                    .pointerInput(totalPx) {
-                        detectVerticalDragGestures { change, dragAmount ->
-                            change.consume()
-                            val room = totalPx - dividerPx
-                            if (room > 0f) currentOnChange(currentRatio + dragAmount / room)
-                        }
-                    },
+                    .background(if (dark) Color(0xFF1A1A1C) else colors.onSurface),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(3) {
@@ -478,17 +485,14 @@ private fun Pane(
     handle: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
-    Box(
+    BoxWithConstraints(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(color),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(modifier = Modifier.size(56.dp)) {
-                if (app != null) AppIcon(app.packageName, loadIcon)
-            }
+        val name = @Composable {
             Text(
                 text = app?.label.orEmpty(),
                 style = PaneName,
@@ -496,7 +500,31 @@ private fun Pane(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        val share = @Composable {
             Text(text = "$percent%", style = PanePercent, color = colors.onSurfaceVariant)
+        }
+        if (maxHeight >= PANE_STACKED_MIN) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(modifier = Modifier.size(56.dp)) {
+                    if (app != null) AppIcon(app.packageName, loadIcon)
+                }
+                name()
+                share()
+            }
+        } else {
+            // 칸이 낮으면 아이콘이 잘리므로 이름과 비율만 한 줄로 둔다.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(horizontal = 20.dp).padding(top = if (handle) 10.dp else 0.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f, fill = false)) { name() }
+                share()
+            }
         }
         if (handle) {
             Box(

@@ -15,8 +15,8 @@ const val MAX_WEBVIEWS = 3
 const val TITLE_MAX_LENGTH = 20
 
 /** 화면 분할 위쪽 앱 비율의 범위와 기본값. */
-const val MIN_SPLIT_RATIO = 0.3f
-const val MAX_SPLIT_RATIO = 0.7f
+const val MIN_SPLIT_RATIO = 0.1f
+const val MAX_SPLIT_RATIO = 0.9f
 const val DEFAULT_SPLIT_RATIO = 0.5f
 
 enum class SplitSlot { TOP, BOTTOM }
