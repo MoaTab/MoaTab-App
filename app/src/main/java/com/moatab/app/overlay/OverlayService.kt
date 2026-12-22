@@ -3,24 +3,26 @@ package com.moatab.app.overlay
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.net.Uri
-import android.os.Build
-import android.widget.Toast
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Point
+import android.net.Uri
+import android.os.Build
 import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
+import android.widget.Toast
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -39,15 +41,15 @@ import com.moatab.app.split.needsDividerDrag
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Sizes
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * 오버레이 창(퀵 작업 바 등)을 유지하는 포그라운드 서비스.
@@ -73,9 +75,9 @@ class OverlayService : LifecycleService() {
     /** 붙은 가장자리에서 안쪽으로 떨어진 거리(px). 끄는 동안과 붙는 동안에만 0이 아니다. */
     private var barInward = 0
 
-    /** 퀵 바가 가장자리에서 떨어져 있는지. 접힌 손잡이가 동그래진다. */
-    private val barLifted = MutableStateFlow(false)
-    private var snapAnimator: ValueAnimator? = null
+    /** 퀵 바가 가장자리에서 떨어진 정도(0..1). 거리에 따라 접힌 손잡이가 반원에서 원으로 바뀐다. */
+    private val barLift = MutableStateFlow(0f)
+    private var snapJob: Job? = null
 
     /** 실행 중인 웹뷰 작업의 창들. 작업 id → (웹뷰 id → 창 묶음). */
     private val webViewWindows = mutableMapOf<Long, MutableMap<Long, WebViewWindows>>()
@@ -125,7 +127,7 @@ class OverlayService : LifecycleService() {
 
     override fun onDestroy() {
         webViewWindows.keys.toList().forEach(::closeTask)
-        snapAnimator?.cancel()
+        snapJob?.cancel()
         quickBar?.remove()
         quickBar = null
         super.onDestroy()
@@ -150,10 +152,10 @@ class OverlayService : LifecycleService() {
                 val running by runningTaskIds.collectAsState()
                 val isCollapsed by collapsed.collectAsState()
                 val side by barSide.collectAsState()
-                val lifted by barLifted.collectAsState()
+                val lift by barLift.collectAsState()
                 QuickBar(
                     side = side,
-                    lifted = lifted,
+                    lift = lift,
                     tasks = tasks,
                     runningTaskIds = running,
                     collapsed = isCollapsed,
@@ -170,10 +172,9 @@ class OverlayService : LifecycleService() {
 
     /**
      * 퀵 바를 끌면 손가락을 따라오고, 놓으면 가까운 쪽 가장자리로 미끄러져 붙는다. 높이와 방향은 저장한다.
-     * 위아래로만 끌 때는 가장자리에 붙은 채 움직이고, [liftThreshold] 넘게 안쪽으로 끌면 떨어진다.
+     * 안쪽으로 끌면 끈 만큼 바로 떨어지고, [liftDistance] 만큼 떨어지는 동안 손잡이 모양이 따라 바뀐다.
      */
     private val quickBarDrag = object : WindowDragListener {
-        private val liftThreshold by lazy { (LIFT_THRESHOLD_DP * resources.displayMetrics.density).roundToInt() }
         private var startInward = 0
         private var startY = 0
         private var y = 0
@@ -182,7 +183,7 @@ class OverlayService : LifecycleService() {
             clampBarOffset(value, screenAndUsableArea().second.height, quickBar?.height ?: 0)
 
         override fun onStart() {
-            snapAnimator?.cancel()
+            snapJob?.cancel()
             startInward = barInward
             startY = clamp((barOffset * screenAndUsableArea().second.height).roundToInt())
             y = startY
@@ -192,9 +193,7 @@ class OverlayService : LifecycleService() {
             val area = screenAndUsableArea().second
             // 붙은 가장자리에서 안쪽으로 떨어진 거리.
             val inward = startInward + if (barSide.value == QuickBarSide.RIGHT) -dx else dx
-            val lifted = inward > liftThreshold
-            barLifted.value = lifted
-            barInward = if (lifted) inward.coerceAtMost((area.width - (quickBar?.width ?: 0)).coerceAtLeast(0)) else 0
+            moveBarInward(inward.coerceIn(0, (area.width - (quickBar?.width ?: 0)).coerceAtLeast(0)))
             y = clamp(startY + dy)
             barOffset = y.toFloat() / area.height
             placeQuickBar()
@@ -215,22 +214,23 @@ class OverlayService : LifecycleService() {
         }
     }
 
-    /** 떠 있는 바를 가장자리로 옮긴다. 거의 다 갔을 때 원래 모양으로 돌아오기 시작한다. */
+    private fun moveBarInward(inward: Int) {
+        barInward = inward
+        barLift.value = (inward / (LIFT_DISTANCE_DP * resources.displayMetrics.density)).coerceIn(0f, 1f)
+    }
+
+    /** 떠 있는 바를 용수철처럼 가장자리로 당긴다. 모양은 남은 거리를 따라 돌아온다. */
     private fun snapToEdge() {
-        val from = barInward
-        if (from == 0) {
-            barLifted.value = false
-            return
-        }
-        snapAnimator = ValueAnimator.ofInt(from, 0).apply {
-            duration = SNAP_DURATION_MS
-            interpolator = DecelerateInterpolator(2f)
-            addUpdateListener {
-                barInward = it.animatedValue as Int
-                if (barInward <= from * SNAP_MORPH_AT) barLifted.value = false
+        snapJob?.cancel()
+        snapJob = lifecycleScope.launch(AndroidUiDispatcher.Main) {
+            animate(
+                initialValue = barInward.toFloat(),
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = SNAP_DAMPING, stiffness = Spring.StiffnessMediumLow),
+            ) { value, _ ->
+                moveBarInward(value.roundToInt().coerceAtLeast(0))
                 placeQuickBar()
             }
-            start()
         }
     }
 
@@ -686,6 +686,9 @@ class OverlayService : LifecycleService() {
     }
 
     companion object {
+        /** 이만큼 떨어지면 손잡이가 완전히 원이 된다. */
+        private const val LIFT_DISTANCE_DP = 48
+        private const val SNAP_DAMPING = 0.8f
         private const val CHANNEL_ID = "overlay"
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_RUN_TASK = "run_task"
@@ -701,11 +704,6 @@ class OverlayService : LifecycleService() {
         /** 창이 뜬 뒤 분할 애니메이션이 끝나기를 기다리는 시간. */
         private const val SPLIT_SETTLE_MS = 600L
         private const val SPLIT_DRAG_ATTEMPTS = 4
-        private const val LIFT_THRESHOLD_DP = 10
-        private const val SNAP_DURATION_MS = 280L
-
-        /** 남은 거리가 처음의 이 비율 아래로 줄면 모양을 되돌리기 시작한다. */
-        private const val SNAP_MORPH_AT = 0.15f
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))

@@ -32,22 +32,22 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import com.moatab.app.data.local.IconKind
-import com.moatab.app.data.local.TaskEntity
-import com.moatab.app.data.local.TaskGlyph
-import com.moatab.app.ui.tasks.drawableRes
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import com.moatab.app.R
-import com.moatab.app.ui.theme.Radii
-import com.moatab.app.ui.theme.CssLineHeight
+import com.moatab.app.data.local.IconKind
+import com.moatab.app.data.local.TaskEntity
+import com.moatab.app.data.local.TaskGlyph
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.ui.tasks.TaskIcon
+import com.moatab.app.ui.tasks.drawableRes
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.ui.theme.OverlayColors
+import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.Sizes
 import com.moatab.app.ui.theme.Spacing
 
@@ -59,7 +59,7 @@ internal fun railLabel(title: String): String = title.trim().take(RAIL_LABEL_MAX
 /**
  * 오버레이 퀵 작업 바(Navigation Rail). 화면 가장자리에 붙는 어두운 판.
  * 퀵 작업 원형 아이콘과 라벨을 세로로 나열하고, 실행 중인 작업은 주황 링.
- * 접으면 가장자리에 반원 손잡이만 남고, 손잡이를 끌어 떼면([lifted]) 동그래진다.
+ * 접으면 가장자리에 반원 손잡이만 남고, 손잡이를 끌어 떼는 만큼([lift]) 동그래진다.
  * [side] 로 왼쪽/오른쪽 가장자리 모양을 고른다.
  */
 @Composable
@@ -71,12 +71,12 @@ internal fun QuickBar(
     onTaskClick: (TaskWithWebViews) -> Unit,
     modifier: Modifier = Modifier,
     side: QuickBarSide = QuickBarSide.RIGHT,
-    lifted: Boolean = false,
+    lift: Float = 0f,
 ) {
     if (collapsed) {
         CollapsedHandle(
             side = side,
-            lifted = lifted,
+            pull = lift,
             onClick = onToggleCollapsed,
             modifier = modifier,
         )
@@ -198,17 +198,17 @@ private fun RailGlyph(task: TaskEntity, tint: Color) {
 
 /**
  * 접힌 상태: 엣지 드로어 손잡이와 같은 28x84dp 반원. 화살표가 주황이라 드로어 손잡이와 구분된다.
- * 끌어서 가장자리에서 떼면([lifted]) 56dp 원으로, 다시 붙으면 반원으로 이어지며 바뀐다.
+ * 가장자리에서 끌어낸 만큼([pull], 0..1) 반원에서 56dp 원으로 바뀐다. 용수철로 따라가서 끝에서 살짝 출렁인다.
  */
 @Composable
-private fun CollapsedHandle(side: QuickBarSide, lifted: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun CollapsedHandle(side: QuickBarSide, pull: Float, onClick: () -> Unit, modifier: Modifier) {
     val right = side == QuickBarSide.RIGHT
     val lift by animateFloatAsState(
-        targetValue = if (lifted) 1f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        targetValue = pull,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 600f),
         label = "quickBarLift",
     )
-    val attached = !lifted && lift == 0f
+    val attached = pull == 0f && lift == 0f
     val shape = LiftedTabShape(lift, onRight = right)
     // 모양이 바뀌는 동안 창 크기까지 매번 바뀌면 떨리므로, 그동안은 창을 가장 큰 크기로 둔다.
     Box(
