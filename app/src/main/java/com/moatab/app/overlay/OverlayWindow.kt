@@ -1,6 +1,7 @@
 package com.moatab.app.overlay
 
 import android.content.Context
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
@@ -35,6 +36,37 @@ internal class OverlayWindow(
         }
     }
 
+    /** 뒤 화면을 [amount](0..1) 만큼 어둡게 한다(스크림). 0이면 끈다. */
+    fun setDim(amount: Float) {
+        if (amount > 0f) {
+            params.flags = params.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            params.dimAmount = amount
+        } else {
+            params.flags = params.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
+            params.dimAmount = 0f
+        }
+        apply()
+    }
+
+    /** 창을 감추거나 다시 보인다. 감춘 창은 터치도 받지 않는다. 웹뷰는 지우지 않고 그대로 둔다. */
+    fun setVisible(visible: Boolean) {
+        view.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
+        params.flags = if (visible) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        apply()
+    }
+
+    private fun apply() {
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (_: IllegalArgumentException) {
+            // 이미 지워진 창이다.
+        }
+    }
+
     fun remove() {
         try {
             windowManager.removeViewImmediate(view)
@@ -45,9 +77,14 @@ internal class OverlayWindow(
     }
 }
 
-/** [params] 모양으로 오버레이 창을 만들고 [content] 를 그린다. 오버레이 권한이 있어야 한다. */
+/**
+ * [params] 모양으로 오버레이 창을 만들고 [content] 를 그린다. 오버레이 권한이 있어야 한다.
+ * [onOutsideTouch] 는 바깥 터치까지 받는 창(FLAG_NOT_TOUCH_MODAL 없음)에서 창 밖을 눌렀을 때 불린다.
+ * 위에 겹친 다른 오버레이 창(드로어 손잡이 등)을 누른 것은 바깥 터치로 치지 않는다.
+ */
 internal fun Context.addOverlayWindow(
     params: WindowManager.LayoutParams,
+    onOutsideTouch: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ): OverlayWindow {
     val windowManager = getSystemService(WindowManager::class.java)
@@ -55,6 +92,13 @@ internal fun Context.addOverlayWindow(
     val view = ComposeView(this).apply {
         owner.attachTo(this)
         setContent(content)
+        if (onOutsideTouch != null) {
+            setOnTouchListener { v, event ->
+                val inside = event.x >= 0 && event.y >= 0 && event.x < v.width && event.y < v.height
+                if (event.action == MotionEvent.ACTION_DOWN && !inside) onOutsideTouch()
+                false
+            }
+        }
     }
     owner.resume()
     windowManager.addView(view, params)

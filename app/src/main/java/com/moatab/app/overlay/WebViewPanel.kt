@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,7 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.moatab.app.R
+import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.ui.tasks.displayUrl
 import com.moatab.app.ui.theme.OverlayColors
 
@@ -98,23 +100,38 @@ internal fun moved(rect: WindowRect, dx: Int, dy: Int, screenWidth: Int, screenH
 @Composable
 internal fun WebViewPanel(
     url: String,
+    display: OverlayDisplay,
     onOpenInBrowser: () -> Unit,
     onCopyLink: () -> Unit,
     onClose: () -> Unit,
-    onMove: (dx: Int, dy: Int) -> Unit,
-    onResize: (dx: Int, dy: Int) -> Unit,
+    onMove: ((dx: Int, dy: Int) -> Unit)?,
+    onResize: ((dx: Int, dy: Int) -> Unit)?,
     modifier: Modifier = Modifier,
+    /** 드로어가 오른쪽 가장자리에 붙었는지. 모서리 곡률과 크기 조절 모서리가 거울상이 된다. */
+    drawerOnRight: Boolean = false,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
+    // 디자인: 바텀시트·드로어는 불투명도 92% 유리(glass-strong), 팝업은 85% 유리(glass). 위쪽 모서리 28dp.
+    val shape = when (display) {
+        OverlayDisplay.BOTTOM_SHEET -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        OverlayDisplay.DRAWER ->
+            if (drawerOnRight) RoundedCornerShape(topStart = 28.dp) else RoundedCornerShape(topEnd = 28.dp)
+        OverlayDisplay.POPUP -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    }
+    val surface = if (display == OverlayDisplay.POPUP) OverlayColors.glass else OverlayColors.glassStrong
 
     Box(
         modifier
             .fillMaxSize()
             .clip(shape)
-            .background(OverlayColors.glassStrong)
-            .border(1.dp, OverlayColors.glassBorder, shape),
+            .background(surface)
+            .glassBorder(
+                shape,
+                openLeft = display == OverlayDisplay.BOTTOM_SHEET || (display == OverlayDisplay.DRAWER && !drawerOnRight),
+                openRight = display == OverlayDisplay.BOTTOM_SHEET || (display == OverlayDisplay.DRAWER && drawerOnRight),
+                openBottom = display == OverlayDisplay.BOTTOM_SHEET,
+            ),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -122,12 +139,12 @@ internal fun WebViewPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    painterResource(R.drawable.ic_link),
+                    painterResource(R.drawable.ic_link_line),
                     contentDescription = null,
-                    tint = OverlayColors.onGlassVariant,
-                    modifier = Modifier.size(16.dp),
+                    tint = LinkIconColor,
+                    modifier = Modifier.size(14.dp),
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(
                     text = displayUrl(url),
                     color = OverlayColors.onGlassVariant,
@@ -138,27 +155,35 @@ internal fun WebViewPanel(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .weight(1f)
-                        .pointerInput(Unit) {
-                            detectDragGestures { change, drag ->
-                                change.consume()
-                                onMove(drag.x.toInt(), drag.y.toInt())
-                            }
-                        },
+                        .then(
+                            if (onMove == null) {
+                                Modifier
+                            } else {
+                                Modifier.pointerInput(Unit) {
+                                    detectDragGestures { change, drag ->
+                                        change.consume()
+                                        onMove(drag.x.toInt(), drag.y.toInt())
+                                    }
+                                }
+                            },
+                        ),
                 )
+                Spacer(Modifier.width(2.dp))
                 HeaderIcon(onClick = { menuOpen = !menuOpen }) {
                     Icon(
-                        Icons.Rounded.MoreVert,
+                        painterResource(R.drawable.ic_more_dots),
                         contentDescription = stringResource(R.string.overlay_webview_more),
                         tint = OverlayColors.onGlassVariant,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
+                Spacer(Modifier.width(2.dp))
                 HeaderIcon(onClick = onClose) {
                     Icon(
-                        Icons.Rounded.Close,
+                        painterResource(R.drawable.ic_close_line),
                         contentDescription = stringResource(R.string.overlay_webview_close),
                         tint = OverlayColors.onGlassVariant,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -181,26 +206,23 @@ internal fun WebViewPanel(
             )
         }
 
-        // 오른쪽 아래 모서리: 끌어서 창 크기를 바꾼다(저장하지 않음, 기본 크기는 작업 편집에서 정한다).
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .size(28.dp)
-                .pointerInput(Unit) {
-                    detectDragGestures { change, drag ->
-                        change.consume()
-                        onResize(drag.x.toInt(), drag.y.toInt())
-                    }
-                },
-            contentAlignment = Alignment.BottomEnd,
-        ) {
+        // 안쪽 아래 모서리: 14dp ㄱ자 표시. 끌어서 창 크기를 바꾼다(저장하지 않음, 기본 크기는 작업 편집에서 정한다).
+        if (onResize != null) {
+            val flip = drawerOnRight && display == OverlayDisplay.DRAWER
             Box(
                 Modifier
-                    .padding(6.dp)
-                    .size(width = 14.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(OverlayColors.handle),
-            )
+                    .align(if (flip) Alignment.BottomStart else Alignment.BottomEnd)
+                    .size(28.dp)
+                    .pointerInput(Unit) {
+                        detectDragGestures { change, drag ->
+                            change.consume()
+                            onResize(drag.x.toInt(), drag.y.toInt())
+                        }
+                    },
+                contentAlignment = if (flip) Alignment.BottomStart else Alignment.BottomEnd,
+            ) {
+                ResizeCorner(flip, Modifier.padding(4.dp).size(14.dp))
+            }
         }
 
         if (menuOpen) {
@@ -208,27 +230,62 @@ internal fun WebViewPanel(
             Column(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 40.dp, end = 12.dp)
+                    .padding(top = 42.dp, end = 12.dp)
                     .width(208.dp)
                     .clip(menuShape)
-                    .background(Color(0xF52C2C2E))
+                    .background(MenuColor)
                     .border(1.dp, OverlayColors.glassBorder, menuShape)
                     .padding(vertical = 8.dp),
             ) {
-                MenuItem(painterResource(R.drawable.ic_refresh), stringResource(R.string.overlay_webview_reload)) {
+                MenuItem(painterResource(R.drawable.ic_refresh_line), stringResource(R.string.overlay_webview_reload)) {
                     menuOpen = false
                     webView?.reload()
                 }
-                MenuItem(painterResource(R.drawable.ic_open_in_new), stringResource(R.string.overlay_webview_open_browser)) {
+                MenuItem(painterResource(R.drawable.ic_open_line), stringResource(R.string.overlay_webview_open_browser)) {
                     menuOpen = false
                     onOpenInBrowser()
                 }
-                MenuItem(painterResource(R.drawable.ic_content_copy), stringResource(R.string.overlay_webview_copy_link)) {
+                MenuItem(painterResource(R.drawable.ic_copy_line), stringResource(R.string.overlay_webview_copy_link)) {
                     menuOpen = false
                     onCopyLink()
                 }
             }
         }
+    }
+}
+
+/** 머리줄 링크 아이콘 색과 더보기 메뉴 면(유리 96%). */
+private val LinkIconColor = Color(0xFF8E8E93)
+private val MenuColor = Color(0xF52C2C2E)
+
+/** 크기 조절 모서리: 흰색 70% 2dp 선의 ㄱ자(바깥 모서리 6dp 둥글게). [flip] 이면 왼쪽 아래 모서리. */
+@Composable
+private fun ResizeCorner(flip: Boolean, modifier: Modifier) {
+    Canvas(modifier) {
+        val w = 2.dp.toPx()
+        val r = 6.dp.toPx()
+        val half = w / 2
+        val path = Path().apply {
+            if (flip) {
+                moveTo(half, 0f)
+                lineTo(half, size.height - half - r)
+                arcTo(
+                    androidx.compose.ui.geometry.Rect(half, size.height - half - 2 * r, half + 2 * r, size.height - half),
+                    180f, -90f, false,
+                )
+                lineTo(size.width, size.height - half)
+            } else {
+                moveTo(size.width - half, 0f)
+                lineTo(size.width - half, size.height - half - r)
+                arcTo(
+                    androidx.compose.ui.geometry.Rect(size.width - half - 2 * r, size.height - half - 2 * r, size.width - half, size.height - half),
+                    0f, 90f, false,
+                )
+                lineTo(0f, size.height - half)
+            }
+        }
+        drawPath(path, Color.Black.copy(alpha = 0.4f), style = Stroke(w + 1.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, Color.White.copy(alpha = 0.7f), style = Stroke(w, cap = StrokeCap.Round))
     }
 }
 

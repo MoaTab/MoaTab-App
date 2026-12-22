@@ -2,20 +2,17 @@ package com.moatab.app.overlay
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,8 +20,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.moatab.app.data.local.IconKind
+import com.moatab.app.data.local.TaskEntity
+import com.moatab.app.data.local.TaskGlyph
+import com.moatab.app.ui.tasks.drawableRes
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,11 +86,14 @@ private fun ExpandedBar(
     onTaskClick: (TaskWithWebViews) -> Unit,
     modifier: Modifier,
 ) {
+    // 시안: 가장자리에서 8dp 떨어져 뜨는 64dp 유리 알약.
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = OverlayColors.glassStrong,
+        color = OverlayColors.glass,
         border = BorderStroke(1.dp, OverlayColors.glassBorder),
-        modifier = modifier.width(Sizes.railWidth),
+        modifier = modifier
+            .padding(if (side == QuickBarSide.RIGHT) PaddingValues(end = 8.dp) else PaddingValues(start = 8.dp))
+            .width(Sizes.railWidth),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -99,17 +110,16 @@ private fun ExpandedBar(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(width = Sizes.touchTarget, height = 32.dp)
+                    .size(width = 48.dp, height = 32.dp)
                     .clickable(onClick = onCollapse),
             ) {
                 Icon(
-                    if (side == QuickBarSide.RIGHT) {
-                        Icons.AutoMirrored.Rounded.KeyboardArrowRight
-                    } else {
-                        Icons.AutoMirrored.Rounded.KeyboardArrowLeft
-                    },
+                    painterResource(
+                        if (side == QuickBarSide.RIGHT) R.drawable.ic_chevron_right else R.drawable.ic_chevron_left,
+                    ),
                     contentDescription = stringResource(R.string.overlay_quickbar_collapse),
-                    tint = OverlayColors.onGlassVariant,
+                    tint = Color.White.copy(alpha = 0.5f),
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -118,28 +128,35 @@ private fun ExpandedBar(
 
 @Composable
 private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -> Unit) {
+    val tint = if (running) OverlayColors.railActive else OverlayColors.onGlass
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
-            .width(Sizes.railWidth)
-            .clickable(onClick = onClick)
-            .padding(vertical = Spacing.s1),
+            .width(48.dp)
+            .clickable(onClick = onClick),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(Sizes.touchTarget)
-                .border(
-                    width = if (running) 2.dp else 0.dp,
-                    color = if (running) OverlayColors.railActive else Color.Transparent,
-                    shape = CircleShape,
+                .size(44.dp)
+                .drawBehind {
+                    // 실행 중 링: 44dp 원 바깥으로 2dp.
+                    if (running) {
+                        val w = 2.dp.toPx()
+                        drawCircle(OverlayColors.railActive, radius = size.minDimension / 2 + w / 2, style = Stroke(w))
+                    }
+                }
+                .background(
+                    if (running) OverlayColors.railActive.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.10f),
+                    CircleShape,
                 ),
         ) {
-            TaskIcon(item.task)
+            RailGlyph(item.task, tint)
         }
         Text(
             text = railLabel(item.task.title),
-            style = MaterialTheme.typography.labelSmall,
+            style = RailLabelStyle,
             color = if (running) OverlayColors.railActive else OverlayColors.onGlassVariant,
             maxLines = 1,
             overflow = TextOverflow.Clip,
@@ -148,22 +165,42 @@ private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -
     }
 }
 
+private val RailLabelStyle = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+
+/** 레일 아이콘: 시안처럼 어두운 유리 위의 한 색 선 그림. 올린 이미지는 그대로, 그림이 없으면 첫 글자. */
+@Composable
+private fun RailGlyph(task: TaskEntity, tint: Color) {
+    val glyph = if (task.iconKind == IconKind.GLYPH) TaskGlyph.fromKey(task.iconGlyph) else null
+    when {
+        task.iconKind == IconKind.IMAGE && task.iconImageFile != null ->
+            TaskIcon(task, size = 44.dp)
+        glyph != null -> Icon(
+            painter = painterResource(glyph.drawableRes()),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(22.dp),
+        )
+        else -> Text(
+            text = task.title.firstOrNull { it.isLetterOrDigit() }?.uppercase().orEmpty(),
+            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+            color = tint,
+        )
+    }
+}
+
 /** 접힌 상태: 가장자리의 14x72dp 유리 손잡이와 안쪽 4x36dp 막대(실행 중이면 주황). */
 @Composable
 private fun CollapsedHandle(running: Boolean, side: QuickBarSide, onClick: () -> Unit, modifier: Modifier) {
     val right = side == QuickBarSide.RIGHT
-    val shape = if (right) {
-        RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)
-    } else {
-        RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)
-    }
+    val shape = EdgeTabShape(8.dp, onRight = right)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .width(14.dp)
             .height(72.dp)
-            .background(OverlayColors.glass, shape)
-            .border(1.dp, OverlayColors.glassBorder, shape)
+            .clip(shape)
+            .background(OverlayColors.glass)
+            .glassBorder(shape, openLeft = !right, openRight = right)
             .clickable(onClick = onClick),
     ) {
         Box(

@@ -233,4 +233,6 @@
     <string name="task_web_picker_empty">위 주소창에 주소를 쓰고 이동해서\n표시할 웹 화면을 열어 주세요</string>
     <string name="task_web_picker_select">이 화면 선택</string>
     <string name="task_web_drag_hint">끌어서 이동</string>
+    <string name="overlay_drawer_open">드로어 펼치기</string>
+    <string name="overlay_drawer_close">드로어 접기</string>
 </resources>

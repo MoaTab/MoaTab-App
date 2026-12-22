@@ -8,10 +8,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.view.Gravity
+import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,6 +25,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import com.moatab.app.R
 import com.moatab.app.data.TaskRepository
+import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
@@ -29,6 +33,7 @@ import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.split.SplitScreenService
 import com.moatab.app.ui.theme.MoaTabTheme
+import com.moatab.app.ui.theme.Sizes
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,8 +60,8 @@ class OverlayService : LifecycleService() {
 
     private var quickBar: OverlayWindow? = null
 
-    /** 실행 중인 웹뷰 작업의 창들. 작업 id → (웹뷰 id → 창). */
-    private val webViewWindows = mutableMapOf<Long, MutableMap<Long, OverlayWindow>>()
+    /** 실행 중인 웹뷰 작업의 창들. 작업 id → (웹뷰 id → 창 묶음). */
+    private val webViewWindows = mutableMapOf<Long, MutableMap<Long, WebViewWindows>>()
 
     override fun onCreate() {
         super.onCreate()
@@ -196,15 +201,17 @@ class OverlayService : LifecycleService() {
 
     private fun openTask(item: TaskWithWebViews) {
         if (!OverlayPermission.isGranted(this)) return
-        val windows = mutableMapOf<Long, OverlayWindow>()
+        val windows = mutableMapOf<Long, WebViewWindows>()
         webViewWindows[item.task.id] = windows
         item.webViews.sortedBy { it.position }.forEach { webView ->
             windows[webView.id] = showWebViewWindow(item.task.id, webView)
         }
+        refreshScrim()
     }
 
     private fun closeTask(taskId: Long) {
         webViewWindows.remove(taskId)?.values?.forEach { it.remove() }
+        refreshScrim()
     }
 
     private fun closeWebView(taskId: Long, webViewId: Long) {
@@ -214,49 +221,261 @@ class OverlayService : LifecycleService() {
             webViewWindows.remove(taskId)
             runningTaskIds.update { it - taskId }
         }
+        refreshScrim()
     }
 
-    private fun showWebViewWindow(taskId: Long, webView: TaskWebViewEntity): OverlayWindow {
-        val bounds = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
-        val rect = windowRect(
-            webView.x, webView.y, webView.width, webView.height,
-            bounds.width(), bounds.height(),
-        )
-        val params = WindowManager.LayoutParams(
-            rect.width,
-            rect.height,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // 포커스는 받아서 웹 페이지의 입력창을 쓸 수 있게 하고, 창 바깥 터치는 아래 앱이 받는다.
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = rect.x
-            y = rect.y
-        }
-        var current = rect
-        var window: OverlayWindow? = null
+    /**
+     * 뒤 앱을 어둡게 하는 스크림(overlay-scrim, 32%)은 펼쳐진 바텀시트·드로어 중 하나만 그린다.
+     * 여러 창이 각자 어둡게 하면 겹쳐서 디자인보다 진해진다.
+     */
+    private fun refreshScrim() {
+        val dimming = webViewWindows.values.flatMap { it.values }.filter { it.dimming }
+        dimming.forEachIndexed { index, group -> group.panel.setDim(if (index == 0) SCRIM_DIM else 0f) }
+        webViewWindows.values.flatMap { it.values }.filter { !it.dimming }.forEach { it.panel.setDim(0f) }
+    }
+
+    private fun showWebViewWindow(taskId: Long, webView: TaskWebViewEntity): WebViewWindows {
+        val (screen, area) = screenAndUsableArea()
         val density = resources.displayMetrics.density
-        val minSize = (MIN_WINDOW_DP * density).toInt()
-        window = addOverlayWindow(params) {
+        val saved = windowRect(webView.x, webView.y, webView.width, webView.height, area.width, area.height)
+        return when (webView.display) {
+            OverlayDisplay.BOTTOM_SHEET -> showSheet(taskId, webView, saved, area, density)
+            OverlayDisplay.DRAWER -> showDrawer(taskId, webView, saved, screen.width, screen.height, density)
+            OverlayDisplay.POPUP -> showPopup(taskId, webView, saved, area, density)
+        }
+    }
+
+    /**
+     * 화면 전체와, 시스템 바·컷아웃을 뺀 영역. 창 좌표는 화면 전체 기준이고 저장한 비율은 뺀 영역에 맞춘다.
+     * Android 10 이하는 시스템이 창을 바 안쪽에 놓으므로 둘 다 앱 영역이다([overlayParams]).
+     */
+    private fun screenAndUsableArea(): Pair<WindowRect, WindowRect> {
+        val windowManager = getSystemService(WindowManager::class.java)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            val size = Point()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getSize(size)
+            val app = WindowRect(0, 0, size.x, size.y)
+            return app to app
+        }
+        val metrics = windowManager.currentWindowMetrics
+        val bars = metrics.windowInsets.getInsets(
+            WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
+        )
+        val screen = WindowRect(0, 0, metrics.bounds.width(), metrics.bounds.height())
+        return screen to WindowRect(
+            x = bars.left,
+            y = bars.top,
+            width = (screen.width - bars.left - bars.right).coerceAtLeast(1),
+            height = (screen.height - bars.top - bars.bottom).coerceAtLeast(1),
+        )
+    }
+
+    /** [area] 안의 좌표를 화면 전체 좌표로 바꾼다. */
+    private fun WindowRect.within(area: WindowRect) = copy(x = x + area.x, y = y + area.y)
+
+    /** 화면 전체를 기준으로 놓이는 창 설정. 키보드가 뜰 때만 그만큼 밀린다. */
+    private fun overlayParams(rect: WindowRect, flags: Int) = WindowManager.LayoutParams(
+        rect.width,
+        rect.height,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        flags,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        x = rect.x
+        y = rect.y
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            fitInsetsTypes = WindowInsets.Type.ime()
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+    }
+
+    private fun panelParams(rect: WindowRect, modal: Boolean): WindowManager.LayoutParams {
+        // 포커스는 받아서 웹 페이지의 입력창을 쓸 수 있게 한다.
+        // 팝업은 창 바깥 터치를 아래 앱이 받고, 바텀시트·드로어는 바깥 터치를 막고(스크림) 바깥을 누르면 접는다.
+        val flags = if (modal) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        return overlayParams(rect, flags)
+    }
+
+    /** 바텀시트: 가로 전체, 아래에 붙음, 위쪽 28dp 둥근 모서리. 위에 흰색 드래그 핸들이 뜬다. */
+    private fun showSheet(
+        taskId: Long,
+        webView: TaskWebViewEntity,
+        saved: WindowRect,
+        area: WindowRect,
+        density: Float,
+    ): WebViewWindows {
+        // 저장한 높이만 쓰고 항상 아래에 붙인다.
+        val rect = WindowRect(0, area.height - saved.height, area.width, saved.height).within(area)
+        val panel = addOverlayWindow(
+            panelParams(rect, modal = true),
+            onOutsideTouch = { closeWebView(taskId, webView.id) },
+        ) {
             MoaTabTheme {
                 WebViewPanel(
                     url = webView.url,
+                    display = OverlayDisplay.BOTTOM_SHEET,
                     onOpenInBrowser = { openInBrowser(webView.url) },
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
-                    onMove = { dx, dy ->
-                        current = moved(current, dx, dy, bounds.width(), bounds.height())
-                        window?.update(current)
-                    },
-                    onResize = { dx, dy ->
-                        current = resized(current, dx, dy, minSize, minSize, bounds.width(), bounds.height())
-                        window?.update(current)
+                    onMove = null,
+                    onResize = null,
+                )
+            }
+        }
+        val gw = (GrabberWidth.value * density).toInt()
+        val gh = (GrabberHeight.value * density).toInt()
+        val grabber = addOverlayWindow(
+            decorParams(
+                gw, gh,
+                x = rect.x + (rect.width - gw) / 2,
+                y = rect.y - (GrabberGap.value * density).toInt() - gh,
+            ),
+        ) { MoaTabTheme { SheetGrabber() } }
+        return WebViewWindows(panel, listOf(grabber), modal = true)
+    }
+
+    /**
+     * 엣지 드로어: 저장한 위치가 화면 오른쪽 절반이면 오른쪽, 아니면 왼쪽 가장자리에 붙고
+     * 위아래 96dp를 비운다. 안쪽 바깥 모서리 28dp. 접으면 가장자리에 28x84dp 손잡이만 남는다.
+     */
+    private fun showDrawer(
+        taskId: Long,
+        webView: TaskWebViewEntity,
+        saved: WindowRect,
+        screenW: Int,
+        screenH: Int,
+        density: Float,
+    ): WebViewWindows {
+        val onRight = saved.x + saved.width / 2 > screenW / 2
+        val inset = (DRAWER_INSET_DP * density).toInt()
+        val minW = (Sizes.floatingMinWidth.value * density).toInt()
+        var rect = WindowRect(
+            x = if (onRight) screenW - saved.width else 0,
+            y = inset,
+            width = saved.width,
+            height = (screenH - 2 * inset).coerceAtLeast(1),
+        )
+        val expanded = MutableStateFlow(true)
+        var panel: OverlayWindow? = null
+        var handle: OverlayWindow? = null
+        val handleH = (HandleHeight.value * density).toInt()
+        val openW = (HandleOpenWidth.value * density).toInt()
+        val closedW = (HandleClosedWidth.value * density).toInt()
+        val closedTop = (screenH * DRAWER_CLOSED_TOP_RATIO).toInt()
+
+        fun handleRect(open: Boolean): WindowRect {
+            val w = if (open) openW else closedW
+            val x = when {
+                open && onRight -> rect.x - w
+                open -> rect.x + rect.width
+                onRight -> screenW - w
+                else -> 0
+            }
+            val y = if (open) rect.y + (rect.height - handleH) / 2 else closedTop
+            return WindowRect(x, y, w, handleH)
+        }
+
+        fun setExpanded(open: Boolean) {
+            expanded.value = open
+            panel?.setVisible(open)
+            handle?.update(handleRect(open))
+            refreshScrim()
+        }
+
+        panel = addOverlayWindow(
+            panelParams(rect, modal = true),
+            onOutsideTouch = { setExpanded(false) },
+        ) {
+            MoaTabTheme {
+                WebViewPanel(
+                    url = webView.url,
+                    display = OverlayDisplay.DRAWER,
+                    drawerOnRight = onRight,
+                    onOpenInBrowser = { openInBrowser(webView.url) },
+                    onCopyLink = { copyLink(webView.url) },
+                    onClose = { closeWebView(taskId, webView.id) },
+                    onMove = null,
+                    onResize = { dx, _ ->
+                        // 안쪽 모서리를 끌어 너비만 바꾼다. 오른쪽 드로어는 왼쪽으로 끌면 넓어진다.
+                        val width = (rect.width + if (onRight) -dx else dx).coerceIn(minW, (screenW * 0.9f).toInt())
+                        rect = rect.copy(width = width, x = if (onRight) screenW - width else 0)
+                        panel?.update(rect)
+                        handle?.update(handleRect(expanded.value))
                     },
                 )
             }
         }
-        return requireNotNull(window)
+        handle = addOverlayWindow(
+            decorParams(openW, handleH, x = 0, y = 0),
+        ) {
+            MoaTabTheme {
+                val open by expanded.collectAsState()
+                DrawerHandle(expanded = open, onRight = onRight, onClick = { setExpanded(!expanded.value) })
+            }
+        }
+        handle.update(handleRect(true))
+        return WebViewWindows(panel, listOf(handle), modal = true, expanded = expanded)
+    }
+
+    /** 팝업: 저장한 위치·크기의 떠 있는 창. 머리줄을 끌어 옮기고 아래 모서리를 끌어 크기를 바꾼다. */
+    private fun showPopup(
+        taskId: Long,
+        webView: TaskWebViewEntity,
+        rect: WindowRect,
+        area: WindowRect,
+        density: Float,
+    ): WebViewWindows {
+        var current = rect
+        var window: OverlayWindow? = null
+        val minW = (Sizes.floatingMinWidth.value * density).toInt()
+        val minH = (MIN_WINDOW_DP * density).toInt()
+        window = addOverlayWindow(panelParams(rect.within(area), modal = false)) {
+            MoaTabTheme {
+                WebViewPanel(
+                    url = webView.url,
+                    display = OverlayDisplay.POPUP,
+                    onOpenInBrowser = { openInBrowser(webView.url) },
+                    onCopyLink = { copyLink(webView.url) },
+                    onClose = { closeWebView(taskId, webView.id) },
+                    onMove = { dx, dy ->
+                        current = moved(current, dx, dy, area.width, area.height)
+                        window?.update(current.within(area))
+                    },
+                    onResize = { dx, dy ->
+                        current = resized(current, dx, dy, minW, minH, area.width, area.height)
+                        window?.update(current.within(area))
+                    },
+                )
+            }
+        }
+        return WebViewWindows(requireNotNull(window), emptyList(), modal = false)
+    }
+
+    /**
+     * 패널 곁의 작은 장식 창(드래그 핸들, 손잡이) 설정. 포커스는 받지 않는다.
+     * 터치를 안 받게 하면 Android 12+ 가 창을 80% 로 흐리게 하므로 터치는 켜 둔다.
+     */
+    private fun decorParams(width: Int, height: Int, x: Int, y: Int) = overlayParams(
+        WindowRect(x, y, width, height),
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+    )
+
+    /** 웹뷰 하나의 창 묶음: 본체 패널과 곁에 붙는 장식(핸들·손잡이). */
+    private class WebViewWindows(
+        val panel: OverlayWindow,
+        private val extras: List<OverlayWindow>,
+        private val modal: Boolean,
+        private val expanded: MutableStateFlow<Boolean>? = null,
+    ) {
+        /** 바깥을 어둡게 하는 중인지: 바텀시트·드로어가 펼쳐져 있을 때. */
+        val dimming: Boolean get() = modal && (expanded?.value ?: true)
+
+        fun remove() {
+            panel.remove()
+            extras.forEach { it.remove() }
+        }
     }
 
     private fun openInBrowser(url: String) {
@@ -296,6 +515,9 @@ class OverlayService : LifecycleService() {
         private const val CHANNEL_ID = "overlay"
         private const val NOTIFICATION_ID = 1
         private const val MIN_WINDOW_DP = 160
+        private const val SCRIM_DIM = 0.32f
+        private const val DRAWER_INSET_DP = 96
+        private const val DRAWER_CLOSED_TOP_RATIO = 0.355f
         private const val SPLIT_STEP_DELAY_MS = 800L
 
         fun start(context: Context) {
