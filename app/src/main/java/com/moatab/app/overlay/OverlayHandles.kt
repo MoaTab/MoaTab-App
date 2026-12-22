@@ -88,6 +88,30 @@ internal class EdgeTabShape(private val radius: Dp, private val onRight: Boolean
     }
 }
 
+/**
+ * 퀵 바 손잡이 모양. [lift] 0 이면 [EdgeTabShape] 처럼 가장자리 쪽이 평평한 탭, 1 이면 완전히 둥글다.
+ * 안쪽 모서리 반경은 그대로 두고 가장자리 쪽만 둥글어진다.
+ */
+internal class LiftedTabShape(private val lift: Float, private val onRight: Boolean) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val full = minOf(with(density) { HandleClosedWidth.toPx() }, size.width, size.height / 2)
+        val inner = CornerRadius(full)
+        val edge = CornerRadius(minOf(full * lift.coerceIn(0f, 1f), (size.width - full).coerceAtLeast(0f)))
+        return Outline.Rounded(
+            RoundRect(
+                left = 0f,
+                top = 0f,
+                right = size.width,
+                bottom = size.height,
+                topLeftCornerRadius = if (onRight) inner else edge,
+                topRightCornerRadius = if (onRight) edge else inner,
+                bottomRightCornerRadius = if (onRight) edge else inner,
+                bottomLeftCornerRadius = if (onRight) inner else edge,
+            ),
+        )
+    }
+}
+
 /** 유리 테두리 1dp. 화면 가장자리에 붙는 변([openLeft] 등)에는 그리지 않는다. [shape] 로 자른 뒤에 쓴다. */
 internal fun Modifier.glassBorder(
     shape: Shape,
@@ -100,6 +124,9 @@ internal fun Modifier.glassBorder(
 internal val HandleHeight = 84.dp
 internal val HandleClosedWidth = 28.dp
 internal val HandleOpenWidth = 24.dp
+
+/** 퀵 바 손잡이를 가장자리에서 떼었을 때의 원 지름. */
+internal val HandleLiftedSize = 56.dp
 
 /**
  * 엣지 드로어 손잡이. 접힌 상태는 어두운 탭(테두리 1dp, 화면 가장자리 변 없음),

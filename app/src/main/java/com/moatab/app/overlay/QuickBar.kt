@@ -1,5 +1,8 @@
 package com.moatab.app.overlay
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +40,7 @@ import com.moatab.app.ui.tasks.drawableRes
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.moatab.app.R
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.CssLineHeight
@@ -54,7 +59,7 @@ internal fun railLabel(title: String): String = title.trim().take(RAIL_LABEL_MAX
 /**
  * 오버레이 퀵 작업 바(Navigation Rail). 화면 가장자리에 붙는 어두운 판.
  * 퀵 작업 원형 아이콘과 라벨을 세로로 나열하고, 실행 중인 작업은 주황 링.
- * 접으면 가장자리에 얇은 세로 막대만 남고, 실행 중이면 막대가 주황색이다.
+ * 접으면 가장자리에 반원 손잡이만 남고, 손잡이를 끌어 떼면([lifted]) 동그래진다.
  * [side] 로 왼쪽/오른쪽 가장자리 모양을 고른다.
  */
 @Composable
@@ -66,10 +71,12 @@ internal fun QuickBar(
     onTaskClick: (TaskWithWebViews) -> Unit,
     modifier: Modifier = Modifier,
     side: QuickBarSide = QuickBarSide.RIGHT,
+    lifted: Boolean = false,
 ) {
     if (collapsed) {
         CollapsedHandle(
             side = side,
+            lifted = lifted,
             onClick = onToggleCollapsed,
             modifier = modifier,
         )
@@ -189,25 +196,40 @@ private fun RailGlyph(task: TaskEntity, tint: Color) {
     }
 }
 
-/** 접힌 상태: 엣지 드로어 손잡이와 같은 28x84dp 반원. 화살표가 주황이라 드로어 손잡이와 구분된다. */
+/**
+ * 접힌 상태: 엣지 드로어 손잡이와 같은 28x84dp 반원. 화살표가 주황이라 드로어 손잡이와 구분된다.
+ * 끌어서 가장자리에서 떼면([lifted]) 56dp 원으로, 다시 붙으면 반원으로 이어지며 바뀐다.
+ */
 @Composable
-private fun CollapsedHandle(side: QuickBarSide, onClick: () -> Unit, modifier: Modifier) {
+private fun CollapsedHandle(side: QuickBarSide, lifted: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val right = side == QuickBarSide.RIGHT
-    val shape = EdgeTabShape(42.dp, onRight = right)
+    val lift by animateFloatAsState(
+        targetValue = if (lifted) 1f else 0f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "quickBarLift",
+    )
+    val attached = !lifted && lift == 0f
+    val shape = LiftedTabShape(lift, onRight = right)
+    // 모양이 바뀌는 동안 창 크기까지 매번 바뀌면 떨리므로, 그동안은 창을 가장 큰 크기로 둔다.
     Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(HandleClosedWidth, HandleHeight)
-            .clip(shape)
-            .background(OverlayColors.glass)
-            .glassBorder(shape, openLeft = !right, openRight = right)
-            .clickable(onClick = onClick),
+        contentAlignment = if (right) Alignment.CenterEnd else Alignment.CenterStart,
+        modifier = modifier.size(if (attached) HandleClosedWidth else HandleLiftedSize, HandleHeight),
     ) {
-        Icon(
-            painterResource(if (right) R.drawable.ic_handle_left else R.drawable.ic_handle_right),
-            contentDescription = stringResource(R.string.overlay_quickbar_expand),
-            tint = OverlayColors.railActive,
-            modifier = Modifier.size(18.dp),
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(lerp(HandleClosedWidth, HandleLiftedSize, lift), lerp(HandleHeight, HandleLiftedSize, lift))
+                .clip(shape)
+                .background(OverlayColors.glass)
+                .glassBorder(shape, openLeft = attached && !right, openRight = attached && right)
+                .clickable(onClick = onClick),
+        ) {
+            Icon(
+                painterResource(if (right) R.drawable.ic_handle_left else R.drawable.ic_handle_right),
+                contentDescription = stringResource(R.string.overlay_quickbar_expand),
+                tint = OverlayColors.railActive,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }

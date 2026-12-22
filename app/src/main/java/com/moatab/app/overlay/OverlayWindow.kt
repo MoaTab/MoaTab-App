@@ -28,6 +28,9 @@ internal class OverlayWindow(
         }
     }
 
+    /** 지금 그려진 창 너비(px). */
+    val width: Int get() = view.width
+
     /** 지금 그려진 창 높이(px). */
     val height: Int get() = view.height
 

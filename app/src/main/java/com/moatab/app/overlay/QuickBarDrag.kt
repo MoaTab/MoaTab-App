@@ -2,6 +2,8 @@ package com.moatab.app.overlay
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Rect
+import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -31,6 +33,14 @@ internal class DraggableFrame(
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
+
+    /** 제스처 내비게이션에서 가장자리 손잡이를 끌 때 뒤로 가기로 먹히지 않게 한다. */
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            systemGestureExclusionRects = listOf(Rect(0, 0, width, height))
+        }
+    }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean = track(event)
 
