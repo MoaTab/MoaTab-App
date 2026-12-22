@@ -69,6 +69,15 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.DESKTOP_MODE] = value }
     }
 
+    /** 웹 화면을 고르거나 링크를 열 때 쓸 브라우저의 패키지 이름. null 이면 시스템 기본 브라우저. */
+    val browserPackage: Flow<String?> = dataStore.data.map { it[Keys.BROWSER_PACKAGE] }
+
+    suspend fun setBrowserPackage(value: String?) {
+        dataStore.edit {
+            if (value == null) it.remove(Keys.BROWSER_PACKAGE) else it[Keys.BROWSER_PACKAGE] = value
+        }
+    }
+
     suspend fun setOnboardingDone(done: Boolean) {
         dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
     }
@@ -98,5 +107,6 @@ class SettingsRepository @Inject constructor(
         val BOOT_START = booleanPreferencesKey("boot_start")
         val KEEP_MEDIA = booleanPreferencesKey("keep_media")
         val DESKTOP_MODE = booleanPreferencesKey("desktop_mode")
+        val BROWSER_PACKAGE = stringPreferencesKey("browser_package")
     }
 }

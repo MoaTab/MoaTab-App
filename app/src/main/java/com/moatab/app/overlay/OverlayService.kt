@@ -905,12 +905,20 @@ class OverlayService : LifecycleService() {
         }
     }
 
+    /** 설정에서 고른 브라우저로 연다. 그 브라우저가 지워졌으면 시스템 기본으로 연다. */
     private fun openInBrowser(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(intent)
-        } catch (_: android.content.ActivityNotFoundException) {
-            // 브라우저가 없으면 할 수 있는 게 없다.
+        lifecycleScope.launch {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val chosen = settings.browserPackage.first()
+            try {
+                startActivity(Intent(intent).setPackage(chosen))
+            } catch (_: android.content.ActivityNotFoundException) {
+                try {
+                    startActivity(intent)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    // 브라우저가 없으면 할 수 있는 게 없다.
+                }
+            }
         }
     }
 

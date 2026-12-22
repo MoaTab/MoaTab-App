@@ -1,5 +1,6 @@
 package com.moatab.app.ui.settings
 
+import com.moatab.app.web.WebPicker
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.widget.Toast
@@ -79,6 +80,7 @@ fun SettingsScreen(
     val keepMedia by viewModel.keepMedia.collectAsStateWithLifecycle()
     val desktop by viewModel.desktopMode.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
+    val browser by viewModel.browserPackage.collectAsStateWithLifecycle()
     val requestPermission = rememberPermissionRequester()
 
     // 설정 앱에 다녀오면 권한 상태를 다시 읽는다.
@@ -98,6 +100,8 @@ fun SettingsScreen(
         onKeepMedia = viewModel::setKeepMedia,
         desktopMode = desktop,
         onDesktopMode = viewModel::setDesktopMode,
+        browser = browser,
+        onBrowserChange = viewModel::setBrowserPackage,
         permissions = permissions,
         onRequestPermission = requestPermission,
         onResetOverlay = viewModel::resetOverlayDefaults,
@@ -123,6 +127,8 @@ internal fun SettingsContent(
     onResetOverlay: () -> Unit,
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
+    browser: String? = null,
+    onBrowserChange: (String?) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -164,7 +170,10 @@ internal fun SettingsContent(
 
         SectionTitle(R.string.settings_section_web)
         SettingsGroup {
-            SettingsRow(R.string.settings_media_title, R.string.settings_media_desc, first = true) {
+            SettingsRow(R.string.settings_browser_title, R.string.settings_browser_desc, first = true) {
+                BrowserDropdown(browser, onBrowserChange)
+            }
+            SettingsRow(R.string.settings_media_title, R.string.settings_media_desc) {
                 SwitchPill(keepMedia, onKeepMedia)
             }
             SettingsRow(R.string.settings_desktop_title, R.string.settings_desktop_desc) {
@@ -446,6 +455,53 @@ private fun ThemeDropdown(theme: ThemeMode, onChange: (ThemeMode) -> Unit) {
                         open = false
                         onChange(mode)
                     },
+                )
+            }
+        }
+    }
+}
+
+/** 기본 브라우저 고르기. 지금 고른 이름을 보여주고, 누르면 설치된 브라우저 목록이 뜬다. */
+@Composable
+private fun BrowserDropdown(selected: String?, onChange: (String?) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    // 앱을 새로 깔거나 지웠을 수 있으니 열 때마다 다시 읽는다.
+    val browsers = remember(open) { WebPicker.browsers(context) }
+    val system = stringResource(R.string.settings_browser_system)
+    Box {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = true },
+        ) {
+            Text(
+                text = browsers.firstOrNull { it.packageName == selected }?.label ?: system,
+                style = type(13, 18, FontWeight.Normal),
+                color = colors.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        AppDropdownMenu(expanded = open, onDismiss = { open = false }) {
+            val pick: (String?) -> Unit = {
+                open = false
+                onChange(it)
+            }
+            MenuRow(label = system, onClick = { pick(null) })
+            browsers.forEach { browser ->
+                MenuRow(
+                    label = if (browser.canPick) {
+                        browser.label
+                    } else {
+                        stringResource(R.string.settings_browser_open_only, browser.label)
+                    },
+                    onClick = { pick(browser.packageName) },
                 )
             }
         }

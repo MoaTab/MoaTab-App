@@ -78,6 +78,10 @@
     <string name="settings_reset_action">초기화</string>
     <string name="settings_boot_title">부팅 시 자동 시작</string>
     <string name="settings_boot_desc">기기를 켜면 오버레이 서비스 자동 실행</string>
+    <string name="settings_browser_title">기본 브라우저</string>
+    <string name="settings_browser_desc">웹 화면 고르기·링크 열기에 사용</string>
+    <string name="settings_browser_system">시스템 기본</string>
+    <string name="settings_browser_open_only">%1$s (링크 열기만)</string>
     <string name="settings_media_title">백그라운드 미디어 재생 유지</string>
     <string name="settings_media_desc">창이 가려져도 영상·음성 계속 재생</string>
     <string name="settings_desktop_title">데스크톱 웹 모드 로딩</string>

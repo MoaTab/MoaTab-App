@@ -35,6 +35,9 @@ class SettingsViewModel @Inject constructor(
     val desktopMode: StateFlow<Boolean> = settings.desktopMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val browserPackage: StateFlow<String?> = settings.browserPackage
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val permissions: StateFlow<PermissionState> = permissionRepository.state
 
     fun refreshPermissions() = permissionRepository.refresh()
@@ -57,6 +60,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setDesktopMode(value: Boolean) {
         viewModelScope.launch { settings.setDesktopMode(value) }
+    }
+
+    fun setBrowserPackage(value: String?) {
+        viewModelScope.launch { settings.setBrowserPackage(value) }
     }
 
     /** 오버레이 기본값으로 되돌리기: 퀵 바 위치를 기본(오른쪽)으로. 창 크기는 저장하지 않으므로 해당 없음. */

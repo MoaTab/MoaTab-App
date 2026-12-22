@@ -75,6 +75,7 @@ fun TaskCreateRoute(
 ) {
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val browser by viewModel.browserPackage.collectAsStateWithLifecycle()
 
     // 단계 사이에서는 한 단계 뒤로, 첫 단계에서는 마법사를 닫는다.
     BackHandler { if (!viewModel.back()) onClose() }
@@ -98,7 +99,7 @@ fun TaskCreateRoute(
         onConfirmType = viewModel::confirmType,
         // 띄울 브라우저가 없는 기기에서만 앱 안의 웹뷰로 고른다.
         onOpenWebPicker = {
-            if (draft.canAddWebView && !WebPicker.open(context, WEB_START_URL, dark)) viewModel.openWebPicker()
+            if (draft.canAddWebView && !WebPicker.open(context, WEB_START_URL, dark, browser)) viewModel.openWebPicker()
         },
         onCloseWebPicker = viewModel::closeWebPicker,
         onPickWeb = viewModel::addWebView,
