@@ -399,7 +399,7 @@ internal fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit) {
     }
 }
 
-/** 위(흰색)·아래(회색) 칸과 가운데 어두운 분할선. 화면 아무 데나 위아래로 끌면 비율이 바뀐다(10~90%). */
+/** 위(흰색)·아래(회색) 칸과 가운데 어두운 분할선. 화면 아무 데나 위아래로 끌면 비율이 바뀐다(25~75%). */
 @Composable
 private fun SplitPreview(
     top: InstalledApp?,
