@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,8 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -71,24 +72,26 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.moatab.app.R
+import com.moatab.app.data.local.OverlayDisplay
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Radii
-import com.moatab.app.ui.theme.CssLineHeight
-import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.ui.theme.openBorder
 import kotlin.math.roundToInt
 
@@ -594,23 +597,40 @@ private fun DisplayPreview(display: OverlayDisplay, url: String, scale: Float) {
 // ---- 웹 화면 고르기(브라우저) ----
 
 /**
- * 웹 화면 고르기: 위에 ✕ 와 주소창(잠금 아이콘, 새로고침), 가운데 실제 웹 화면, 아래에 '이 화면 선택'.
- * 주소창에 주소를 쓰고 엔터(이동)하면 그 페이지가 열리고, 고르면 지금 보는 주소와 페이지 제목이 웹뷰로 더해진다.
+ * 웹 화면 고르기: 위에 ✕ 와 주소창(잠금 아이콘, 새로고침), 가운데 실제 웹 화면, 아래에 뒤로·앞으로와 '이 화면 선택'.
+ * 검색 첫 화면에서 시작해 브라우저처럼 돌아다니다가, 고르면 지금 보는 주소와 페이지 제목이 웹뷰로 더해진다.
+ * 주소창에는 주소와 검색어를 모두 쓸 수 있고, 기기의 뒤로 가기는 이전 페이지로 간다.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: String) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(TextFieldValue()) }
+    var editing by remember { mutableStateOf(false) }
     var currentUrl by remember { mutableStateOf("") }
-    var currentTitle by remember { mutableStateOf("") }
+    var progress by remember { mutableIntStateOf(0) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    val focus = remember { FocusRequester() }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    LaunchedEffect(Unit) { focus.requestFocus() }
+
+    // 주소창을 누르면 바로 새로 쓸 수 있게 전체를 고르고, 쓰다 말면 지금 주소로 되돌린다.
+    LaunchedEffect(editing) {
+        input = if (editing) input.copy(selection = TextRange(0, input.text.length))
+        else TextFieldValue(displayUrl(currentUrl))
+    }
+    BackHandler { if (canGoBack) webView?.goBack() else onClose() }
+
+    fun showLocation(view: WebView, url: String?) {
+        if (url.isNullOrEmpty()) return
+        currentUrl = url
+        if (!editing) input = TextFieldValue(displayUrl(url))
+        canGoBack = view.canGoBack()
+        canGoForward = view.canGoForward()
+    }
 
     fun go() {
-        val url = normalizeUrl(input) ?: return
+        val url = addressBarUrl(input.text) ?: return
         focusManager.clearFocus()
         webView?.loadUrl(url)
     }
@@ -663,7 +683,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                         modifier = Modifier.size(16.dp),
                     )
                     Box(modifier = Modifier.weight(1f)) {
-                        if (input.isEmpty()) {
+                        if (input.text.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.task_web_picker_hint),
                                 style = UrlFieldText,
@@ -676,11 +696,11 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                             singleLine = true,
                             textStyle = UrlFieldText.copy(color = colors.onSurface),
                             cursorBrush = SolidColor(colors.primary),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(onGo = { go() }),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusRequester(focus),
+                                .onFocusChanged { editing = it.isFocused },
                         )
                     }
                     Icon(
@@ -689,9 +709,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier
                             .size(18.dp)
-                            .clickable {
-                                if (currentUrl.isEmpty()) go() else webView?.reload()
-                            },
+                            .clickable { webView?.reload() },
                     )
                 }
             }
@@ -702,7 +720,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                     .background(colors.surfaceVariant),
             )
         }
-        // 웹 화면. 웹뷰는 바탕을 자기 영역 밖까지 칠하므로 잘라서 위아래 막대를 덮지 않게 한다.
+        // 웹 화면과 불러오는 정도. 웹뷰는 바탕을 자기 영역 밖까지 칠하므로 잘라서 위아래 막대를 덮지 않게 한다.
         Box(modifier = Modifier.weight(1f).clipToBounds()) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -720,31 +738,35 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                                 // 바탕색을 정하지 않은 페이지는 브라우저처럼 흰 바탕.
                                 view.setBackgroundColor(android.graphics.Color.WHITE)
-                                if (!url.isNullOrEmpty()) {
-                                    currentUrl = url
-                                    input = displayUrl(url)
-                                }
+                                showLocation(view, url)
                             }
+
+                            // 유튜브처럼 페이지를 새로 열지 않고 주소만 바꾸는 사이트도 여기로 온다.
+                            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                                showLocation(view, url)
+                            }
+
+                            // 앱을 열려는 링크(intent:, market: 등)는 웹뷰가 열 수 없으므로 지금 페이지에 머문다.
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                                request.url.scheme?.lowercase() !in setOf("http", "https")
                         }
                         webChromeClient = object : WebChromeClient() {
-                            override fun onReceivedTitle(view: WebView, title: String?) {
-                                currentTitle = title.orEmpty()
+                            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                                progress = newProgress
                             }
                         }
                         webView = this
+                        loadUrl(WEB_START_URL)
                     }
                 },
                 onRelease = { it.destroy() },
             )
-            if (currentUrl.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.task_web_picker_empty),
-                    style = EmptyBody,
-                    color = colors.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            if (progress in 1..99) {
+                Box(
                     modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 32.dp),
+                        .fillMaxWidth(progress / 100f)
+                        .height(2.dp)
+                        .background(colors.primary),
                 )
             }
         }
@@ -761,23 +783,50 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                     .height(1.dp)
                     .background(colors.surfaceVariant),
             )
-            val enabled = normalizeUrl(currentUrl) != null
-            Surface(
-                onClick = { onPick(currentUrl, currentTitle) },
-                enabled = enabled,
-                shape = RoundedCornerShape(Radii.card),
-                color = if (enabled) colors.primary else colors.surfaceVariant,
-                contentColor = if (enabled) colors.onPrimary else colors.onSurfaceVariant,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 29.dp)
-                    .height(56.dp),
+                    .padding(start = 8.dp, end = 20.dp, top = 14.dp, bottom = 29.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(text = stringResource(R.string.task_web_picker_select), style = PickButtonText)
+                PageButton(R.drawable.ic_chevron_left, R.string.task_web_picker_back, canGoBack) { webView?.goBack() }
+                PageButton(R.drawable.ic_chevron_right, R.string.task_web_picker_forward, canGoForward) { webView?.goForward() }
+                val enabled = normalizeUrl(currentUrl) != null
+                Surface(
+                    onClick = { onPick(currentUrl, webView?.title.orEmpty()) },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(Radii.card),
+                    color = if (enabled) colors.primary else colors.surfaceVariant,
+                    contentColor = if (enabled) colors.onPrimary else colors.onSurfaceVariant,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp)
+                        .height(56.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(text = stringResource(R.string.task_web_picker_select), style = PickButtonText)
+                    }
                 }
             }
         }
+    }
+}
+
+/** 웹 화면 고르기의 뒤로·앞으로 버튼. 갈 곳이 없으면 흐리게 보인다. */
+@Composable
+private fun PageButton(icon: Int, label: Int, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = stringResource(label),
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.3f),
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 

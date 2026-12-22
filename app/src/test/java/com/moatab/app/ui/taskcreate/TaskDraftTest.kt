@@ -17,6 +17,13 @@ class TaskDraftTest {
     }
 
     @Test
+    fun addressBarUrl_opensAddressOrSearches() {
+        assertEquals("https://m.youtube.com/shorts", addressBarUrl("m.youtube.com/shorts"))
+        assertEquals("https://www.google.com/search?q=%EC%9C%A0%ED%8A%9C%EB%B8%8C+%EC%87%BC%EC%B8%A0", addressBarUrl(" 유튜브 쇼츠 "))
+        assertNull(addressBarUrl("  "))
+    }
+
+    @Test
     fun normalizeUrl_rejectsBadInput() {
         assertNull(normalizeUrl(""))
         assertNull(normalizeUrl("   "))

@@ -8,6 +8,7 @@ import com.moatab.app.data.local.TaskEntity
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import java.net.URI
+import java.net.URLEncoder
 
 /** 웹뷰 작업 하나에 넣을 수 있는 URL(= 오버레이 창) 수. */
 const val MAX_WEBVIEWS = 3
@@ -173,6 +174,16 @@ fun normalizeUrl(input: String): String? {
         null
     }
     return if (host != null && host.contains('.') && !host.startsWith('.') && !host.endsWith('.')) withScheme else null
+}
+
+/** 웹 화면을 고를 때 처음 여는 페이지. 주소를 몰라도 여기서 검색해 찾아간다. */
+const val WEB_START_URL = "https://www.google.com/"
+
+/** 주소창에 쓴 글자로 열 페이지: 주소면 그대로, 아니면 검색 결과. 비어 있으면 null. */
+fun addressBarUrl(input: String): String? {
+    val query = input.trim()
+    if (query.isEmpty()) return null
+    return normalizeUrl(query) ?: "https://www.google.com/search?q=${URLEncoder.encode(query, "UTF-8")}"
 }
 
 /** 이미지나 그림이 비어 있으면 첫 글자 아이콘으로 저장한다. */

@@ -234,9 +234,10 @@
     <string name="task_web_empty_body">웹 페이지를 고르면 여기에\n표시 방식 미리보기가 나타나요</string>
     <string name="task_web_frame_label">웹뷰</string>
     <string name="overlay_display_drawer_edge">에지 드로어</string>
-    <string name="task_web_picker_hint">주소를 입력하세요</string>
+    <string name="task_web_picker_hint">검색어나 주소를 입력하세요</string>
+    <string name="task_web_picker_back">이전 페이지</string>
+    <string name="task_web_picker_forward">다음 페이지</string>
     <string name="task_web_picker_reload">새로고침</string>
-    <string name="task_web_picker_empty">위 주소창에 주소를 쓰고 이동해서\n표시할 웹 화면을 열어 주세요</string>
     <string name="task_web_picker_select">이 화면 선택</string>
     <string name="task_web_drag_hint">끌어서 이동</string>
     <string name="overlay_drawer_open">드로어 펼치기</string>
