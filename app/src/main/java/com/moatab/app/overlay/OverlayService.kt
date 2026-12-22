@@ -384,12 +384,10 @@ class OverlayService : LifecycleService() {
         item.webViews.sortedBy { it.position }.forEach { webView ->
             windows[webView.id] = showWebViewWindow(item.task.id, webView)
         }
-        refreshScrim()
     }
 
     private fun closeTask(taskId: Long) {
         webViewWindows.remove(taskId)?.values?.forEach { it.remove() }
-        refreshScrim()
     }
 
     private fun closeWebView(taskId: Long, webViewId: Long) {
@@ -399,17 +397,6 @@ class OverlayService : LifecycleService() {
             webViewWindows.remove(taskId)
             runningTaskIds.update { it - taskId }
         }
-        refreshScrim()
-    }
-
-    /**
-     * 뒤 앱을 어둡게 하는 스크림(overlay-scrim, 32%)은 펼쳐진 드로어 중 하나만 그린다.
-     * 여러 창이 각자 어둡게 하면 겹쳐서 디자인보다 진해진다.
-     */
-    private fun refreshScrim() {
-        val dimming = webViewWindows.values.flatMap { it.values }.filter { it.dimming }
-        dimming.forEachIndexed { index, group -> group.panel.setDim(if (index == 0) SCRIM_DIM else 0f) }
-        webViewWindows.values.flatMap { it.values }.filter { !it.dimming }.forEach { it.panel.setDim(0f) }
     }
 
     private fun showWebViewWindow(taskId: Long, webView: TaskWebViewEntity): WebViewWindows {
@@ -487,12 +474,8 @@ class OverlayService : LifecycleService() {
         }
     }
 
-    private fun panelParams(rect: WindowRect, modal: Boolean): WindowManager.LayoutParams {
-        // 포커스는 받아서 웹 페이지의 입력창을 쓸 수 있게 한다.
-        // 바텀시트·팝업은 창 바깥 터치를 아래 앱이 받고, 드로어는 바깥 터치를 막고(스크림) 바깥을 누르면 접는다.
-        val flags = if (modal) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        return overlayParams(rect, flags)
-    }
+    /** 패널 창 설정. 창 바깥 터치는 뒤 앱이 받고, 포커스는 받아서 웹 페이지의 입력창을 쓸 수 있게 한다. */
+    private fun panelParams(rect: WindowRect) = overlayParams(rect, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
 
     /** 바텀시트: 가로 전체, 아래에 붙음, 위쪽 12dp 둥근 모서리. 위에 흰색 드래그 핸들이 뜬다. 뒤 앱을 어둡게 하지 않고 함께 쓸 수 있다. */
     private fun showSheet(
@@ -509,7 +492,7 @@ class OverlayService : LifecycleService() {
         var rect = WindowRect(0, area.height - height, area.width, height).within(area)
         val bottom = rect.y + rect.height
         val panel = addOverlayWindow(
-            panelParams(rect, modal = false),
+            panelParams(rect),
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -537,7 +520,7 @@ class OverlayService : LifecycleService() {
                 grabber?.update(grabberRect())
             },
         ) { MoaTabTheme { SheetGrabber() } }
-        return WebViewWindows(panel, listOf(grabber), modal = false)
+        return WebViewWindows(panel, listOf(grabber))
     }
 
     /**
@@ -626,7 +609,6 @@ class OverlayService : LifecycleService() {
             moveInward(0)
             if (open) panel?.setVisible(true)
             resizer?.window?.setVisible(false)
-            refreshScrim()
             slide?.cancel()
             slide = lifecycleScope.launch(AndroidUiDispatcher.Main) {
                 animate(
@@ -644,8 +626,7 @@ class OverlayService : LifecycleService() {
         }
 
         panel = addOverlayWindow(
-            panelParams(rect, modal = true),
-            onOutsideTouch = { setExpanded(false) },
+            panelParams(rect),
         ) {
             MoaTabTheme {
                 val p by progress.collectAsState()
@@ -787,7 +768,7 @@ class OverlayService : LifecycleService() {
         }
         resizer = resize
         setExpanded(true)
-        return WebViewWindows(panel, listOf(handle, resize.window), modal = true, expanded = expanded)
+        return WebViewWindows(panel, listOf(handle, resize.window))
     }
 
     /** 팝업: 저장한 위치·크기의 떠 있는 창. 머리줄을 끌어 옮기고 아래 모서리를 끌어 크기를 바꾼다. */
@@ -809,7 +790,7 @@ class OverlayService : LifecycleService() {
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
         val minH = (MIN_WINDOW_DP * density).toInt()
         window = addOverlayWindow(
-            panelParams(current.within(area), modal = false),
+            panelParams(current.within(area)),
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -840,7 +821,7 @@ class OverlayService : LifecycleService() {
             resizer?.follow(current.within(area))
         }
         resizer = resize
-        return WebViewWindows(requireNotNull(window), listOf(resize.window), modal = false)
+        return WebViewWindows(requireNotNull(window), listOf(resize.window))
     }
 
     /** 창 밖 크기 조절 손잡이 창. [follow] 로 본체 창을 따라 옮긴다. */
@@ -907,14 +888,9 @@ class OverlayService : LifecycleService() {
 
     /** 웹뷰 하나의 창 묶음: 본체 패널과 곁에 붙는 장식(핸들·손잡이). */
     private class WebViewWindows(
-        val panel: OverlayWindow,
+        private val panel: OverlayWindow,
         private val extras: List<OverlayWindow>,
-        private val modal: Boolean,
-        private val expanded: MutableStateFlow<Boolean>? = null,
     ) {
-        /** 바깥을 어둡게 하는 중인지: 바텀시트·드로어가 펼쳐져 있을 때. */
-        val dimming: Boolean get() = modal && (expanded?.value ?: true)
-
         fun remove() {
             panel.remove()
             extras.forEach { it.remove() }
@@ -969,7 +945,6 @@ class OverlayService : LifecycleService() {
         private const val RESIZE_OUTSIDE_DP = 8
 
         private const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 0x40
-        private const val SCRIM_DIM = 0.32f
         private const val SPLIT_STEP_DELAY_MS = 800L
         private const val SPLIT_HOME_DELAY_MS = 200L
         private const val SPLIT_WINDOW_TIMEOUT_MS = 1500L

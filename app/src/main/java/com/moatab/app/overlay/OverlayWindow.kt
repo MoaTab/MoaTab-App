@@ -42,18 +42,6 @@ internal class OverlayWindow(
         apply()
     }
 
-    /** 뒤 화면을 [amount](0..1) 만큼 어둡게 한다(스크림). 0이면 끈다. */
-    fun setDim(amount: Float) {
-        if (amount > 0f) {
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
-            params.dimAmount = amount
-        } else {
-            params.flags = params.flags and WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
-            params.dimAmount = 0f
-        }
-        apply()
-    }
-
     /** 창을 감추거나 다시 보인다. 감춘 창은 터치도 받지 않는다. 웹뷰는 지우지 않고 그대로 둔다. */
     fun setVisible(visible: Boolean) {
         view.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
@@ -85,15 +73,12 @@ internal class OverlayWindow(
 
 /**
  * [params] 모양으로 오버레이 창을 만들고 [body] 를 그린다. 오버레이 권한이 있어야 한다.
- * [onOutsideTouch] 는 바깥 터치까지 받는 창(FLAG_NOT_TOUCH_MODAL 없음)에서 창 밖을 눌렀을 때 불린다.
- * 위에 겹친 다른 오버레이 창(드로어 손잡이 등)을 누른 것은 바깥 터치로 치지 않는다.
  * [onVerticalDrag] 는 창을 위아래로 끈 거리. 끄는 동안 창도 움직이므로 화면 좌표로 잰다.
  * [windowDrag] 를 주면 안의 버튼을 누를 수 있으면서 창을 끌 수도 있다.
  */
 @SuppressLint("ClickableViewAccessibility")
 internal fun Context.addOverlayWindow(
     params: WindowManager.LayoutParams,
-    onOutsideTouch: (() -> Unit)? = null,
     onVerticalDrag: ((dy: Int) -> Unit)? = null,
     windowDrag: WindowDragListener? = null,
     body: @Composable () -> Unit,
@@ -103,13 +88,6 @@ internal fun Context.addOverlayWindow(
     val content = ComposeView(this).apply {
         setContent(body)
         if (onVerticalDrag != null) setOnTouchListener(VerticalDragListener(onVerticalDrag))
-        if (onOutsideTouch != null) {
-            setOnTouchListener { v, event ->
-                val inside = event.x >= 0 && event.y >= 0 && event.x < v.width && event.y < v.height
-                if (event.action == MotionEvent.ACTION_DOWN && !inside) onOutsideTouch()
-                false
-            }
-        }
     }
     val view = if (windowDrag != null) DraggableFrame(this, windowDrag).apply { addView(content) } else content
     // 창의 맨 위 뷰에 달아야 Compose가 소유자를 찾는다.
