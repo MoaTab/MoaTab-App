@@ -3,9 +3,11 @@ package com.moatab.app.overlay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -26,6 +29,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.moatab.app.R
 import com.moatab.app.ui.theme.OverlayColors
 import com.moatab.app.ui.theme.openBorder
@@ -134,27 +138,40 @@ internal val HandleLiftedSize = 56.dp
  * 안쪽 모서리 반경은 42dp 이고 탭 너비까지만 적용된다.
  */
 @Composable
-internal fun DrawerHandle(expanded: Boolean, onRight: Boolean, onClick: () -> Unit) {
+internal fun DrawerHandle(progress: Float, onRight: Boolean, onClick: () -> Unit) {
     val shape = EdgeTabShape(42.dp, onRight)
-    // 화살표: 접힘 = 펼치는 쪽(안쪽), 펼침 = 접는 쪽(가장자리 쪽).
-    val pointsLeft = expanded != onRight
-    val base = Modifier.fillMaxSize().clip(shape)
+    val expanded = progress > 0.5f
     Box(
-        modifier = if (expanded) {
-            base.background(OverlayColors.glass)
-        } else {
-            base.background(OverlayColors.glass)
-                .glassBorder(shape, openLeft = !onRight, openRight = onRight)
-        }.clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxSize(),
+        // 패널(또는 화면 가장자리)에 붙은 쪽을 기준으로 폭이 줄고 는다.
+        contentAlignment = if (onRight) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Icon(
-            painterResource(if (pointsLeft) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right),
-            contentDescription = stringResource(
-                if (expanded) R.string.overlay_drawer_close else R.string.overlay_drawer_open,
-            ),
-            tint = Color.White.copy(alpha = 0.6f),
-            modifier = Modifier.size(18.dp),
-        )
+        Box(
+            modifier = Modifier
+                .width(lerp(HandleClosedWidth, HandleOpenWidth, progress))
+                .fillMaxHeight()
+                .clip(shape)
+                .background(OverlayColors.glass)
+                // 열릴수록 테두리가 옅어진다.
+                .openBorder(
+                    shape,
+                    OverlayColors.glassBorder.copy(alpha = OverlayColors.glassBorder.alpha * (1f - progress)),
+                    1.dp,
+                    openLeft = !onRight,
+                    openRight = onRight,
+                )
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            // 화살표는 열리는 만큼 돌아 접는 쪽을 가리킨다.
+            Icon(
+                painterResource(if (onRight) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right),
+                contentDescription = stringResource(
+                    if (expanded) R.string.overlay_drawer_close else R.string.overlay_drawer_open,
+                ),
+                tint = Color.White.copy(alpha = 0.6f),
+                modifier = Modifier.size(18.dp).rotate(180f * progress),
+            )
+        }
     }
 }

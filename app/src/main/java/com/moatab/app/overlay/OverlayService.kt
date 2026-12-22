@@ -22,6 +22,8 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.unit.IntOffset
 import androidx.core.app.NotificationCompat
@@ -145,6 +147,7 @@ class OverlayService : LifecycleService() {
         ).apply {
             gravity = barSide.value.gravity()
             y = (barOffset * screenAndUsableArea().second.height).roundToInt()
+            disableMoveAnimation()
         }
 
         return addOverlayWindow(params, windowDrag = quickBarDrag) {
@@ -445,9 +448,27 @@ class OverlayService : LifecycleService() {
         gravity = Gravity.TOP or Gravity.START
         x = rect.x
         y = rect.y
+        disableMoveAnimation()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             fitInsetsTypes = WindowInsets.Type.ime()
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+    }
+
+    /**
+     * 창을 옮길 때 시스템이 끼워 넣는 이동 애니메이션을 끈다. 켜 두면 손가락이나 앱의 애니메이션을 뒤늦게 따라가며 일그러진다.
+     * Android 13 이하에는 공개 API 가 없어 숨은 플래그(PRIVATE_FLAG_NO_MOVE_ANIMATION)를 쓰고, 막혀 있으면 그대로 둔다.
+     */
+    private fun WindowManager.LayoutParams.disableMoveAnimation() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            setCanPlayMoveAnimation(false)
+            return
+        }
+        try {
+            val field = WindowManager.LayoutParams::class.java.getField("privateFlags")
+            field.setInt(this, field.getInt(this) or PRIVATE_FLAG_NO_MOVE_ANIMATION)
+        } catch (_: ReflectiveOperationException) {
+            // 끌 수 없는 기기에서는 시스템 애니메이션이 남는다.
         }
     }
 
@@ -542,24 +563,42 @@ class OverlayService : LifecycleService() {
         val closedW = (HandleClosedWidth.value * density).toInt()
         val closedTop = (screenH * DRAWER_CLOSED_TOP_RATIO).toInt()
 
-        fun handleRect(open: Boolean): WindowRect {
-            val w = if (open) openW else closedW
-            val x = when {
-                open && onRight -> rect.x - w
-                open -> rect.x + rect.width
-                onRight -> screenW - w
-                else -> 0
-            }
-            val y = if (open) rect.y + (rect.height - handleH) / 2 else closedTop
-            return WindowRect(x, y, w, handleH)
+        // 0 = 닫힘, 1 = 열림. 패널은 창 안에서 밀려 들어오고 손잡이 창은 그 가장자리를 따라간다.
+        val progress = MutableStateFlow(0f)
+        var slide: Job? = null
+
+        fun handleRect(p: Float): WindowRect {
+            // 창 크기는 그대로 두고 옮기기만 한다. 크기까지 바꾸면 움직이는 동안 그림이 늘어나 깨진다.
+            val closedX = if (onRight) screenW - closedW else 0
+            val openX = if (onRight) rect.x - closedW else rect.width
+            val openY = rect.y + (rect.height - handleH) / 2
+            return WindowRect(
+                x = closedX + ((openX - closedX) * p).roundToInt(),
+                y = closedTop + ((openY - closedTop) * p).roundToInt(),
+                width = closedW,
+                height = handleH,
+            )
         }
 
         fun setExpanded(open: Boolean) {
             expanded.value = open
-            panel?.setVisible(open)
-            resizer?.window?.setVisible(open)
-            handle?.update(handleRect(open))
+            if (open) panel?.setVisible(true)
+            resizer?.window?.setVisible(false)
             refreshScrim()
+            slide?.cancel()
+            slide = lifecycleScope.launch(AndroidUiDispatcher.Main) {
+                animate(
+                    initialValue = progress.value,
+                    targetValue = if (open) 1f else 0f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.001f),
+                ) { value, _ ->
+                    // 창 위치는 그림보다 한 프레임 먼저 반영되므로, 손잡이는 직전 값을 따라가야 가장자리에서 안 벌어진다.
+                    handle?.update(handleRect(progress.value))
+                    progress.value = value
+                }
+                handle?.update(handleRect(progress.value))
+                if (open) resizer?.window?.setVisible(true) else panel?.setVisible(false)
+            }
         }
 
         panel = addOverlayWindow(
@@ -567,7 +606,11 @@ class OverlayService : LifecycleService() {
             onOutsideTouch = { setExpanded(false) },
         ) {
             MoaTabTheme {
+                val p by progress.collectAsState()
                 WebViewPanel(
+                    modifier = Modifier.graphicsLayer {
+                        translationX = (if (onRight) 1f else -1f) * (1f - p) * size.width
+                    },
                     url = webView.url,
                     display = OverlayDisplay.DRAWER,
                     drawerOnRight = onRight,
@@ -579,14 +622,14 @@ class OverlayService : LifecycleService() {
             }
         }
         handle = addOverlayWindow(
-            decorParams(openW, handleH, x = 0, y = 0),
+            decorParams(closedW, handleH, x = 0, y = 0),
         ) {
             MoaTabTheme {
-                val open by expanded.collectAsState()
-                DrawerHandle(expanded = open, onRight = onRight, onClick = { setExpanded(!expanded.value) })
+                val p by progress.collectAsState()
+                DrawerHandle(progress = p, onRight = onRight, onClick = { setExpanded(!expanded.value) })
             }
         }
-        handle.update(handleRect(true))
+        handle.update(handleRect(0f))
         var start = rect
         val resize = addResizeWindow(
             flip = onRight,
@@ -600,10 +643,11 @@ class OverlayService : LifecycleService() {
             val height = (start.height + dy).coerceIn(minH, maxH)
             rect = rect.copy(width = width, height = height, x = if (onRight) screenW - width else 0)
             panel.update(rect)
-            handle.update(handleRect(expanded.value))
+            handle.update(handleRect(progress.value))
             resizer?.follow(rect)
         }
         resizer = resize
+        setExpanded(true)
         return WebViewWindows(panel, listOf(handle, resize.window), modal = true, expanded = expanded)
     }
 
@@ -781,6 +825,7 @@ class OverlayService : LifecycleService() {
         private const val RESIZE_MARK_DP = 14
         private const val RESIZE_OUTSIDE_DP = 8
 
+        private const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 0x40
         private const val SCRIM_DIM = 0.32f
         private const val DRAWER_CLOSED_TOP_RATIO = 0.355f
         private const val SPLIT_STEP_DELAY_MS = 800L
