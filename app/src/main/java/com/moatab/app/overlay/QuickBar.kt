@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.settings.QuickBarSide
@@ -51,7 +52,7 @@ internal const val RAIL_LABEL_MAX = 4
 internal fun railLabel(title: String): String = title.trim().take(RAIL_LABEL_MAX).trimEnd()
 
 /**
- * 오버레이 퀵 작업 바(Navigation Rail). 화면 가장자리에 붙는 어두운 유리 알약.
+ * 오버레이 퀵 작업 바(Navigation Rail). 화면 가장자리에 붙는 어두운 판.
  * 퀵 작업 원형 아이콘과 라벨을 세로로 나열하고, 실행 중인 작업은 주황 링.
  * 접으면 가장자리에 얇은 세로 막대만 남고, 실행 중이면 막대가 주황색이다.
  * [side] 로 왼쪽/오른쪽 가장자리 모양을 고른다.
@@ -68,7 +69,6 @@ internal fun QuickBar(
 ) {
     if (collapsed) {
         CollapsedHandle(
-            running = runningTaskIds.isNotEmpty(),
             side = side,
             onClick = onToggleCollapsed,
             modifier = modifier,
@@ -87,9 +87,9 @@ private fun ExpandedBar(
     onTaskClick: (TaskWithWebViews) -> Unit,
     modifier: Modifier,
 ) {
-    // 시안: 가장자리에서 8dp 떨어져 뜨는 64dp 유리 알약.
+    // 시안: 가장자리에서 8dp 떨어져 뜨는 64dp 판.
     Surface(
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(Radii.overlay),
         color = OverlayColors.glass,
         border = BorderStroke(1.dp, OverlayColors.glassBorder),
         modifier = modifier
@@ -183,35 +183,31 @@ private fun RailGlyph(task: TaskEntity, tint: Color) {
         )
         else -> Text(
             text = task.title.firstOrNull { it.isLetterOrDigit() }?.uppercase().orEmpty(),
-            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
             color = tint,
         )
     }
 }
 
-/** 접힌 상태: 가장자리의 14x72dp 유리 손잡이와 안쪽 4x36dp 막대(실행 중이면 주황). */
+/** 접힌 상태: 엣지 드로어 손잡이와 같은 28x84dp 반원. 화살표가 주황이라 드로어 손잡이와 구분된다. */
 @Composable
-private fun CollapsedHandle(running: Boolean, side: QuickBarSide, onClick: () -> Unit, modifier: Modifier) {
+private fun CollapsedHandle(side: QuickBarSide, onClick: () -> Unit, modifier: Modifier) {
     val right = side == QuickBarSide.RIGHT
-    val shape = EdgeTabShape(8.dp, onRight = right)
+    val shape = EdgeTabShape(42.dp, onRight = right)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .width(14.dp)
-            .height(72.dp)
+            .size(HandleClosedWidth, HandleHeight)
             .clip(shape)
             .background(OverlayColors.glass)
             .glassBorder(shape, openLeft = !right, openRight = right)
             .clickable(onClick = onClick),
     ) {
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .height(36.dp)
-                .background(
-                    color = if (running) OverlayColors.railActive else OverlayColors.handle,
-                    shape = RoundedCornerShape(2.dp),
-                ),
+        Icon(
+            painterResource(if (right) R.drawable.ic_handle_left else R.drawable.ic_handle_right),
+            contentDescription = stringResource(R.string.overlay_quickbar_expand),
+            tint = OverlayColors.railActive,
+            modifier = Modifier.size(18.dp),
         )
     }
 }

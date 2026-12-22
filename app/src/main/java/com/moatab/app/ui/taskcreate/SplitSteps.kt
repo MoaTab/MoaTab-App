@@ -64,6 +64,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.StrokeJoin
+import android.graphics.Matrix as AndroidMatrix
+import android.graphics.drawable.AdaptiveIconDrawable
+import com.moatab.app.ui.theme.MoaTabTheme
+import com.moatab.app.ui.theme.Radii
+import com.moatab.app.ui.theme.TightSpacing
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.apps.filterByQuery
@@ -75,11 +83,10 @@ private const val PAGE_SIZE = PAGE_COLUMNS * PAGE_ROWS
 
 private val SearchText = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 private val AppLabel = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
-private val BadgeText = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+private val BadgeText = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
 private val RatioLabel = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-private val PaneName = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold)
+private val PaneName = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 private val PanePercent = TextStyle(fontSize = 12.sp)
-private val PaneLetter = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold)
 
 /**
  * 화면 분할 2단계: 설치된 앱 격자에서 최대 2개를 고른다. 먼저 누른 앱이 위(1), 다음이 아래(2).
@@ -106,7 +113,7 @@ internal fun SplitAppStep(
             subtitle = buildAnnotatedString {
                 append(stringResource(R.string.task_split_apps_subtitle))
                 append(" · ")
-                withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.Bold)) {
+                withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.SemiBold)) {
                     append("$selectedCount/2")
                 }
             },
@@ -115,8 +122,8 @@ internal fun SplitAppStep(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(colors.surfaceContainer, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp)),
+                .background(MoaTabTheme.extraColors.panel, RoundedCornerShape(Radii.card))
+                .clip(RoundedCornerShape(Radii.card)),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 // 검색창(12+44)과 아래 점(16+6) 사이에 4줄이 들어가게 한다. 좁으면 줄 간격을 줄인다. 마지막 줄은 칸과 이름 높이(76)만 차지한다.
@@ -158,7 +165,7 @@ internal fun SplitAppStep(
                     .fillMaxWidth()
                     .height(44.dp)
                     .background(colors.surfaceContainerLowest, RoundedCornerShape(22.dp))
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 20.dp),
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     if (query.isEmpty()) {
@@ -211,7 +218,7 @@ internal fun SplitAppStep(
     }
 }
 
-/** 앱 하나: 54dp 둥근 칸(아이콘), 고르면 주색 3dp 고리와 순서 배지(1, 2), 아래에 이름. */
+/** 앱 하나: 54dp 아이콘(모양은 기기가 정한 그대로), 고르면 그 모양을 따라 주색 3dp 고리와 순서 배지(1, 2), 아래에 이름. */
 @Composable
 private fun AppCell(app: InstalledApp, order: Int, loadIcon: suspend (String) -> Bitmap?, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -231,16 +238,18 @@ private fun AppCell(app: InstalledApp, order: Int, loadIcon: suspend (String) ->
                     .drawBehind {
                         // 고른 앱 고리: 칸 바깥으로 3dp.
                         if (order > 0) {
-                            val w = 3.dp.toPx()
-                            drawRoundRect(
-                                color = colors.primary,
-                                topLeft = Offset(-w, -w),
-                                size = Size(size.width + 2 * w, size.height + 2 * w),
-                                cornerRadius = CornerRadius(21.dp.toPx()),
+                            val mask = AndroidMatrix().run {
+                                setScale(size.width / MASK_SIZE, size.height / MASK_SIZE)
+                                android.graphics.Path(iconMask).also { it.transform(this) }
+                            }
+                            // 모양 둘레를 6dp 로 그리면 바깥쪽 3dp 만 아이콘 밖으로 보인다.
+                            drawPath(
+                                mask.asComposePath(),
+                                colors.primary,
+                                style = Stroke(6.dp.toPx(), join = StrokeJoin.Round),
                             )
                         }
-                    }
-                    .background(colors.surfaceVariant, RoundedCornerShape(18.dp)),
+                    },
             ) {
                 AppIcon(app.packageName, loadIcon)
             }
@@ -278,9 +287,13 @@ private fun AppIcon(packageName: String, loadIcon: suspend (String) -> Bitmap?) 
     }
     val bitmap = image
     if (bitmap != null) {
-        Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(40.dp))
+        Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize())
     }
 }
+
+/** 기기가 앱 아이콘을 자르는 모양(100x100 좌표). 고른 앱의 고리를 이 모양대로 그린다. */
+private val iconMask: android.graphics.Path by lazy { AdaptiveIconDrawable(null, null).iconMask }
+private const val MASK_SIZE = 100f
 
 /** 설명에 굵은 부분이 있는 단계 제목(2단계 '1/2'). */
 @Composable
@@ -288,7 +301,7 @@ internal fun StepTitleRich(title: Int, subtitle: AnnotatedString) {
     Column(modifier = Modifier.padding(top = 12.dp, bottom = 45.dp)) {
         Text(
             text = stringResource(title),
-            style = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold),
+            style = TextStyle(fontSize = 24.sp, letterSpacing = TightSpacing, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
@@ -307,6 +320,7 @@ internal fun StepTitleRich(title: Int, subtitle: AnnotatedString) {
 @Composable
 internal fun SplitRatioStep(
     draft: TaskDraft,
+    loadIcon: suspend (String) -> Bitmap?,
     onRatioChange: (Float) -> Unit,
     onSwap: () -> Unit,
     onReset: () -> Unit,
@@ -329,7 +343,7 @@ internal fun SplitRatioStep(
                 text = buildAnnotatedString {
                     append(stringResource(R.string.task_split_ratio_current))
                     append(" ")
-                    withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.Bold)) {
+                    withStyle(SpanStyle(color = colors.onSurface, fontWeight = FontWeight.SemiBold)) {
                         append("$top : ${10 - top}")
                     }
                 },
@@ -342,8 +356,9 @@ internal fun SplitRatioStep(
         }
         Spacer(Modifier.height(8.dp))
         SplitPreview(
-            topLabel = draft.splitTop?.label.orEmpty(),
-            bottomLabel = draft.splitBottom?.label.orEmpty(),
+            top = draft.splitTop,
+            bottom = draft.splitBottom,
+            loadIcon = loadIcon,
             ratio = ratio,
             onRatioChange = onRatioChange,
             modifier = Modifier.weight(1f),
@@ -365,9 +380,9 @@ internal fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = RoundedCornerShape(Radii.card),
         color = Color.Transparent,
-        border = androidx.compose.foundation.BorderStroke(1.5.dp, colors.outline),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MoaTabTheme.extraColors.outlineStrong),
         modifier = Modifier.size(40.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -384,8 +399,9 @@ internal fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit) {
 /** 위(흰색)·아래(회색) 칸과 가운데 어두운 분할선. 분할선을 위아래로 끌면 비율이 바뀐다(30~70%). */
 @Composable
 private fun SplitPreview(
-    topLabel: String,
-    bottomLabel: String,
+    top: InstalledApp?,
+    bottom: InstalledApp?,
+    loadIcon: suspend (String) -> Bitmap?,
     ratio: Float,
     onRatioChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -394,13 +410,14 @@ private fun SplitPreview(
     val dividerHeight = 14.dp
     var totalPx by remember { mutableFloatStateOf(0f) }
     val dividerPx = with(LocalDensity.current) { dividerHeight.toPx() }
-    val lineColor = colors.outline
+    val lineColor = MoaTabTheme.extraColors.outlineStrong
+    val dark = colors.background.luminance() < 0.5f
     val currentRatio by androidx.compose.runtime.rememberUpdatedState(ratio)
     val currentOnChange by androidx.compose.runtime.rememberUpdatedState(onRatioChange)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surfaceContainer)
+            .background(MoaTabTheme.extraColors.panel)
             .drawBehind {
                 drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
                 drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
@@ -410,10 +427,11 @@ private fun SplitPreview(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Pane(
-                label = topLabel,
+                app = top,
+                loadIcon = loadIcon,
                 percent = (ratio * 100).roundToInt(),
                 color = colors.surfaceContainerLowest,
-                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                shape = RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp),
                 modifier = Modifier.weight(ratio),
             )
             Box(
@@ -421,7 +439,7 @@ private fun SplitPreview(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(dividerHeight)
-                    .background(colors.onSurface)
+                    .background(if (dark) Color(0xFF1A1A1C) else colors.onSurface)
                     .pointerInput(totalPx) {
                         detectVerticalDragGestures { change, dragAmount ->
                             change.consume()
@@ -432,15 +450,16 @@ private fun SplitPreview(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     repeat(3) {
-                        Box(modifier = Modifier.size(4.dp).background(Color(0xFF8E8E93), CircleShape))
+                        Box(modifier = Modifier.size(4.dp).background(if (dark) colors.outline else Color(0xFF8E8E93), CircleShape))
                     }
                 }
             }
             Pane(
-                label = bottomLabel,
+                app = bottom,
+                loadIcon = loadIcon,
                 percent = ((1f - ratio) * 100).roundToInt(),
                 color = colors.surfaceVariant,
-                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
                 modifier = Modifier.weight(1f - ratio),
                 handle = true,
             )
@@ -450,7 +469,8 @@ private fun SplitPreview(
 
 @Composable
 private fun Pane(
-    label: String,
+    app: InstalledApp?,
+    loadIcon: suspend (String) -> Bitmap?,
     percent: Int,
     color: Color,
     shape: RoundedCornerShape,
@@ -466,21 +486,11 @@ private fun Pane(
             .background(color),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(56.dp)
-                    .background(colors.primary, CircleShape),
-            ) {
-                Text(
-                    text = label.firstOrNull { it.isLetterOrDigit() }?.toString().orEmpty(),
-                    style = PaneLetter,
-                    // 디자인은 주색 위에 진한 글자. 다크에서는 밝은 주색 위라 onPrimary 가 진한 색이다.
-                    color = if (colors.background.luminance() < 0.5f) colors.onPrimary else colors.onSurface,
-                )
+            Box(modifier = Modifier.size(56.dp)) {
+                if (app != null) AppIcon(app.packageName, loadIcon)
             }
             Text(
-                text = label,
+                text = app?.label.orEmpty(),
                 style = PaneName,
                 color = colors.onSurface,
                 maxLines = 1,

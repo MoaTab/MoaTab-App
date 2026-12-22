@@ -4,6 +4,8 @@
     <string name="home_status_off">오버레이 꺼짐</string>
     <string name="home_sub_off">눌러서 다른 앱 위에 퀵 바 띄우기</string>
     <string name="home_sub_on_running">%1$s 실행 중</string>
+    <string name="home_sub_side_left">" · 퀵 바 왼쪽"</string>
+    <string name="home_sub_side_right">" · 퀵 바 오른쪽"</string>
     <string name="home_power_label_on">ON</string>
     <string name="home_power_label_off">OFF</string>
     <string name="home_quick_title">퀵 작업</string>
@@ -68,7 +70,7 @@
     <string name="settings_section_status">권한 및 시스템 상태</string>
     <string name="settings_section_data">데이터 &amp; 백업</string>
     <string name="settings_section_about">앱 정보</string>
-    <string name="settings_rail_title">Navigation Rail 위치</string>
+    <string name="settings_rail_title">퀵 바 위치</string>
     <string name="settings_rail_desc">화면 어느 쪽에 퀵 바를 띄울지</string>
     <string name="settings_overlay_reset_title">오버레이 크기 및 투명도 초기화</string>
     <string name="settings_overlay_reset_desc">기본 렌더링 값으로 되돌리기</string>
@@ -134,13 +136,14 @@
     <!-- 작업 만들기 -->
     <string name="action_back">뒤로</string>
     <string name="action_close">닫기</string>
-    <string name="task_action_quick_add">퀵 작업에 넣기</string>
-    <string name="task_action_quick_remove">퀵 작업에서 빼기</string>
+    <string name="task_action_run">빠른 실행</string>
+    <string name="task_action_quick_add">홈 퀵 작업 등록</string>
+    <string name="task_action_quick_remove">홈 퀵 작업 해제</string>
     <string name="task_action_quick_full">퀵 작업이 가득 찼어요</string>
-    <string name="task_action_edit">이름·아이콘 색 수정</string>
+    <string name="task_action_edit">작업 수정</string>
     <string name="task_edit_title">작업 수정</string>
     <string name="task_edit_save">저장</string>
-    <string name="task_action_delete">삭제</string>
+    <string name="task_action_delete">작업 삭제</string>
     <string name="task_delete_title">“%1$s” 작업을 지울까요?</string>
     <string name="task_delete_body">지운 작업은 되돌릴 수 없어요.</string>
     <string name="task_delete_confirm">지우기</string>
@@ -160,8 +163,8 @@
     <string name="task_group_collapse">%1$s 접기</string>
     <string name="task_action_move">그룹 옮기기</string>
     <string name="task_move_title">어느 그룹으로 옮길까요?</string>
-    <string name="task_desc_display_bottom_sheet">하단 바텀시트 뷰</string>
-    <string name="task_desc_display_drawer">엣지 드로어</string>
+    <string name="task_desc_display_bottom_sheet">바텀시트</string>
+    <string name="task_desc_display_drawer">드로어</string>
     <string name="task_desc_display_popup">팝업</string>
     <string name="task_create_header">작업 만들기 · %1$d/%2$d</string>
     <string name="task_create_type_title">어떤 작업을 만들까요?</string>
@@ -218,6 +221,7 @@
     <string name="overlay_webview_copy_link">링크 복사</string>
     <string name="overlay_link_copied">링크를 복사했어요</string>
     <string name="overlay_quickbar_collapse">퀵 작업 바 접기</string>
+    <string name="overlay_quickbar_expand">퀵 작업 바 펼치기</string>
     <string name="task_web_title">웹 화면을 설정해요</string>
     <string name="task_web_subtitle">웹뷰를 최대 3개까지 추가하고 표시 방식을 골라요</string>
     <string name="task_web_label">웹뷰</string>

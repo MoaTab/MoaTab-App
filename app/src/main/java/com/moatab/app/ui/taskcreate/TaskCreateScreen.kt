@@ -161,7 +161,7 @@ fun TaskCreateScreen(
                     WebSettingsStep(draft, onOpenWebPicker, onRemoveWebView, onDisplayChange, onConfirmUrls, onBack)
                 }
                 3 -> if (draft.type == TaskType.SPLIT) {
-                    SplitRatioStep(draft, onRatioChange, onSwapApps, onResetRatio, onNextFromLayout, onBack)
+                    SplitRatioStep(draft, loadIcon, onRatioChange, onSwapApps, onResetRatio, onNextFromLayout, onBack)
                 } else {
                     WebPlacementStep(draft, onPlacementChange, onResetPlacement, onNextFromLayout, onBack)
                 }

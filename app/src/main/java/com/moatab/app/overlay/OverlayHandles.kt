@@ -102,8 +102,8 @@ internal val HandleClosedWidth = 28.dp
 internal val HandleOpenWidth = 24.dp
 
 /**
- * 엣지 드로어 손잡이. 접힌 상태는 유리(glass) 탭(테두리 1dp, 안쪽 변 없음),
- * 펼친 상태는 패널과 같은 불투명 유리(glass-strong) 탭이고 화살표 방향이 바뀐다.
+ * 엣지 드로어 손잡이. 접힌 상태는 어두운 탭(테두리 1dp, 화면 가장자리 변 없음),
+ * 펼친 상태는 패널과 같은 색의 테두리 없는 탭이고 화살표 방향이 바뀐다.
  * 안쪽 모서리 반경은 42dp 이고 탭 너비까지만 적용된다.
  */
 @Composable
@@ -114,7 +114,7 @@ internal fun DrawerHandle(expanded: Boolean, onRight: Boolean, onClick: () -> Un
     val base = Modifier.fillMaxSize().clip(shape)
     Box(
         modifier = if (expanded) {
-            base.background(OverlayColors.glassStrong)
+            base.background(OverlayColors.glass)
         } else {
             base.background(OverlayColors.glass)
                 .glassBorder(shape, openLeft = !onRight, openRight = onRight)

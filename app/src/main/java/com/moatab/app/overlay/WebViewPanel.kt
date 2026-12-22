@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.moatab.app.R
+import com.moatab.app.ui.theme.Radii
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.ui.tasks.displayUrl
 import com.moatab.app.ui.theme.OverlayColors
@@ -113,20 +114,19 @@ internal fun WebViewPanel(
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
-    // 디자인: 바텀시트·드로어는 불투명도 92% 유리(glass-strong), 팝업은 85% 유리(glass). 위쪽 모서리 28dp.
+    // 디자인: 셋 다 같은 어두운 면(94%), 위쪽 모서리 12dp.
     val shape = when (display) {
-        OverlayDisplay.BOTTOM_SHEET -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        OverlayDisplay.BOTTOM_SHEET -> RoundedCornerShape(topStart = Radii.sheet, topEnd = Radii.sheet)
         OverlayDisplay.DRAWER ->
-            if (drawerOnRight) RoundedCornerShape(topStart = 28.dp) else RoundedCornerShape(topEnd = 28.dp)
-        OverlayDisplay.POPUP -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            if (drawerOnRight) RoundedCornerShape(topStart = Radii.sheet) else RoundedCornerShape(topEnd = Radii.sheet)
+        OverlayDisplay.POPUP -> RoundedCornerShape(topStart = Radii.sheet, topEnd = Radii.sheet)
     }
-    val surface = if (display == OverlayDisplay.POPUP) OverlayColors.glass else OverlayColors.glassStrong
 
     Box(
         modifier
             .fillMaxSize()
             .clip(shape)
-            .background(surface)
+            .background(OverlayColors.glass)
             .glassBorder(
                 shape,
                 openLeft = display == OverlayDisplay.BOTTOM_SHEET || (display == OverlayDisplay.DRAWER && !drawerOnRight),
@@ -228,14 +228,14 @@ internal fun WebViewPanel(
         }
 
         if (menuOpen) {
-            val menuShape = RoundedCornerShape(16.dp)
+            val menuShape = RoundedCornerShape(Radii.overlay)
             Column(
                 Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 42.dp, end = 12.dp)
                     .width(208.dp)
                     .clip(menuShape)
-                    .background(MenuColor)
+                    .background(OverlayColors.glass)
                     .border(1.dp, OverlayColors.glassBorder, menuShape)
                     .padding(vertical = 8.dp),
             ) {
@@ -256,9 +256,8 @@ internal fun WebViewPanel(
     }
 }
 
-/** 머리줄 링크 아이콘 색과 더보기 메뉴 면(유리 96%). */
+/** 머리줄 링크 아이콘 색. */
 private val LinkIconColor = Color(0xFF8E8E93)
-private val MenuColor = Color(0xF52C2C2E)
 
 /** 크기 조절 모서리: 흰색 70% 2dp 선의 ㄱ자(바깥 모서리 6dp 둥글게). [flip] 이면 왼쪽 아래 모서리. */
 @Composable

@@ -5,6 +5,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 // TODO: Pretendard 번들 여부가 정해지면 교체. 지금은 시스템 기본(한글은 Noto Sans CJK).
@@ -24,12 +26,22 @@ internal fun keepAll(text: String): String = text.replace(HangulPair, "$1\u2060"
 
 private val HangulPair = Regex("([가-힣])(?=[가-힣.,])")
 
+/** 22sp 이상 큰 글자의 자간. */
+internal val TightSpacing = (-0.02).em
+
 private fun style(size: Int, line: Int, weight: FontWeight) =
-    TextStyle(fontFamily = Sans, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, lineHeightStyle = CssLineHeight)
+    TextStyle(
+        fontFamily = Sans,
+        fontSize = size.sp,
+        lineHeight = line.sp,
+        fontWeight = weight,
+        lineHeightStyle = CssLineHeight,
+        letterSpacing = if (size >= 22) TightSpacing else TextUnit.Unspecified,
+    )
 
 internal val MoaTabTypography = Typography(
-    displaySmall = style(36, 44, FontWeight.Bold),
-    headlineMedium = style(28, 36, FontWeight.Bold),
+    displaySmall = style(36, 44, FontWeight.SemiBold),
+    headlineMedium = style(28, 36, FontWeight.SemiBold),
     headlineSmall = style(24, 32, FontWeight.SemiBold),
     titleLarge = style(22, 28, FontWeight.SemiBold),
     titleMedium = style(16, 24, FontWeight.SemiBold),

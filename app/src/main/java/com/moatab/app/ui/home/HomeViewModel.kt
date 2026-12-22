@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.local.TaskWithWebViews
+import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.permission.PermissionRepository
 import com.moatab.app.permission.PermissionState
@@ -38,6 +39,9 @@ class HomeViewModel @Inject constructor(
 
     val overlayStartedAt: StateFlow<Long?> = settings.overlayStartedAt
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val quickBarSide: StateFlow<QuickBarSide> = settings.quickBarSide
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickBarSide.RIGHT)
 
     val permissions: StateFlow<PermissionState> = permissionRepository.state
 

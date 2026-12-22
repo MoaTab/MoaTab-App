@@ -3,6 +3,7 @@ package com.moatab.app.ui.tasks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moatab.app.data.TaskRepository
+import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.data.local.TaskGroupEntity
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.icon.TaskIconStore
@@ -35,6 +36,8 @@ data class TaskListUiState(
     val hasAnyTask: Boolean = false,
     /** 퀵 작업으로 쓰는 작업 수(전체 기준). 가득 찼으면 더 추가할 수 없다. */
     val quickCount: Int = 0,
+    /** 유형 탭에 보여 줄 작업 수(고른 탭과 무관). */
+    val counts: Map<TaskFilter, Int> = emptyMap(),
 )
 
 /** 작업을 그룹별로 나눈다. 그룹 순서를 지키고 미분류를 맨 끝에 둔다. 없는 그룹을 가리키는 작업은 미분류로 본다. */
@@ -48,6 +51,7 @@ fun buildSections(groups: List<TaskGroupEntity>, tasks: List<TaskWithWebViews>):
 class TaskListViewModel @Inject constructor(
     private val repository: TaskRepository,
     private val iconStore: TaskIconStore,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(TaskFilter.ALL)
@@ -62,11 +66,19 @@ class TaskListViewModel @Inject constructor(
                 groups = groups,
                 hasAnyTask = all.isNotEmpty(),
                 quickCount = all.count { it.task.quickSlot != null },
+                counts = TaskFilter.entries.associateWith { f -> all.count { f.matches(it.task.type) } },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskListUiState())
 
     fun setFilter(value: TaskFilter) {
         filter.value = value
+    }
+
+    /** 목록에서 바로 실행하면 오버레이도 함께 켜진다. */
+    fun markOverlayOn() {
+        viewModelScope.launch {
+            if (!settings.overlayEnabled.first()) settings.setOverlayEnabled(true)
+        }
     }
 
     /** 퀵 작업에서 빼고(슬롯 null), 아니면 맨 뒤에 넣는다. 가득 찼으면 넣지 않는다. */

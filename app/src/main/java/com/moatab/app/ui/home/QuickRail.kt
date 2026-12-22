@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,8 +42,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import androidx.compose.foundation.BorderStroke
+import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.keepAll
-import com.moatab.app.ui.theme.TaskIconColor
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.ui.tasks.TaskIcon
@@ -56,10 +56,10 @@ private sealed interface QuickEntry {
     data object Add : QuickEntry
 }
 
-private val QuickLabelStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val QuickLabelStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
 
 /**
- * 홈 퀵 작업 띠: 화면 가로 전체 폭, 높이 128dp, 둥근 면. 칸 하나가 130dp 이고 옆으로 넘기면 칸에 붙는다.
+ * 홈 퀵 작업 띠: 화면 가로 전체 폭, 높이 128dp, 바탕 없음. 칸 하나가 130dp 이고 옆으로 넘기면 칸에 붙는다.
  * 칸에는 동작이 없고, 비어 있는 칸 '추가'만 누를 수 있다.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -73,24 +73,19 @@ internal fun QuickStrip(
     val entries = tasks.map<TaskWithWebViews, QuickEntry> { QuickEntry.Item(it) } +
         if (canAdd) listOf(QuickEntry.Add) else emptyList()
     val listState = rememberLazyListState()
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    LazyRow(
+        state = listState,
+        flingBehavior = rememberSnapFlingBehavior(listState),
         modifier = modifier
             .fillMaxWidth()
-            .height(128.dp),
+            .height(128.dp)
+            .padding(top = 14.dp),
     ) {
-        LazyRow(
-            state = listState,
-            flingBehavior = rememberSnapFlingBehavior(listState),
-            modifier = Modifier.padding(top = 14.dp),
-        ) {
-            items(entries) { entry ->
-                Box(modifier = Modifier.width(130.dp), contentAlignment = Alignment.TopCenter) {
-                    when (entry) {
-                        is QuickEntry.Item -> QuickTaskCell(entry.task)
-                        QuickEntry.Add -> AddQuickCell(onClick = onAddClick)
-                    }
+        items(entries) { entry ->
+            Box(modifier = Modifier.width(130.dp), contentAlignment = Alignment.TopCenter) {
+                when (entry) {
+                    is QuickEntry.Item -> QuickTaskCell(entry.task)
+                    QuickEntry.Add -> AddQuickCell(onClick = onAddClick)
                 }
             }
         }
@@ -105,7 +100,9 @@ private fun QuickTaskCell(item: TaskWithWebViews) {
         TaskIcon(
             item.task,
             size = 64.dp,
-            colors = TaskIconColor(background = colors.surfaceContainerLowest, content = colors.onSurface),
+            background = colors.surfaceContainerLow,
+            line = MoaTabTheme.extraColors.outlineStrong,
+            tint = colors.onSurface,
         )
         Text(
             text = keepAll(item.task.title),
@@ -134,7 +131,7 @@ private fun AddQuickCell(onClick: () -> Unit) {
             modifier = Modifier
                 .size(64.dp)
                 .drawBehind {
-                    val stroke = 1.5.dp.toPx()
+                    val stroke = 1.dp.toPx()
                     drawRoundRect(
                         color = dashColor,
                         topLeft = Offset(stroke / 2, stroke / 2),
@@ -168,7 +165,7 @@ internal fun QuickTaskPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.background) {
         Column(
             modifier = Modifier
                 .padding(horizontal = Spacing.s4)
@@ -197,7 +194,8 @@ internal fun QuickTaskPickerSheet(
                     Surface(
                         onClick = { onPick(item.task.id) },
                         shape = MaterialTheme.shapes.medium,
-                        color = colors.surfaceContainer,
+                        color = colors.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colors.outlineVariant),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(

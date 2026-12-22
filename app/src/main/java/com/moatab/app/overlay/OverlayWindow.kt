@@ -2,10 +2,8 @@ package com.moatab.app.overlay
 
 import android.content.Context
 import android.annotation.SuppressLint
-import android.graphics.Outline
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
@@ -33,7 +31,6 @@ internal class OverlayWindow(
     /** 붙는 가장자리(gravity)를 바꾼다. */
     fun setGravity(gravity: Int) {
         params.gravity = gravity
-        view.invalidateOutline()
         try {
             windowManager.updateViewLayout(view, params)
         } catch (_: IllegalArgumentException) {
@@ -86,14 +83,12 @@ internal class OverlayWindow(
  * [params] 모양으로 오버레이 창을 만들고 [content] 를 그린다. 오버레이 권한이 있어야 한다.
  * [onOutsideTouch] 는 바깥 터치까지 받는 창(FLAG_NOT_TOUCH_MODAL 없음)에서 창 밖을 눌렀을 때 불린다.
  * 위에 겹친 다른 오버레이 창(드로어 손잡이 등)을 누른 것은 바깥 터치로 치지 않는다.
- * [shadow] 로 창 모양을 정하면 그 둘레에 그림자가 진다. 그림자 자리는 시스템이 창 바깥에 잡아 터치를 가리지 않는다.
  * [onVerticalDrag] 는 창을 위아래로 끈 거리. 끄는 동안 창도 움직이므로 화면 좌표로 잰다.
  */
 @SuppressLint("ClickableViewAccessibility")
 internal fun Context.addOverlayWindow(
     params: WindowManager.LayoutParams,
     onOutsideTouch: (() -> Unit)? = null,
-    shadow: ((view: View, outline: Outline) -> Unit)? = null,
     onVerticalDrag: ((dy: Int) -> Unit)? = null,
     content: @Composable () -> Unit,
 ): OverlayWindow {
@@ -102,17 +97,6 @@ internal fun Context.addOverlayWindow(
     val view = ComposeView(this).apply {
         owner.attachTo(this)
         setContent(content)
-        if (shadow != null) {
-            // 창을 붙이기 전에 정해야 시스템이 그림자 자리(surface inset)를 잡는다.
-            elevation = SHADOW_ELEVATION_DP * resources.displayMetrics.density
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    shadow(view, outline)
-                    // 1 이면 시스템이 창을 불투명하다고 보고 안쪽 그림자를 일부만 그려 유리에 얼룩이 비친다.
-                    outline.alpha = 0.99f
-                }
-            }
-        }
         if (onVerticalDrag != null) setOnTouchListener(VerticalDragListener(onVerticalDrag))
         if (onOutsideTouch != null) {
             setOnTouchListener { v, event ->
@@ -126,8 +110,6 @@ internal fun Context.addOverlayWindow(
     windowManager.addView(view, params)
     return OverlayWindow(windowManager, view, owner, params)
 }
-
-private const val SHADOW_ELEVATION_DP = 12f
 
 /** 손가락의 화면 좌표로 위아래 이동량을 알려 준다. */
 private class VerticalDragListener(private val onDrag: (dy: Int) -> Unit) : View.OnTouchListener {

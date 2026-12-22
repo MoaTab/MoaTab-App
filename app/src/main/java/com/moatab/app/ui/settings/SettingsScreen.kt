@@ -23,8 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +47,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.ui.common.MenuRow
+import com.moatab.app.ui.common.AppDropdownMenu
+import com.moatab.app.ui.theme.Radii
+import com.moatab.app.ui.theme.TightSpacing
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.ThemeMode
@@ -140,7 +142,7 @@ internal fun SettingsContent(
     ) {
         Text(
             text = stringResource(R.string.tab_settings),
-            style = type(26, 32, FontWeight.Bold),
+            style = type(26, 32, FontWeight.SemiBold).copy(letterSpacing = TightSpacing),
             color = colors.onSurface,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
@@ -212,7 +214,7 @@ internal fun SettingsContent(
                 R.string.settings_wipe_title,
                 R.string.settings_wipe_desc,
                 titleColor = colors.error,
-                titleWeight = FontWeight.Bold,
+                titleWeight = FontWeight.SemiBold,
                 onClick = toastSoon,
             ) {}
         }
@@ -263,21 +265,23 @@ internal fun SettingsContent(
 private fun SectionTitle(title: Int) {
     Text(
         text = stringResource(title),
-        style = type(13, 18, FontWeight.Bold),
+        style = type(13, 18, FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
     )
 }
 
-/** 묶음 카드: 좌우 12, 반경 20, 안쪽 줄 사이에 1dp 구분선. */
+/** 묶음 카드: 좌우 12, 반경 8, 1dp 선, 안쪽 줄 사이에 1dp 구분선. */
 @Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .padding(horizontal = 12.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+            .clip(RoundedCornerShape(Radii.card))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(Radii.card))
+            .padding(1.dp),
     ) { content() }
 }
 
@@ -292,7 +296,7 @@ private fun SettingsRow(
     trailing: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.surfaceVariant))
+    if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant))
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -327,13 +331,13 @@ private fun Chevron() {
     )
 }
 
-/** 왼쪽/오른쪽 분할 선택: 바깥 알약 패딩 3, 선택 칸은 밝은 면. */
+/** 왼쪽/오른쪽 분할 선택: 바깥 둥근 네모 패딩 3, 선택 칸은 밝은 면. */
 @Composable
 private fun SideSegment(side: QuickBarSide, onChange: (QuickBarSide) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(Radii.card))
             .background(colors.surfaceVariant)
             .padding(3.dp),
     ) {
@@ -344,8 +348,8 @@ private fun SideSegment(side: QuickBarSide, onChange: (QuickBarSide) -> Unit) {
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .height(26.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(if (selected) colors.surface else Color.Transparent)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (selected) MoaTabTheme.extraColors.segmentSelected else Color.Transparent)
                         .clickable { onChange(value) }
                         .padding(horizontal = 10.dp),
                 ) {
@@ -363,18 +367,19 @@ private fun SideSegment(side: QuickBarSide, onChange: (QuickBarSide) -> Unit) {
 @Composable
 private fun SwitchPill(checked: Boolean, onChange: (Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val extra = MoaTabTheme.extraColors
     Box(
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
         modifier = Modifier
             .size(width = 48.dp, height = 28.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(if (checked) colors.primary else colors.surfaceVariant)
+            .background(if (checked) colors.primary else extra.switchOff)
             .then(
-                if (checked) Modifier else Modifier.border(1.5.dp, colors.outline, RoundedCornerShape(14.dp)),
+                if (checked) Modifier else Modifier.border(1.dp, extra.switchOffBorder, RoundedCornerShape(14.dp)),
             )
             .clickable { onChange(!checked) }
-            // 꺼짐은 테두리 1.5dp 안쪽에서 3dp.
-            .padding(if (checked) 3.dp else 4.5.dp),
+            // 꺼짐은 테두리 1dp 안쪽에서 3dp.
+            .padding(if (checked) 3.dp else 4.dp),
     ) {
         Box(
             modifier = Modifier
@@ -394,13 +399,13 @@ private fun PermissionChip(granted: Boolean) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .height(24.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(Radii.chip))
             .background(container)
             .padding(horizontal = 10.dp),
     ) {
         Text(
             text = stringResource(if (granted) R.string.permission_granted else R.string.settings_perm_needed),
-            style = type(12, 16, FontWeight.Bold),
+            style = type(12, 16, FontWeight.SemiBold),
             color = content,
         )
     }
@@ -433,10 +438,10 @@ private fun ThemeDropdown(theme: ThemeMode, onChange: (ThemeMode) -> Unit) {
                 modifier = Modifier.size(20.dp),
             )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        AppDropdownMenu(expanded = open, onDismiss = { open = false }) {
             ThemeMode.entries.forEach { mode ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(label(mode))) },
+                MenuRow(
+                    label = stringResource(label(mode)),
                     onClick = {
                         open = false
                         onChange(mode)

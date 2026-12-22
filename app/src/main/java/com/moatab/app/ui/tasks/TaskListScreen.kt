@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,6 +45,33 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
+import com.moatab.app.permission.rememberPermissionRequester
+import com.moatab.app.permission.AppPermission
+import com.moatab.app.overlay.OverlayService
+import com.moatab.app.overlay.OverlayPermission
+import com.moatab.app.ui.common.MenuRow
+import com.moatab.app.ui.common.MenuPanel
+import com.moatab.app.ui.theme.Radii
+import com.moatab.app.ui.theme.TightSpacing
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskEntity
@@ -61,19 +87,30 @@ import com.moatab.app.ui.theme.Spacing
 import com.moatab.app.ui.theme.TaskIconColors
 
 // 캔버스 "작업 목록" 디자인(390x844)의 글자 수치를 그대로 옮긴 스타일.
-private val ScreenTitle = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val ScreenTitle = TextStyle(fontSize = 26.sp, letterSpacing = TightSpacing, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
 private val ScreenSub = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
-private val FilterLabel = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-private val GroupName = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
+private val TabLabel = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)
+private val TabCount = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+private val GroupName = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 private val GroupCount = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
 
 @Composable
 fun TaskListRoute(onCreateTask: () -> Unit, viewModel: TaskListViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val requestPermission = rememberPermissionRequester()
     TaskListScreen(
         state = state,
         onFilterChange = viewModel::setFilter,
         onCreateTask = onCreateTask,
+        onRun = { item ->
+            if (!OverlayPermission.isGranted(context)) {
+                requestPermission(AppPermission.OVERLAY)
+            } else {
+                viewModel.markOverlayOn()
+                OverlayService.run(context, item.task.id)
+            }
+        },
         onToggleQuick = viewModel::toggleQuick,
         onDelete = viewModel::delete,
         onEdit = viewModel::edit,
@@ -86,7 +123,7 @@ fun TaskListRoute(onCreateTask: () -> Unit, viewModel: TaskListViewModel = hiltV
 }
 
 /**
- * 작업 목록: 제목과 '총 N개', 폴더 추가·작업 만들기 버튼, 필터(전체 / 웹뷰 / 화면 분할),
+ * 작업 목록: 제목과 '총 N개', 폴더 추가·작업 만들기 버튼, 유형 탭(전체 / 웹뷰 / 화면 분할),
  * 그룹별로 접고 펴는 구역(맨 끝은 미분류).
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -96,6 +133,7 @@ fun TaskListScreen(
     onFilterChange: (TaskFilter) -> Unit,
     onCreateTask: () -> Unit,
     modifier: Modifier = Modifier,
+    onRun: (TaskWithWebViews) -> Unit = {},
     onToggleQuick: (TaskWithWebViews) -> Unit = {},
     onDelete: (TaskWithWebViews) -> Unit = {},
     onEdit: (TaskWithWebViews, String, Int) -> Unit = { _, _, _ -> },
@@ -107,6 +145,8 @@ fun TaskListScreen(
 ) {
     // 누른 작업·그룹의 id. 목록이 바뀌어도 같은 대상을 가리키게 id 로 들고 있는다.
     var selectedId by remember { mutableStateOf<Long?>(null) }
+    // 더보기 메뉴를 누른 타일 곁에 띄우려고 버튼 위치(창 기준)를 기억한다.
+    val moreBounds = remember { mutableMapOf<Long, Rect>() }
     var confirmDeleteId by remember { mutableStateOf<Long?>(null) }
     var editId by remember { mutableStateOf<Long?>(null) }
     var movingId by remember { mutableStateOf<Long?>(null) }
@@ -125,74 +165,65 @@ fun TaskListScreen(
     val renaming = state.groups.firstOrNull { it.id == renamingGroupId }
     val deletingGroup = state.groups.firstOrNull { it.id == deletingGroupId }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.tab_tasks),
-                    style = ScreenTitle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.task_list_count, state.tasks.size),
-                    style = ScreenSub,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            HeaderButton(R.drawable.ic_folder_add, stringResource(R.string.task_group_add)) { creatingGroup = true }
-            HeaderButton(R.drawable.ic_plus_line, stringResource(R.string.task_create_fab), onCreateTask)
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 26.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TaskFilter.entries.forEach { filter ->
-                FilterPill(
-                    label = stringResource(filter.labelRes()),
-                    selected = state.filter == filter,
-                    onClick = { onFilterChange(filter) },
-                )
-            }
-        }
-
-        if (state.tasks.isEmpty() && state.groups.isEmpty()) {
-            EmptyState(hasAnyTask = state.hasAnyTask)
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 24.dp),
             ) {
-                items(state.sections, key = { it.group?.id ?: -1L }) { section ->
-                    val group = section.group
-                    val collapsed = if (group != null) group.collapsed else uncategorizedCollapsed
-                    val name = group?.name ?: stringResource(R.string.task_group_uncategorized)
-                    Column {
-                        SectionHeader(
-                            name = name,
-                            count = section.tasks.size,
-                            expanded = !collapsed && section.tasks.isNotEmpty(),
-                            onToggle = {
-                                if (group != null) onToggleGroup(group, !collapsed) else uncategorizedCollapsed = !collapsed
-                            },
-                            onLongClick = group?.let { { groupMenuId = it.id } },
-                        )
-                        if (!collapsed && section.tasks.isNotEmpty()) {
-                            TaskRowCard(modifier = Modifier.padding(horizontal = 4.dp)) {
-                                Column {
-                                    section.tasks.forEachIndexed { index, item ->
-                                        if (index > 0) RowDivider()
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.tab_tasks),
+                        style = ScreenTitle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.task_list_count, state.tasks.size),
+                        style = ScreenSub,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                HeaderButton(R.drawable.ic_folder_add, stringResource(R.string.task_group_add)) { creatingGroup = true }
+                HeaderButton(R.drawable.ic_plus_line, stringResource(R.string.task_create_fab), onCreateTask)
+            }
+
+            TypeTabs(selected = state.filter, counts = state.counts, onSelect = onFilterChange)
+
+            if (state.tasks.isEmpty() && state.groups.isEmpty()) {
+                EmptyState(hasAnyTask = state.hasAnyTask)
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(top = 15.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    items(state.sections, key = { it.group?.id ?: -1L }) { section ->
+                        val group = section.group
+                        val collapsed = if (group != null) group.collapsed else uncategorizedCollapsed
+                        val name = group?.name ?: stringResource(R.string.task_group_uncategorized)
+                        Column {
+                            SectionHeader(
+                                name = name,
+                                count = section.tasks.size,
+                                expanded = !collapsed && section.tasks.isNotEmpty(),
+                                onToggle = {
+                                    if (group != null) onToggleGroup(group, !collapsed) else uncategorizedCollapsed = !collapsed
+                                },
+                                onLongClick = group?.let { { groupMenuId = it.id } },
+                            )
+                            if (!collapsed && section.tasks.isNotEmpty()) {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                ) {
+                                    section.tasks.forEach { item ->
+                                        val id = item.task.id
                                         TaskRow(
                                             item = item,
                                             subtitle = describe(item),
-                                            onMore = { selectedId = item.task.id },
-                                            onClick = { selectedId = item.task.id },
+                                            onMore = { selectedId = id },
+                                            onClick = { selectedId = id },
+                                            moreModifier = Modifier.onGloballyPositioned { moreBounds[id] = it.boundsInWindow() },
                                         )
                                     }
                                 }
@@ -202,30 +233,35 @@ fun TaskListScreen(
                 }
             }
         }
-    }
 
-    if (selected != null) {
-        TaskActionsSheet(
-            item = selected,
-            quickFull = state.quickCount >= QUICK_MAX,
-            onToggleQuick = {
-                onToggleQuick(selected)
-                selectedId = null
-            },
-            onMove = {
-                movingId = selected.task.id
-                selectedId = null
-            },
-            onEdit = {
-                editId = selected.task.id
-                selectedId = null
-            },
-            onDelete = {
-                confirmDeleteId = selected.task.id
-                selectedId = null
-            },
-            onDismiss = { selectedId = null },
-        )
+        if (selected != null) {
+            TaskMenu(
+                item = selected,
+                anchor = moreBounds[selected.task.id] ?: Rect.Zero,
+                onRun = {
+                    onRun(selected)
+                    selectedId = null
+                },
+                quickFull = state.quickCount >= QUICK_MAX,
+                onToggleQuick = {
+                    onToggleQuick(selected)
+                    selectedId = null
+                },
+                onMove = {
+                    movingId = selected.task.id
+                    selectedId = null
+                },
+                onEdit = {
+                    editId = selected.task.id
+                    selectedId = null
+                },
+                onDelete = {
+                    confirmDeleteId = selected.task.id
+                    selectedId = null
+                },
+                onDismiss = { selectedId = null },
+            )
+        }
     }
     if (moving != null) {
         MoveSheet(
@@ -320,13 +356,13 @@ fun TaskListScreen(
     }
 }
 
-/** 머리줄 오른쪽 44dp 둥근 버튼. */
+/** 머리줄 오른쪽 44dp 버튼. */
 @Composable
 private fun HeaderButton(iconRes: Int, label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(Radii.card),
+        color = MoaTabTheme.extraColors.panel,
         modifier = Modifier.size(44.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -340,23 +376,47 @@ private fun HeaderButton(iconRes: Int, label: String, onClick: () -> Unit) {
     }
 }
 
-/** 필터 알약: 높이 36dp, 선택되면 주색 바탕+흰 글자. */
+/** 유형 탭: 세 칸을 똑같이 나눈 44dp 줄. 고른 칸은 진한 글자와 아래 3dp 주색 막대, 옆에 작업 수. */
 @Composable
-private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun TypeTabs(selected: TaskFilter, counts: Map<TaskFilter, Int>, onSelect: (TaskFilter) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) colors.primary else colors.surfaceContainer,
-        modifier = Modifier.height(36.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
-            Text(
-                text = label,
-                style = FilterLabel,
-                color = if (selected) colors.onPrimary else colors.onSurface,
-            )
+    Column(modifier = Modifier.padding(top = 22.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().height(44.dp)) {
+            TaskFilter.entries.forEach { filter ->
+                val active = filter == selected
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(filter) }),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(filter.labelRes()),
+                            style = if (active) TabLabel.copy(fontWeight = FontWeight.SemiBold) else TabLabel,
+                            color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                        )
+                        Text(
+                            text = (counts[filter] ?: 0).toString(),
+                            style = TabCount,
+                            color = if (active) colors.primary else colors.onSurfaceVariant,
+                        )
+                    }
+                    if (active) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 12.dp)
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(colors.primary, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
+                        )
+                    }
+                }
+            }
         }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.surfaceVariant))
     }
 }
 
@@ -395,64 +455,71 @@ private fun SectionHeader(
     }
 }
 
-/** 작업을 누르면 나오는 시트: 퀵 작업 넣기/빼기, 그룹 옮기기, 수정, 삭제. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * 타일의 더보기를 누르면 뜨는 메뉴: 빠른 실행, 홈 퀵 작업 등록/해제, 수정, 그룹 옮기기, 삭제.
+ * 뒤(상태 표시줄까지, 하단 내비게이션은 빼고)를 20% 어둡게 하고 [anchor] 버튼 바로 아래에, 자리가 없으면 위에 뜬다.
+ */
 @Composable
-private fun TaskActionsSheet(
+private fun TaskMenu(
     item: TaskWithWebViews,
+    anchor: Rect,
     quickFull: Boolean,
+    onRun: () -> Unit,
     onToggleQuick: () -> Unit,
     onMove: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val isQuick = item.task.quickSlot != null
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    BackHandler(onBack = onDismiss)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { origin = it.positionInWindow() }
+            .drawBehind {
+                drawRect(MenuDim, Offset(0f, -origin.y), Size(size.width, size.height + origin.y))
+            }
+            .pointerInput(Unit) { detectTapGestures { onDismiss() } },
+    ) {
+        MenuPanel(
             modifier = Modifier
-                .padding(horizontal = Spacing.s4)
-                .padding(bottom = Spacing.s6),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+                .layout { measurable, constraints ->
+                    val panel = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    val overlap = 10.dp.roundToPx()
+                    val below = (anchor.bottom - origin.y).roundToInt() - overlap
+                    val above = (anchor.top - origin.y).roundToInt() + overlap - panel.height
+                    val lowest = (constraints.maxHeight - panel.height).coerceAtLeast(0)
+                    val y = if (below <= lowest) below else above
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        panel.place(constraints.maxWidth - panel.width - 24.dp.roundToPx(), y.coerceIn(0, lowest))
+                    }
+                }
+                // 메뉴 안의 빈 곳을 눌러도 닫히지 않게 한다.
+                .pointerInput(Unit) { detectTapGestures { } },
         ) {
-            Text(
-                text = item.task.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = colors.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            ActionRow(
+            MenuRow(stringResource(R.string.task_action_run), onRun, icon = R.drawable.ic_glyph_play)
+            MenuRow(
                 label = stringResource(
-                    if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
+                    when {
+                        isQuick -> R.string.task_action_quick_remove
+                        quickFull -> R.string.task_action_quick_full
+                        else -> R.string.task_action_quick_add
+                    },
                 ),
-                hint = if (!isQuick && quickFull) stringResource(R.string.task_action_quick_full) else null,
-                enabled = isQuick || !quickFull,
                 onClick = onToggleQuick,
+                icon = R.drawable.ic_glyph_star,
+                enabled = isQuick || !quickFull,
             )
-            ActionRow(
-                label = stringResource(R.string.task_action_move),
-                hint = null,
-                enabled = true,
-                onClick = onMove,
-            )
-            ActionRow(
-                label = stringResource(R.string.task_action_edit),
-                hint = null,
-                enabled = true,
-                onClick = onEdit,
-            )
-            ActionRow(
-                label = stringResource(R.string.task_action_delete),
-                hint = null,
-                enabled = true,
-                destructive = true,
-                onClick = onDelete,
-            )
+            MenuRow(stringResource(R.string.task_action_edit), onEdit, icon = R.drawable.ic_pencil_line)
+            MenuRow(stringResource(R.string.task_action_move), onMove, icon = R.drawable.ic_folder_add)
+            MenuRow(stringResource(R.string.task_action_delete), onDelete, icon = R.drawable.ic_trash_line, destructive = true)
         }
     }
 }
+
+private val MenuDim = Color.Black.copy(alpha = 0.20f)
 
 /** 옮길 그룹을 고르는 시트. 맨 아래에 미분류. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -463,7 +530,7 @@ private fun MoveSheet(
     onPick: (Long?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
                 .padding(horizontal = Spacing.s4)
@@ -502,7 +569,7 @@ private fun GroupActionsSheet(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
                 .padding(horizontal = Spacing.s4)
@@ -583,7 +650,7 @@ private fun TaskEditDialog(item: TaskWithWebViews, onSave: (String, Int) -> Unit
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     repeat(TaskIconColors.COUNT) { index ->
-                        ColorSwatch(index = index, selected = index == color, onClick = { color = index })
+                        ColorSwatch(index = index, selected = index == color, onClick = { color = index }, size = 28.dp)
                     }
                 }
             }
@@ -604,7 +671,8 @@ private fun ActionRow(label: String, hint: String?, enabled: Boolean, onClick: (
         onClick = onClick,
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        color = colors.surfaceContainer,
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(Spacing.s4)) {

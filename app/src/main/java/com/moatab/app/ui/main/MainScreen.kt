@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.ui.home.HomeRoute
 import com.moatab.app.ui.settings.SettingsScreen
@@ -45,7 +46,7 @@ private enum class MainTab(val labelRes: Int, val iconRes: Int) {
     SETTINGS(R.string.tab_settings, R.drawable.ic_nav_settings),
 }
 
-private val NavLabelSelected = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val NavLabelSelected = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
 private val NavLabel = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
 
 /** 하단 탭 3개: 홈 · 작업 목록 · 설정. */
@@ -70,13 +71,13 @@ fun MainScreen(onCreateTask: () -> Unit, onOpenLicenses: () -> Unit) {
 }
 
 /**
- * 디자인의 하단 내비게이션: 높이 80dp, 위에 1dp 선, 선택 항목은 64x32 알약 면 위에 아이콘, 글자는 굵게.
+ * 디자인의 하단 내비게이션: 높이 80dp, 위에 1dp 선, 선택 항목은 64x32 둥근 네모 면 위에 아이콘, 글자는 굵게.
  */
 @Composable
 private fun BottomNav(selected: MainTab, onSelect: (MainTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth().background(colors.surfaceContainer)) {
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.surfaceVariant))
+    Column(modifier = Modifier.fillMaxWidth().background(colors.surface)) {
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant))
         Row(
             modifier = Modifier
                 .navigationBarsPadding()
@@ -100,7 +101,7 @@ private fun BottomNav(selected: MainTab, onSelect: (MainTab) -> Unit) {
                         modifier = Modifier
                             .width(64.dp)
                             .height(32.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(Radii.chip))
                             .background(if (isSelected) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
                     ) {
                         Icon(

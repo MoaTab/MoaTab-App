@@ -85,27 +85,29 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.moatab.app.R
+import com.moatab.app.ui.theme.MoaTabTheme
+import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.ui.theme.openBorder
 import kotlin.math.roundToInt
 
-private val RowLabel = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
-private val AddButtonText = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+private val RowLabel = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+private val AddButtonText = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 private val EmptyTitle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 private val EmptyBody = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, lineHeightStyle = CssLineHeight)
-private val CardName = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val CardName = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
 private val CardUrl = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight)
-private val CardLetter = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold)
-private val SegmentText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
+private val CardLetter = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+private val SegmentText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 private val BarUrl = TextStyle(fontSize = 11.sp)
 private val CanvasUrl = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
 private val GlobeLabel = TextStyle(fontSize = 12.sp)
 private val UrlFieldText = TextStyle(fontSize = 14.sp)
-private val ChipText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
-private val ChipLetter = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
+private val ChipText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+private val ChipLetter = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 private val MoveHintText = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-private val PickButtonText = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
+private val PickButtonText = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 
 private val DisplayOrder = listOf(OverlayDisplay.BOTTOM_SHEET, OverlayDisplay.DRAWER, OverlayDisplay.POPUP)
 
@@ -158,9 +160,9 @@ internal fun WebSettingsStep(
             Surface(
                 onClick = onAdd,
                 enabled = draft.canAddWebView,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(Radii.chip),
                 color = Color.Transparent,
-                border = BorderStroke(1.5.dp, colors.outline),
+                border = BorderStroke(1.dp, MoaTabTheme.extraColors.outlineStrong),
                 modifier = Modifier
                     .height(36.dp)
                     .alpha(if (draft.canAddWebView) 1f else 0.4f),
@@ -192,8 +194,8 @@ internal fun WebSettingsStep(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(colors.surfaceContainer, RoundedCornerShape(24.dp))
-                        .clip(RoundedCornerShape(24.dp)),
+                        .background(MoaTabTheme.extraColors.panel, RoundedCornerShape(Radii.card))
+                        .clip(RoundedCornerShape(Radii.card)),
                 ) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                         val view = views.getOrNull(page)
@@ -246,12 +248,12 @@ private fun EmptyWebCard(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         modifier = modifier.drawBehind {
-            val stroke = 1.5.dp.toPx()
+            val stroke = 1.dp.toPx()
             drawRoundRect(
                 color = dash,
                 topLeft = Offset(stroke / 2, stroke / 2),
                 size = Size(size.width - stroke, size.height - stroke),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx()),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
                 style = Stroke(
                     width = stroke,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
@@ -263,7 +265,7 @@ private fun EmptyWebCard(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(64.dp)
-                .background(colors.surfaceContainer, CircleShape),
+                .background(MoaTabTheme.extraColors.panel, RoundedCornerShape(10.dp)),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_plus_line),
@@ -299,7 +301,7 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(44.dp)
-                    .background(colors.primary, CircleShape),
+                    .background(colors.primary, RoundedCornerShape(Radii.card)),
             ) {
                 Text(
                     text = view.label.firstOrNull { it.isLetterOrDigit() }?.uppercase().orEmpty(),
@@ -358,7 +360,7 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
     }
 }
 
-/** 표시 방식 고르기: 바텀시트 / 에지 드로어 / 팝업. 고른 쪽이 밝은 알약. */
+/** 표시 방식 고르기: 바텀시트 / 에지 드로어 / 팝업. 고른 쪽이 밝은 칸. */
 @Composable
 private fun SegmentedDisplay(selected: OverlayDisplay, onSelect: (OverlayDisplay) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -366,7 +368,7 @@ private fun SegmentedDisplay(selected: OverlayDisplay, onSelect: (OverlayDisplay
         modifier = modifier
             .fillMaxWidth()
             .height(44.dp)
-            .background(colors.surfaceVariant, RoundedCornerShape(22.dp))
+            .background(colors.surfaceVariant, RoundedCornerShape(Radii.card))
             .padding(3.dp),
     ) {
         DisplayOrder.forEach { display ->
@@ -376,7 +378,10 @@ private fun SegmentedDisplay(selected: OverlayDisplay, onSelect: (OverlayDisplay
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .background(if (active) colors.background else Color.Transparent, RoundedCornerShape(19.dp))
+                    .background(
+                        if (active) MoaTabTheme.extraColors.segmentSelected else Color.Transparent,
+                        RoundedCornerShape(Radii.chip),
+                    )
                     .clickable { onSelect(display) },
             ) {
                 Text(
@@ -401,8 +406,8 @@ private class FrameSpec(
     val gap: Dp,
 )
 
-private val PreviewFrame = FrameSpec(20.dp, 34.dp, 10.dp, 10.dp, BarUrl, 14.dp, 34.dp, 4.dp)
-private val CanvasFrame = FrameSpec(18.dp, 36.dp, 12.dp, 6.dp, CanvasUrl, 16.dp, 28.dp, 6.dp)
+private val PreviewFrame = FrameSpec(12.dp, 34.dp, 10.dp, 10.dp, BarUrl, 14.dp, 34.dp, 4.dp)
+private val CanvasFrame = FrameSpec(10.dp, 36.dp, 12.dp, 6.dp, CanvasUrl, 16.dp, 28.dp, 6.dp)
 
 /** 표시 방식별 창 모양. 화면 가장자리에 붙는 쪽은 각지고, 떠 있는 위쪽 모서리만 둥글다. */
 private fun OverlayDisplay.frameShape(radius: Dp, onRight: Boolean): RoundedCornerShape = when (this) {
@@ -423,7 +428,7 @@ private fun BrowserFrame(
     body: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    val line = colors.outline
+    val line = MoaTabTheme.extraColors.outlineStrong
     val shape = display.frameShape(spec.radius, onRight)
     Column(
         modifier = modifier
@@ -433,7 +438,7 @@ private fun BrowserFrame(
             .openBorder(
                 shape,
                 line,
-                1.5.dp,
+                1.dp,
                 openLeft = display == OverlayDisplay.DRAWER && !onRight,
                 openRight = display == OverlayDisplay.DRAWER && onRight,
                 openBottom = openBottom,
@@ -516,9 +521,9 @@ private fun EdgeHandle(modifier: Modifier = Modifier, onRight: Boolean = false) 
             .background(
                 colors.surfaceVariant,
                 if (onRight) {
-                    RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+                    RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)
                 } else {
-                    RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
+                    RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)
                 },
             ),
     ) {
@@ -619,7 +624,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceContainer)
+                .background(MoaTabTheme.extraColors.panel)
                 .statusBarsPadding(),
         ) {
             Row(
@@ -648,7 +653,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                     modifier = Modifier
                         .weight(1f)
                         .height(40.dp)
-                        .background(colors.surfaceContainerLowest, RoundedCornerShape(20.dp))
+                        .background(colors.surfaceContainerLowest, RoundedCornerShape(Radii.card))
                         .padding(horizontal = 12.dp),
                 ) {
                     Icon(
@@ -747,7 +752,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceContainer)
+                .background(MoaTabTheme.extraColors.panel)
                 .navigationBarsPadding(),
         ) {
             Box(
@@ -760,7 +765,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
             Surface(
                 onClick = { onPick(currentUrl, currentTitle) },
                 enabled = enabled,
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(Radii.card),
                 color = if (enabled) colors.primary else colors.surfaceVariant,
                 contentColor = if (enabled) colors.onPrimary else colors.onSurfaceVariant,
                 modifier = Modifier
@@ -841,9 +846,9 @@ private fun WindowChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(Radii.card),
         color = if (selected) colors.surfaceVariant else Color.Transparent,
-        border = BorderStroke(1.5.dp, if (selected) colors.primary else colors.outline),
+        border = BorderStroke(1.dp, if (selected) colors.primary else MoaTabTheme.extraColors.outlineStrong),
         modifier = Modifier.height(40.dp),
     ) {
         Row(
@@ -884,7 +889,7 @@ private fun PlacementCanvas(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val line = colors.outline
+    val line = MoaTabTheme.extraColors.outlineStrong
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -1072,7 +1077,7 @@ private fun MoveHint() {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .padding(top = 4.dp)
-            .background(colors.surfaceVariant, RoundedCornerShape(12.dp))
+            .background(colors.surfaceVariant, RoundedCornerShape(Radii.card))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Icon(

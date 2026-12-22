@@ -38,6 +38,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -100,6 +101,8 @@ class OverlayService : LifecycleService() {
         }
 
         if (quickBar == null) quickBar = showQuickBar()
+        val taskId = intent?.getLongExtra(EXTRA_RUN_TASK, 0L) ?: 0L
+        if (taskId != 0L) runTask(taskId)
         return START_STICKY
     }
 
@@ -122,20 +125,7 @@ class OverlayService : LifecycleService() {
             gravity = barSide.value.gravity()
         }
 
-        return addOverlayWindow(
-            params,
-            shadow = { view, outline ->
-                // 펼친 알약에만 그림자. 창에는 가장자리 쪽 8dp 여백이 들어 있다.
-                if (collapsed.value) {
-                    outline.setEmpty()
-                } else {
-                    val gap = dp(QUICK_BAR_EDGE_GAP_DP)
-                    val left = if (barSide.value == QuickBarSide.LEFT) gap else 0
-                    val right = if (barSide.value == QuickBarSide.LEFT) 0 else gap
-                    outline.setRoundRect(left, 0, view.width - right, view.height, dp(CORNER_DP).toFloat())
-                }
-            },
-        ) {
+        return addOverlayWindow(params) {
             MoaTabTheme {
                 val tasks by quickTasks.collectAsState()
                 val running by runningTaskIds.collectAsState()
@@ -166,6 +156,14 @@ class OverlayService : LifecycleService() {
         val running = id in runningTaskIds.value
         if (running) closeTask(id) else openTask(item)
         runningTaskIds.update { if (running) it - id else it + id }
+    }
+
+    /** 앱의 작업 목록에서 고른 작업을 실행한다. 이미 떠 있는 웹뷰 작업은 그대로 둔다. */
+    private fun runTask(taskId: Long) {
+        lifecycleScope.launch {
+            val item = taskRepository.observeTasks().first().firstOrNull { it.task.id == taskId } ?: return@launch
+            if (item.task.id !in runningTaskIds.value) onQuickTaskClick(item)
+        }
     }
 
     private var splitJob: Job? = null
@@ -311,7 +309,7 @@ class OverlayService : LifecycleService() {
         return overlayParams(rect, flags)
     }
 
-    /** 바텀시트: 가로 전체, 아래에 붙음, 위쪽 28dp 둥근 모서리. 위에 흰색 드래그 핸들이 뜬다. */
+    /** 바텀시트: 가로 전체, 아래에 붙음, 위쪽 12dp 둥근 모서리. 위에 흰색 드래그 핸들이 뜬다. */
     private fun showSheet(
         taskId: Long,
         webView: TaskWebViewEntity,
@@ -328,10 +326,6 @@ class OverlayService : LifecycleService() {
         val panel = addOverlayWindow(
             panelParams(rect, modal = true),
             onOutsideTouch = { closeWebView(taskId, webView.id) },
-            // 아래 모서리는 화면 끝이라 둥근 부분을 창 밖으로 밀어낸다.
-            shadow = { view, outline ->
-                outline.setRoundRect(0, 0, view.width, view.height + dp(CORNER_DP), dp(CORNER_DP).toFloat())
-            },
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -365,7 +359,7 @@ class OverlayService : LifecycleService() {
 
     /**
      * 엣지 드로어: 저장한 위치가 화면 오른쪽 절반이면 오른쪽, 아니면 왼쪽 가장자리에 붙고
-     * 위아래 96dp를 비운다. 안쪽 바깥 모서리 28dp. 접으면 가장자리에 28x84dp 손잡이만 남는다.
+     * 위아래 96dp를 비운다. 안쪽 위 모서리 12dp. 접으면 가장자리에 28x84dp 손잡이만 남는다.
      */
     private fun showDrawer(
         taskId: Long,
@@ -417,11 +411,6 @@ class OverlayService : LifecycleService() {
         panel = addOverlayWindow(
             panelParams(rect, modal = true),
             onOutsideTouch = { setExpanded(false) },
-            // 안쪽 위 모서리만 둥글다. 가장자리 쪽 모서리는 화면 밖으로 밀어낸다.
-            shadow = { view, outline ->
-                val r = dp(CORNER_DP)
-                outline.setRoundRect(if (onRight) 0 else -r, 0, view.width + if (onRight) r else 0, view.height, r.toFloat())
-            },
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -468,9 +457,6 @@ class OverlayService : LifecycleService() {
         val minH = (MIN_WINDOW_DP * density).toInt()
         window = addOverlayWindow(
             panelParams(rect.within(area), modal = false),
-            shadow = { view, outline ->
-                outline.setRoundRect(0, 0, view.width, view.height, dp(CORNER_DP).toFloat())
-            },
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -518,8 +504,6 @@ class OverlayService : LifecycleService() {
         }
     }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
     private fun openInBrowser(url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -556,11 +540,9 @@ class OverlayService : LifecycleService() {
     companion object {
         private const val CHANNEL_ID = "overlay"
         private const val NOTIFICATION_ID = 1
+        private const val EXTRA_RUN_TASK = "run_task"
         private const val MIN_WINDOW_DP = 160
 
-        /** 웹뷰 창과 퀵 바의 둥근 모서리, 퀵 바와 화면 가장자리 사이. */
-        private const val CORNER_DP = 28
-        private const val QUICK_BAR_EDGE_GAP_DP = 8
         private const val SCRIM_DIM = 0.32f
         private const val DRAWER_INSET_DP = 96
         private const val DRAWER_CLOSED_TOP_RATIO = 0.355f
@@ -568,6 +550,14 @@ class OverlayService : LifecycleService() {
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
+        }
+
+        /** 서비스를 켜고(이미 켜져 있으면 그대로) 작업 하나를 실행한다. */
+        fun run(context: Context, taskId: Long) {
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, OverlayService::class.java).putExtra(EXTRA_RUN_TASK, taskId),
+            )
         }
 
         fun stop(context: Context) {

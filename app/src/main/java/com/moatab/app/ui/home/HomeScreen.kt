@@ -14,15 +14,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,10 +40,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -62,6 +59,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.data.settings.QuickBarSide
+import com.moatab.app.ui.common.MenuRow
+import com.moatab.app.ui.common.AppDropdownMenu
+import com.moatab.app.ui.theme.Radii
+import com.moatab.app.ui.theme.TightSpacing
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWithWebViews
@@ -70,9 +72,7 @@ import com.moatab.app.permission.AppPermission
 import com.moatab.app.permission.PermissionState
 import com.moatab.app.permission.rememberPermissionRequester
 import com.moatab.app.ui.tasks.TaskIcon
-import com.moatab.app.ui.tasks.RowDivider
 import com.moatab.app.ui.tasks.TaskRow
-import com.moatab.app.ui.tasks.TaskRowCard
 import com.moatab.app.ui.tasks.describeShort
 import com.moatab.app.ui.theme.MoaTabTheme
 import kotlinx.coroutines.delay
@@ -83,19 +83,20 @@ private fun type(size: Int, line: Int, weight: FontWeight) =
     TextStyle(fontSize = size.sp, lineHeight = line.sp, lineHeightStyle = CssLineHeight, fontWeight = weight)
 
 private val BannerText = type(15, 20, FontWeight.SemiBold)
-private val BannerAction = type(14, 20, FontWeight.Bold)
-private val PowerLabel = type(16, 20, FontWeight.ExtraBold)
-private val HeroTitle = type(22, 28, FontWeight.Bold)
+private val BannerAction = type(14, 20, FontWeight.SemiBold)
+private val PowerLabel = type(16, 20, FontWeight.SemiBold)
+private val HeroTitle = type(22, 28, FontWeight.SemiBold).copy(letterSpacing = TightSpacing)
 private val HeroSub = type(14, 20, FontWeight.Normal)
 private val HintText = type(12, 16, FontWeight.Normal)
-private val HeaderTitle = type(17, 22, FontWeight.Bold)
+private val HeaderTitle = type(17, 22, FontWeight.SemiBold)
 private val HeaderSub = type(13, 18, FontWeight.Normal)
-private val SectionTitle = type(18, 24, FontWeight.Bold)
+private val SectionTitle = type(18, 24, FontWeight.SemiBold)
 private val SectionCount = type(13, 18, FontWeight.Normal)
-private val QuickLabel = type(13, 16, FontWeight.Bold)
+private val QuickLabel = type(13, 16, FontWeight.SemiBold)
 
 private val HeaderHeight = 88.dp
-private val PowerHeroSize = 200.dp
+/** 큰 버튼 200dp 둘레의 움푹한 테두리까지. */
+private val PowerRim = 236.dp
 
 @Composable
 fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
@@ -104,6 +105,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val quick by viewModel.quickState.collectAsStateWithLifecycle()
     val startedAt by viewModel.overlayStartedAt.collectAsStateWithLifecycle()
+    val side by viewModel.quickBarSide.collectAsStateWithLifecycle()
     val requestPermission = rememberPermissionRequester()
 
     // 설정 화면에서 돌아오면 권한 상태를 다시 읽어 배너를 갱신한다.
@@ -130,6 +132,7 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
         onPickQuickTask = viewModel::addQuickTask,
         onRemoveQuickTask = viewModel::removeQuickTask,
         startedAtMillis = startedAt,
+        quickBarSide = side,
     )
 }
 
@@ -148,6 +151,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onRemoveQuickTask: (Long) -> Unit = {},
     startedAtMillis: Long? = null,
+    quickBarSide: QuickBarSide = QuickBarSide.RIGHT,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -176,6 +180,7 @@ fun HomeScreen(
                 onPowerClick = onPowerClick,
                 onPermissionAction = onPermissionAction,
                 startedAtMillis = startedAtMillis,
+                quickBarSide = quickBarSide,
                 onHintClick = { scope.launch { scrollState.animateScrollTo(snapPx, tween(300)) } },
                 modifier = Modifier.fillMaxWidth().height(viewport),
             )
@@ -232,6 +237,7 @@ private fun HeroSection(
     onPowerClick: () -> Unit,
     onPermissionAction: (AppPermission) -> Unit,
     startedAtMillis: Long?,
+    quickBarSide: QuickBarSide,
     onHintClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -251,11 +257,13 @@ private fun HeroSection(
 
         // 전원 버튼 덩어리는 늘 화면 세로 가운데(켜짐/꺼짐에서 위치 동일).
         Column(
-            modifier = Modifier.align(Alignment.Center),
+            // 테두리(18dp)는 배치에 넣지 않는다. 가운데는 200dp 버튼 기준.
+            modifier = Modifier.align(Alignment.Center).offset(y = (-9).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             BigPowerButton(on = overlayEnabled, onClick = onPowerClick)
-            Spacer(Modifier.height(58.dp))
+            // 버튼과 글자 사이 58dp 에서 테두리 폭 18dp 를 뺀다.
+            Spacer(Modifier.height(40.dp))
             Text(
                 text = stringResource(if (overlayEnabled) R.string.home_status_on else R.string.home_status_off),
                 style = HeroTitle,
@@ -266,7 +274,10 @@ private fun HeroSection(
             Box(modifier = Modifier.height(20.dp), contentAlignment = Alignment.Center) {
                 if (overlayEnabled) {
                     if (startedAtMillis != null) {
-                        ElapsedText(startedAtMillis, HeroSub, colors.onSurfaceVariant)
+                        val side = stringResource(
+                            if (quickBarSide == QuickBarSide.LEFT) R.string.home_sub_side_left else R.string.home_sub_side_right,
+                        )
+                        ElapsedText(startedAtMillis, HeroSub, colors.onSurfaceVariant, suffix = side)
                     }
                 } else {
                     Text(
@@ -302,7 +313,7 @@ private fun HeroSection(
     }
 }
 
-/** 빠진 권한 하나당 한 줄 배너: 빨간 원 속 경고 아이콘, 문구, '설정'. 붉은 그림자. */
+/** 빠진 권한 하나당 한 줄 배너: 빨간 원 속 경고 아이콘, 문구, '설정'. */
 @Composable
 private fun PermissionBanner(permission: AppPermission, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -311,19 +322,13 @@ private fun PermissionBanner(permission: AppPermission, onClick: () -> Unit) {
         AppPermission.NOTIFICATION -> R.string.banner_notification
         AppPermission.BATTERY -> R.string.banner_battery
     }
-    val shape = RoundedCornerShape(16.dp)
     Surface(
-        shape = shape,
-        color = colors.surfaceContainerLowest,
+        shape = RoundedCornerShape(Radii.card),
+        color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, MoaTabTheme.extraColors.outlineStrong),
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
-            .shadow(
-                elevation = 12.dp,
-                shape = shape,
-                ambientColor = colors.error.copy(alpha = 0.16f),
-                spotColor = colors.error.copy(alpha = 0.16f),
-            ),
+            .height(64.dp),
     ) {
         Row(
             modifier = Modifier
@@ -360,37 +365,32 @@ private fun PermissionBanner(permission: AppPermission, onClick: () -> Unit) {
     }
 }
 
-/** 큰 전원 버튼 200dp. 꺼짐: 흰 원+회색 테두리+OFF, 켜짐: 주색 원+흰 아이콘+ON. */
+/** 큰 전원 버튼 200dp. 꺼짐은 튀어나온 회색, 켜짐은 눌린 주색. */
 @Composable
 private fun BigPowerButton(on: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val label = stringResource(if (on) R.string.home_power_off else R.string.home_power_on)
-    Surface(
+    PowerButton(
+        on = on,
+        label = stringResource(if (on) R.string.home_power_off else R.string.home_power_on),
         onClick = onClick,
-        shape = CircleShape,
-        color = if (on) colors.primary else colors.surfaceContainerLowest,
-        contentColor = if (on) colors.onPrimary else colors.onSurfaceVariant,
-        border = if (on) null else BorderStroke(2.dp, colors.outline),
-        modifier = Modifier
-            .size(PowerHeroSize)
-            .semantics(mergeDescendants = true) { contentDescription = label },
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Icon(
-                painter = painterResource(R.drawable.ic_power_line),
-                contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(88.dp),
-            )
-            Text(
-                text = stringResource(if (on) R.string.home_power_label_on else R.string.home_power_label_off),
-                style = PowerLabel.copy(letterSpacing = 0.08.em),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 22.dp),
-            )
-        }
+        rim = PowerRim,
+        button = 200.dp,
+        innerInset = 14.dp,
+        shadowScale = 1f,
+    ) { contentColor ->
+        Icon(
+            painter = painterResource(R.drawable.ic_power_line),
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(88.dp),
+        )
+        Text(
+            text = stringResource(if (on) R.string.home_power_label_on else R.string.home_power_label_off),
+            style = PowerLabel.copy(letterSpacing = 0.08.em),
+            color = contentColor,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 22.dp),
+        )
     }
 }
 
@@ -404,8 +404,6 @@ private fun PinnedHeader(
     clickable: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
-    val dark = colors.background.luminance() < 0.5f
-    val ring = if (dark) colors.primary.copy(alpha = 0.28f) else Color(0xFFFFDCC8)
     val label = stringResource(if (overlayEnabled) R.string.home_power_off else R.string.home_power_on)
     Column(modifier = modifier.height(HeaderHeight).background(colors.background)) {
         Row(
@@ -416,25 +414,23 @@ private fun PinnedHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Surface(
-                onClick = onPowerClick,
-                enabled = clickable,
-                shape = CircleShape,
-                color = if (overlayEnabled) colors.primary else colors.surfaceContainerLowest,
-                contentColor = if (overlayEnabled) colors.onPrimary else colors.onSurfaceVariant,
-                border = if (overlayEnabled) null else BorderStroke(2.dp, colors.outline),
-                modifier = Modifier
-                    .size(52.dp)
-                    .drawBehind {
-                        // 켜짐 고리: 52dp 원 바깥으로 5dp.
-                        if (overlayEnabled) drawCircle(ring, radius = size.minDimension / 2 + 5.dp.toPx())
-                    }
-                    .semantics(mergeDescendants = true) { contentDescription = label },
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+            // 52dp 버튼 둘레의 테두리 5dp 는 배치에서 뺀다.
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(52.dp)) {
+                PowerButton(
+                    on = overlayEnabled,
+                    label = label,
+                    onClick = onPowerClick,
+                    enabled = clickable,
+                    rim = 62.dp,
+                    button = 52.dp,
+                    innerInset = 4.dp,
+                    shadowScale = 0.3f,
+                    modifier = Modifier.requiredSize(62.dp),
+                ) { contentColor ->
                     Icon(
                         painter = painterResource(R.drawable.ic_power_line),
                         contentDescription = null,
+                        tint = contentColor,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -491,7 +487,7 @@ private fun SectionHeader(title: String, count: String) {
     }
 }
 
-/** 작업 목록 제목+개수, 그 아래 둥근 면 위에 한 줄 한 작업. */
+/** 작업 목록 제목+개수, 그 아래 작업마다 카드 하나. */
 @Composable
 private fun TaskListSection(
     tasks: List<TaskWithWebViews>,
@@ -501,36 +497,33 @@ private fun TaskListSection(
     Column {
         SectionHeader(title = stringResource(R.string.home_tasks_title), count = tasks.size.toString())
         Spacer(Modifier.height(12.dp))
-        TaskRowCard(modifier = Modifier.padding(horizontal = 12.dp)) {
-            Column {
-                tasks.forEachIndexed { index, item ->
-                    if (index > 0) RowDivider()
-                    var menuOpen by remember { mutableStateOf(false) }
-                    val isQuick = item.task.quickSlot != null
-                    TaskRow(
-                        item = item,
-                        subtitle = describeShort(item),
-                        onMore = { menuOpen = true },
-                        menu = {
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
-                                            ),
-                                        )
-                                    },
-                                    enabled = isQuick || !quickFull,
-                                    onClick = {
-                                        menuOpen = false
-                                        onToggleQuick(item)
-                                    },
-                                )
-                            }
-                        },
-                    )
-                }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 20.dp),
+        ) {
+            tasks.forEach { item ->
+                var menuOpen by remember { mutableStateOf(false) }
+                val isQuick = item.task.quickSlot != null
+                TaskRow(
+                    item = item,
+                    subtitle = describeShort(item),
+                    onMore = { menuOpen = true },
+                    menu = {
+                        AppDropdownMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+                            MenuRow(
+                                label = stringResource(
+                                    if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
+                                ),
+                                icon = R.drawable.ic_glyph_star,
+                                enabled = isQuick || !quickFull,
+                                onClick = {
+                                    menuOpen = false
+                                    onToggleQuick(item)
+                                },
+                            )
+                        }
+                    },
+                )
             }
         }
     }
@@ -538,7 +531,7 @@ private fun TaskListSection(
 
 /** 오버레이를 켠 뒤 지난 시간. 1초마다 갱신한다. */
 @Composable
-private fun ElapsedText(startedAtMillis: Long, style: TextStyle, color: Color) {
+private fun ElapsedText(startedAtMillis: Long, style: TextStyle, color: Color, suffix: String = "") {
     val now by produceState(initialValue = System.currentTimeMillis(), startedAtMillis) {
         while (true) {
             value = System.currentTimeMillis()
@@ -546,7 +539,7 @@ private fun ElapsedText(startedAtMillis: Long, style: TextStyle, color: Color) {
         }
     }
     Text(
-        text = stringResource(R.string.home_sub_on_running, formatElapsedClock(now - startedAtMillis)),
+        text = stringResource(R.string.home_sub_on_running, formatElapsedClock(now - startedAtMillis)) + suffix,
         style = style,
         color = color,
     )

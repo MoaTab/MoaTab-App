@@ -10,6 +10,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.moatab.app.ui.theme.MoaTabTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -33,7 +35,7 @@ private class ArtColors(
     val line: Color,
     val primary: Color,
     val tertiary: Color,
-    val ink: Color,
+    val divider: Color,
     val onPrimary: Color,
     val onTertiary: Color,
 )
@@ -41,16 +43,17 @@ private class ArtColors(
 @Composable
 internal fun IntroIllustration(art: IntroArt, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
     val colors = ArtColors(
         surface = scheme.surfaceContainerLowest,
         grey = scheme.surfaceVariant,
-        card = scheme.surfaceContainer,
+        card = MoaTabTheme.extraColors.panel,
         line = scheme.outline,
         primary = scheme.primary,
         tertiary = scheme.tertiary,
-        ink = scheme.onSurface,
+        divider = if (dark) Color(0xFF1A1A1C) else scheme.onSurface,
         onPrimary = scheme.onPrimary,
-        onTertiary = scheme.onTertiary,
+        onTertiary = if (dark) Color(0xFF2B5753) else scheme.onTertiary,
     )
     val measurer = rememberTextMeasurer()
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -78,7 +81,7 @@ private class Art(
     private fun p(x: Float, y: Float) = Offset(o.x + x * s, o.y + y * s)
     private fun sz(w: Float, h: Float) = Size(w * s, h * s)
 
-    fun rect(x: Float, y: Float, w: Float, h: Float, r: Float, fill: Color, stroke: Color? = null, sw: Float = 2f) {
+    fun rect(x: Float, y: Float, w: Float, h: Float, r: Float, fill: Color, stroke: Color? = null, sw: Float = 1.6f) {
         scope.drawRoundRect(fill, p(x, y), sz(w, h), CornerRadius(r * s))
         if (stroke != null) {
             scope.drawRoundRect(stroke, p(x, y), sz(w, h), CornerRadius(r * s), style = Stroke(sw * s))
@@ -93,7 +96,7 @@ private class Art(
         val fontSize = with(scope) { (26f * s).toSp() }
         val layout = measurer.measure(
             text,
-            TextStyle(color = color, fontSize = fontSize, fontWeight = FontWeight.Bold),
+            TextStyle(color = color, fontSize = fontSize, fontWeight = FontWeight.SemiBold),
         )
         scope.drawText(
             layout,
@@ -148,7 +151,7 @@ private class Art(
         scope.drawPath(
             chevron,
             c.onPrimary,
-            style = Stroke(2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round),
+            style = Stroke(1.6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
         rect(112f, 46f, 68f, 84f, 12f, c.surface, c.line)
         rect(118f, 54f, 56f, 5f, 2.5f, c.grey)
@@ -159,7 +162,7 @@ private class Art(
         rect(14f, 10f, 172f, 164f, 0f, c.card)
         circle(100f, 82f, 26f, c.primary)
         letter("A", 100f, 91f, c.onPrimary)
-        rect(14f, 174f, 172f, 14f, 0f, c.ink)
+        rect(14f, 174f, 172f, 14f, 0f, c.divider)
         rect(78f, 179f, 44f, 4f, 2f, c.primary)
         rect(14f, 188f, 172f, 162f, 0f, c.grey)
         circle(100f, 269f, 26f, c.tertiary)
