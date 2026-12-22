@@ -24,7 +24,6 @@ data class QuickState(
     val all: List<TaskWithWebViews> = emptyList(),
     /** 퀵 작업이 아닌 작업들(추가 목록에 보여준다). */
     val candidates: List<TaskWithWebViews> = emptyList(),
-    val canAdd: Boolean = true,
 )
 
 @HiltViewModel
@@ -54,15 +53,13 @@ class HomeViewModel @Inject constructor(
                 tasks = quick,
                 all = all,
                 candidates = all.filter { it.task.quickSlot == null },
-                canAdd = quick.size < QUICK_MAX,
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickState())
 
-    /** 작업을 퀵 작업 맨 뒤에 넣는다. 가득 찼으면 무시. */
+    /** 작업을 퀵 작업 맨 뒤에 넣는다. 개수 제한은 없다. */
     fun addQuickTask(taskId: Long) {
         val current = quickState.value
-        if (!current.canAdd) return
         viewModelScope.launch {
             val slot = nextQuickSlot(current.tasks.mapNotNull { it.task.quickSlot })
             taskRepository.setQuickSlot(taskId, slot)

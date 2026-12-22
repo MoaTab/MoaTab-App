@@ -16,6 +16,9 @@ internal interface WindowDragListener {
     /** 누른 곳(창 안 좌표). [onStart] 보다 먼저 불린다. */
     fun onGrab(x: Float, y: Float) = Unit
 
+    /** 이 방향으로 움직이기 시작한 것을 창 끌기로 받을지. 아니면 안쪽(넘기는 목록)에 맡긴다. */
+    fun canStart(dx: Float, dy: Float): Boolean = true
+
     fun onStart()
     fun onDrag(dx: Int, dy: Int)
 
@@ -36,6 +39,9 @@ internal class DraggableFrame(
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
+
+    /** 이번 손짓은 안쪽에 맡겼다. */
+    private var passed = false
 
     /** 제스처 내비게이션에서 가장자리 손잡이를 끌 때 뒤로 가기로 먹히지 않게 한다. */
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -62,14 +68,19 @@ internal class DraggableFrame(
                 downX = event.rawX
                 downY = event.rawY
                 dragging = false
+                passed = false
                 listener.onGrab(event.x, event.y)
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - downX
                 val dy = event.rawY - downY
-                if (!dragging && (abs(dx) > slop || abs(dy) > slop)) {
-                    dragging = true
-                    listener.onStart()
+                if (!dragging && !passed && (abs(dx) > slop || abs(dy) > slop)) {
+                    if (listener.canStart(dx, dy)) {
+                        dragging = true
+                        listener.onStart()
+                    } else {
+                        passed = true
+                    }
                 }
                 if (dragging) listener.onDrag(dx.roundToInt(), dy.roundToInt())
             }

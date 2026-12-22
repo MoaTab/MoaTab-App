@@ -79,7 +79,6 @@ import com.moatab.app.data.local.TaskGroupEntity
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
-import com.moatab.app.ui.home.QUICK_MAX
 import com.moatab.app.ui.taskcreate.ColorSwatch
 import com.moatab.app.ui.taskcreate.TITLE_MAX_LENGTH
 import com.moatab.app.ui.theme.MoaTabTheme
@@ -242,7 +241,6 @@ fun TaskListScreen(
                     onRun(selected)
                     selectedId = null
                 },
-                quickFull = state.quickCount >= QUICK_MAX,
                 onToggleQuick = {
                     onToggleQuick(selected)
                     selectedId = null
@@ -463,7 +461,6 @@ private fun SectionHeader(
 private fun TaskMenu(
     item: TaskWithWebViews,
     anchor: Rect,
-    quickFull: Boolean,
     onRun: () -> Unit,
     onToggleQuick: () -> Unit,
     onMove: () -> Unit,
@@ -502,15 +499,10 @@ private fun TaskMenu(
             MenuRow(stringResource(R.string.task_action_run), onRun, icon = R.drawable.ic_glyph_play)
             MenuRow(
                 label = stringResource(
-                    when {
-                        isQuick -> R.string.task_action_quick_remove
-                        quickFull -> R.string.task_action_quick_full
-                        else -> R.string.task_action_quick_add
-                    },
+                    if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
                 ),
                 onClick = onToggleQuick,
                 icon = R.drawable.ic_glyph_star,
-                enabled = isQuick || !quickFull,
             )
             MenuRow(stringResource(R.string.task_action_edit), onEdit, icon = R.drawable.ic_pencil_line)
             MenuRow(stringResource(R.string.task_action_move), onMove, icon = R.drawable.ic_folder_add)

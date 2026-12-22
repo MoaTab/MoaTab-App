@@ -1,5 +1,10 @@
 package com.moatab.app.overlay
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -70,8 +75,11 @@ internal fun QuickBar(
     modifier: Modifier = Modifier,
     side: QuickBarSide = QuickBarSide.RIGHT,
     lift: Float = 0f,
+    /** 작업이 넘쳐 안에서 위아래로 넘길 수 있게 됐는지 알린다. */
+    onScrollableChange: (Boolean) -> Unit = {},
 ) {
     if (collapsed) {
+        LaunchedEffect(Unit) { onScrollableChange(false) }
         CollapsedHandle(
             side = side,
             pull = lift,
@@ -79,7 +87,7 @@ internal fun QuickBar(
             modifier = modifier,
         )
     } else {
-        ExpandedBar(tasks, runningTaskIds, side, onToggleCollapsed, onTaskClick, modifier)
+        ExpandedBar(tasks, runningTaskIds, side, onToggleCollapsed, onTaskClick, onScrollableChange, modifier)
     }
 }
 
@@ -90,8 +98,14 @@ private fun ExpandedBar(
     side: QuickBarSide,
     onCollapse: () -> Unit,
     onTaskClick: (TaskWithWebViews) -> Unit,
+    onScrollableChange: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
+    val scroll = rememberScrollState()
+    val scrollable = scroll.maxValue > 0
+    LaunchedEffect(scrollable) { onScrollableChange(scrollable) }
+    // 화면의 절반을 넘으면 그 안에서 넘긴다.
+    val maxListHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
     // 시안: 가장자리에서 8dp 떨어져 뜨는 64dp 판.
     Surface(
         shape = RoundedCornerShape(Radii.overlay),
@@ -106,12 +120,20 @@ private fun ExpandedBar(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
         ) {
-            tasks.forEach { item ->
-                QuickBarItem(
-                    item = item,
-                    running = item.task.id in runningTaskIds,
-                    onClick = { onTaskClick(item) },
-                )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .heightIn(max = maxListHeight)
+                    .verticalScroll(scroll),
+            ) {
+                tasks.forEach { item ->
+                    QuickBarItem(
+                        item = item,
+                        running = item.task.id in runningTaskIds,
+                        onClick = { onTaskClick(item) },
+                    )
+                }
             }
             Box(
                 contentAlignment = Alignment.Center,

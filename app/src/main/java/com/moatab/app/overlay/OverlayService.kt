@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import kotlin.math.abs
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -68,6 +69,9 @@ class OverlayService : LifecycleService() {
     private val quickTasks = MutableStateFlow<List<TaskWithWebViews>>(emptyList())
     private val runningTaskIds = MutableStateFlow<Set<Long>>(emptySet())
     private val collapsed = MutableStateFlow(false)
+
+    /** 퀵 바의 목록이 넘쳐 안에서 넘길 수 있는지. */
+    private var barScrollable = false
     private val barSide = MutableStateFlow(QuickBarSide.RIGHT)
 
     private var quickBar: OverlayWindow? = null
@@ -163,6 +167,7 @@ class OverlayService : LifecycleService() {
                     tasks = tasks,
                     runningTaskIds = running,
                     collapsed = isCollapsed,
+                    onScrollableChange = { barScrollable = it },
                     onToggleCollapsed = { collapsed.update { !it } },
                     onTaskClick = ::onQuickTaskClick,
                 )
@@ -193,6 +198,9 @@ class OverlayService : LifecycleService() {
             grabX = x
             grabY = y
         }
+
+        // 바 안의 목록을 넘길 수 있을 때 위아래로 미는 손짓은 목록에 맡긴다. 바는 옆으로 끌어 옮긴다.
+        override fun canStart(dx: Float, dy: Float) = !barScrollable || abs(dx) > abs(dy)
 
         override fun onStart() {
             snapJob?.cancel()

@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import androidx.compose.ui.unit.DpSize
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.view.MotionEvent
@@ -376,7 +377,7 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
                 .fillMaxWidth()
                 .padding(top = 12.dp, bottom = 24.dp),
         ) {
-            DisplayPreview(view = view, maxWidth = maxWidth - 72.dp, maxHeight = maxHeight - 24.dp)
+            DisplayPreview(view = view, maxWidth = maxWidth, maxHeight = maxHeight - 24.dp)
         }
         SegmentedDisplay(
             selected = view.display,
@@ -605,13 +606,24 @@ private fun DisplayPreview(view: WebViewDraft, maxWidth: Dp, maxHeight: Dp) {
     val placement = view.effectivePlacement
     val windowWidth = configuration.screenWidthDp.dp * placement.width
     val windowHeight = configuration.screenHeightDp.dp * placement.height
-    val scale = minOf(maxWidth / windowWidth, maxHeight / windowHeight, 1f)
-    Box {
+    // 여기서는 배치가 아니라 창의 형태를 보여준다. 바텀시트만 실행할 때의 비율을 따르고,
+    // 드로어는 왼쪽 가장자리에 붙은 넓은 판, 팝업은 떠 있는 큰 창으로 그린다.
+    val sheetScale = minOf((maxWidth - 72.dp) / windowWidth, maxHeight / windowHeight, 1f)
+    val frame = when (display) {
+        OverlayDisplay.BOTTOM_SHEET -> DpSize(windowWidth * sheetScale, windowHeight * sheetScale)
+        OverlayDisplay.DRAWER -> DpSize(maxWidth * 0.58f, maxHeight + 8.dp)
+        OverlayDisplay.POPUP -> (maxWidth * 0.64f).let { DpSize(it, minOf(maxHeight, it * 1.25f)) }
+    }
+    Box(
+        contentAlignment = if (display == OverlayDisplay.DRAWER) Alignment.CenterStart else Alignment.Center,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box {
         BrowserFrame(
             url = displayUrl(view.url),
             display = display,
             spec = PreviewFrame,
-            modifier = Modifier.size(width = windowWidth * scale, height = windowHeight * scale),
+            modifier = Modifier.size(frame),
             page = { PagePreview(view.url, windowWidth) },
         )
         if (display == OverlayDisplay.BOTTOM_SHEET) {
@@ -625,7 +637,10 @@ private fun DisplayPreview(view: WebViewDraft, maxWidth: Dp, maxHeight: Dp) {
         }
         if (display == OverlayDisplay.DRAWER) {
             EdgeHandle(Modifier.align(Alignment.CenterEnd).offset(x = 18.dp))
+        }
+        if (display != OverlayDisplay.BOTTOM_SHEET) {
             CornerMark(colors.onSurfaceVariant, Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 16.dp))
+        }
         }
     }
 }

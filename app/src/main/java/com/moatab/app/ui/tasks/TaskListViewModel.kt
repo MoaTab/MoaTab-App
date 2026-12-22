@@ -7,7 +7,6 @@ import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.data.local.TaskGroupEntity
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.icon.TaskIconStore
-import com.moatab.app.ui.home.QUICK_MAX
 import com.moatab.app.ui.home.nextQuickSlot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +34,6 @@ data class TaskListUiState(
     /** 저장된 작업이 하나라도 있는지(필터와 무관). 빈 상태 문구를 고르는 데 쓴다. */
     val hasAnyTask: Boolean = false,
     /** 퀵 작업으로 쓰는 작업 수(전체 기준). 가득 찼으면 더 추가할 수 없다. */
-    val quickCount: Int = 0,
     /** 유형 탭에 보여 줄 작업 수(고른 탭과 무관). */
     val counts: Map<TaskFilter, Int> = emptyMap(),
 )
@@ -65,7 +63,6 @@ class TaskListViewModel @Inject constructor(
                 sections = buildSections(groups, filtered),
                 groups = groups,
                 hasAnyTask = all.isNotEmpty(),
-                quickCount = all.count { it.task.quickSlot != null },
                 counts = TaskFilter.entries.associateWith { f -> all.count { f.matches(it.task.type) } },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskListUiState())
@@ -81,14 +78,13 @@ class TaskListViewModel @Inject constructor(
         }
     }
 
-    /** 퀵 작업에서 빼고(슬롯 null), 아니면 맨 뒤에 넣는다. 가득 찼으면 넣지 않는다. */
+    /** 퀵 작업에서 빼고(슬롯 null), 아니면 맨 뒤에 넣는다. 개수 제한은 없다. */
     fun toggleQuick(item: TaskWithWebViews) {
         viewModelScope.launch {
             if (item.task.quickSlot != null) {
                 repository.setQuickSlot(item.task.id, null)
             } else {
                 val used = repository.observeTasks().first().mapNotNull { it.task.quickSlot }
-                if (used.size >= QUICK_MAX) return@launch
                 repository.setQuickSlot(item.task.id, nextQuickSlot(used))
             }
         }
