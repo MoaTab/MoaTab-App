@@ -240,4 +240,5 @@
     <string name="task_web_drag_hint">끌어서 이동</string>
     <string name="overlay_drawer_open">드로어 펼치기</string>
     <string name="overlay_drawer_close">드로어 접기</string>
+    <string name="overlay_webview_resize">크기 조절</string>
 </resources>

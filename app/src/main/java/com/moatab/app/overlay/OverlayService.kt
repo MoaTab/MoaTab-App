@@ -23,6 +23,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.AndroidUiDispatcher
+import androidx.compose.ui.unit.IntOffset
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -483,7 +484,6 @@ class OverlayService : LifecycleService() {
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
                     onMove = null,
-                    onResize = null,
                 )
             }
         }
@@ -533,6 +533,7 @@ class OverlayService : LifecycleService() {
         val expanded = MutableStateFlow(true)
         var panel: OverlayWindow? = null
         var handle: OverlayWindow? = null
+        var resizer: ResizeWindow? = null
         val handleH = (HandleHeight.value * density).toInt()
         val closedW = (HandleClosedWidth.value * density).toInt()
         val closedTop = (screenH * DRAWER_CLOSED_TOP_RATIO).toInt()
@@ -552,6 +553,7 @@ class OverlayService : LifecycleService() {
         fun setExpanded(open: Boolean) {
             expanded.value = open
             panel?.setVisible(open)
+            resizer?.window?.setVisible(open)
             handle?.update(handleRect(open))
             refreshScrim()
         }
@@ -569,13 +571,6 @@ class OverlayService : LifecycleService() {
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
                     onMove = null,
-                    onResize = { dx, _ ->
-                        // 안쪽 모서리를 끌어 너비만 바꾼다. 오른쪽 드로어는 왼쪽으로 끌면 넓어진다.
-                        val width = (rect.width + if (onRight) -dx else dx).coerceIn(minW, maxW)
-                        rect = rect.copy(width = width, x = if (onRight) screenW - width else 0)
-                        panel?.update(rect)
-                        handle?.update(handleRect(expanded.value))
-                    },
                 )
             }
         }
@@ -588,7 +583,23 @@ class OverlayService : LifecycleService() {
             }
         }
         handle.update(handleRect(true))
-        return WebViewWindows(panel, listOf(handle), modal = true, expanded = expanded)
+        var startWidth = rect.width
+        val resize = addResizeWindow(
+            flip = onRight,
+            rect = rect,
+            screenW = screenW,
+            screenH = screenH,
+            onStart = { startWidth = rect.width },
+        ) { dx, _ ->
+            // 안쪽 모서리를 끌어 너비만 바꾼다. 오른쪽 드로어는 왼쪽으로 끌면 넓어진다.
+            val width = (startWidth + if (onRight) -dx else dx).coerceIn(minW, maxW)
+            rect = rect.copy(width = width, x = if (onRight) screenW - width else 0)
+            panel.update(rect)
+            handle.update(handleRect(expanded.value))
+            resizer?.follow(rect)
+        }
+        resizer = resize
+        return WebViewWindows(panel, listOf(handle, resize.window), modal = true, expanded = expanded)
     }
 
     /** 팝업: 저장한 위치·크기의 떠 있는 창. 머리줄을 끌어 옮기고 아래 모서리를 끌어 크기를 바꾼다. */
@@ -599,12 +610,18 @@ class OverlayService : LifecycleService() {
         area: WindowRect,
         density: Float,
     ): WebViewWindows {
-        var current = rect
+        // 창 밖의 크기 조절 표시가 화면 안에 남도록 오른쪽과 아래를 그만큼 비운다.
+        val gap = (RESIZE_OUTSIDE_DP * density).toInt()
+        val roomW = area.width - gap
+        val roomH = area.height - gap
+        var current = rect.copy(width = rect.width.coerceAtMost(roomW), height = rect.height.coerceAtMost(roomH))
+            .let { moved(it, 0, 0, roomW, roomH) }
         var window: OverlayWindow? = null
+        var resizer: ResizeWindow? = null
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
         val minH = (MIN_WINDOW_DP * density).toInt()
         window = addOverlayWindow(
-            panelParams(rect.within(area), modal = false),
+            panelParams(current.within(area), modal = false),
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -614,17 +631,77 @@ class OverlayService : LifecycleService() {
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
                     onMove = { dx, dy ->
-                        current = moved(current, dx, dy, area.width, area.height)
+                        current = moved(current, dx, dy, roomW, roomH)
                         window?.update(current.within(area))
-                    },
-                    onResize = { dx, dy ->
-                        current = resized(current, dx, dy, minW, minH, area.width, area.height)
-                        window?.update(current.within(area))
+                        resizer?.follow(current.within(area))
                     },
                 )
             }
         }
-        return WebViewWindows(requireNotNull(window), emptyList(), modal = false)
+        val screen = screenAndUsableArea().first
+        var start = current
+        val resize = addResizeWindow(
+            flip = false,
+            rect = current.within(area),
+            screenW = screen.width,
+            screenH = screen.height,
+            onStart = { start = current },
+        ) { dx, dy ->
+            current = resized(start, dx, dy, minW, minH, roomW, roomH)
+            window?.update(current.within(area))
+            resizer?.follow(current.within(area))
+        }
+        resizer = resize
+        return WebViewWindows(requireNotNull(window), listOf(resize.window), modal = false)
+    }
+
+    /** 창 밖 크기 조절 손잡이 창. [follow] 로 본체 창을 따라 옮긴다. */
+    private class ResizeWindow(val window: OverlayWindow, val follow: (WindowRect) -> Unit)
+
+    /**
+     * [rect] 창의 아래 안쪽 모서리 바깥에 손잡이를 띄운다. [flip] 이면 왼쪽 아래(오른쪽 드로어).
+     * 표시는 모서리에서 [RESIZE_OUTSIDE_DP] 바깥에 놓이고, 터치 영역은 화면 밖으로 나가지 않게 안으로 당긴다.
+     */
+    private fun addResizeWindow(
+        flip: Boolean,
+        rect: WindowRect,
+        screenW: Int,
+        screenH: Int,
+        onStart: () -> Unit,
+        onDrag: (dx: Int, dy: Int) -> Unit,
+    ): ResizeWindow {
+        val density = resources.displayMetrics.density
+        val size = (RESIZE_TOUCH_DP * density).toInt()
+        val mark = (RESIZE_MARK_DP * density).toInt()
+        val outside = (RESIZE_OUTSIDE_DP * density).toInt()
+        val markOffset = MutableStateFlow(IntOffset.Zero)
+
+        /** 손잡이 창의 자리를 구하고, 창 안에서 표시가 놓일 만큼을 [markOffset] 에 둔다. */
+        fun place(body: WindowRect): WindowRect {
+            // 표시의 안쪽 위 모서리. 여기서 바깥·아래로 14dp.
+            val markX = if (flip) body.x - outside + mark else body.x + body.width + outside - mark
+            val markY = body.y + body.height + outside - mark
+            val x = if (flip) (markX - size).coerceAtLeast(0) else markX.coerceAtMost(screenW - size)
+            val y = markY.coerceAtMost(screenH - size)
+            markOffset.value = IntOffset(if (flip) x + size - markX else markX - x, markY - y)
+            return WindowRect(x, y, size, size)
+        }
+
+        val first = place(rect)
+        val window = addOverlayWindow(
+            decorParams(first.width, first.height, first.x, first.y),
+            windowDrag = object : WindowDragListener {
+                override fun onStart() = onStart()
+                override fun onDrag(dx: Int, dy: Int) = onDrag(dx, dy)
+                override fun onEnd(rawX: Float) = Unit
+            },
+        ) {
+            MoaTabTheme {
+                val offset by markOffset.collectAsState()
+                ResizeHandle(flip, offset.x, offset.y)
+            }
+        }
+        return ResizeWindow(window) { window.update(place(it)) }
     }
 
     /**
@@ -693,6 +770,11 @@ class OverlayService : LifecycleService() {
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_RUN_TASK = "run_task"
         private const val MIN_WINDOW_DP = 160
+
+        /** 크기 조절: 터치 영역, 표시 크기, 표시가 창 모서리 밖으로 나가는 거리(디자인 8dp). */
+        private const val RESIZE_TOUCH_DP = 40
+        private const val RESIZE_MARK_DP = 14
+        private const val RESIZE_OUTSIDE_DP = 8
 
         private const val SCRIM_DIM = 0.32f
         private const val DRAWER_INSET_DP = 96

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,8 +40,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -109,7 +113,6 @@ internal fun WebViewPanel(
     onCopyLink: () -> Unit,
     onClose: () -> Unit,
     onMove: ((dx: Int, dy: Int) -> Unit)?,
-    onResize: ((dx: Int, dy: Int) -> Unit)?,
     modifier: Modifier = Modifier,
     /** 드로어가 오른쪽 가장자리에 붙었는지. 모서리 곡률과 크기 조절 모서리가 거울상이 된다. */
     drawerOnRight: Boolean = false,
@@ -217,25 +220,6 @@ internal fun WebViewPanel(
             )
         }
 
-        // 안쪽 아래 모서리: 14dp ㄱ자 표시. 끌어서 창 크기를 바꾼다(저장하지 않음, 기본 크기는 작업 편집에서 정한다).
-        if (onResize != null) {
-            val flip = drawerOnRight && display == OverlayDisplay.DRAWER
-            Box(
-                Modifier
-                    .align(if (flip) Alignment.BottomStart else Alignment.BottomEnd)
-                    .size(28.dp)
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, drag ->
-                            change.consume()
-                            onResize(drag.x.toInt(), drag.y.toInt())
-                        }
-                    },
-                contentAlignment = if (flip) Alignment.BottomStart else Alignment.BottomEnd,
-            ) {
-                ResizeCorner(flip, Modifier.padding(4.dp).size(14.dp))
-            }
-        }
-
         if (menuOpen) {
             val menuShape = RoundedCornerShape(Radii.overlay)
             Column(
@@ -267,6 +251,21 @@ internal fun WebViewPanel(
 
 /** 머리줄 링크 아이콘 색. */
 private val LinkIconColor = Color(0xFF8E8E93)
+
+/**
+ * 크기 조절 손잡이. 웹 화면의 조작을 막지 않도록 창 밖에 따로 띄우는 창의 내용이다.
+ * 14dp 표시를 손잡이 창의 안쪽 위 모서리에서 ([offsetX], [offsetY]) px 떨어뜨려 끌기는 창의 [WindowDragListener] 가 맡는다.
+ */
+@Composable
+internal fun ResizeHandle(flip: Boolean, offsetX: Int, offsetY: Int) {
+    val label = stringResource(R.string.overlay_webview_resize)
+    Box(
+        Modifier.fillMaxSize().semantics { contentDescription = label },
+        contentAlignment = if (flip) Alignment.TopEnd else Alignment.TopStart,
+    ) {
+        ResizeCorner(flip, Modifier.offset { IntOffset(if (flip) -offsetX else offsetX, offsetY) }.size(14.dp))
+    }
+}
 
 /** 크기 조절 모서리: 흰색 70% 2dp 선의 ㄱ자(바깥 모서리 6dp 둥글게). [flip] 이면 왼쪽 아래 모서리. */
 @Composable
