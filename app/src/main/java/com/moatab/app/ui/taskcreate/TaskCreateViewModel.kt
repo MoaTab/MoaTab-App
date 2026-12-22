@@ -1,8 +1,5 @@
 package com.moatab.app.ui.taskcreate
 
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.SharingStarted
-import com.moatab.app.data.settings.SettingsRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.graphics.Bitmap
@@ -32,12 +29,7 @@ class TaskCreateViewModel @Inject constructor(
     private val repository: TaskRepository,
     private val installedApps: InstalledAppsRepository,
     private val iconStore: TaskIconStore,
-    settings: SettingsRepository,
 ) : ViewModel() {
-
-    /** 설정에서 고른 브라우저. null 이면 시스템 기본. */
-    val browserPackage: StateFlow<String?> = settings.browserPackage
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _apps = MutableStateFlow<List<InstalledApp>>(emptyList())
     val apps: StateFlow<List<InstalledApp>> = _apps.asStateFlow()
