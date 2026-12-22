@@ -232,7 +232,6 @@
     <string name="task_web_remove">웹뷰 지우기</string>
     <string name="task_web_empty_title">웹뷰를 추가해 주세요</string>
     <string name="task_web_empty_body">웹 페이지를 고르면 여기에\n표시 방식 미리보기가 나타나요</string>
-    <string name="task_web_frame_label">웹뷰</string>
     <string name="overlay_display_drawer_edge">에지 드로어</string>
     <string name="task_web_picker_hint">검색어나 주소를 입력하세요</string>
     <string name="task_web_picker_back">이전 페이지</string>

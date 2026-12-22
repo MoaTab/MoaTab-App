@@ -3,6 +3,7 @@ package com.moatab.app.overlay
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,27 +29,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.moatab.app.R
-import com.moatab.app.ui.theme.Radii
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.ui.tasks.displayUrl
 import com.moatab.app.ui.theme.OverlayColors
+import com.moatab.app.ui.theme.Radii
+import com.moatab.app.web.MIN_PAGE_WIDTH_DP
+import com.moatab.app.web.ScaledPageLayout
 
 /** 화면 비율(0..1)로 저장된 창 배치를 픽셀로 바꾼 값. */
 internal data class WindowRect(val x: Int, val y: Int, val width: Int, val height: Int)
@@ -192,17 +194,24 @@ internal fun WebViewPanel(
                 // 웹뷰는 바탕을 자기 영역 밖까지 칠하므로 잘라서 머리줄을 덮지 않게 한다.
                 modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),
                 factory = { context ->
-                    WebView(context).apply {
+                    val view = WebView(context).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         webViewClient = WebViewClient()
                         loadUrl(url)
                         webView = this
                     }
+                    // 창이 좁아도 페이지는 휴대폰 너비로 그려서 줄여 보여준다.
+                    ScaledPageLayout(context).apply {
+                        pageWidthPx = (MIN_PAGE_WIDTH_DP * resources.displayMetrics.density).toInt()
+                        addView(view)
+                    }
                 },
-                onRelease = { view ->
-                    view.stopLoading()
-                    view.destroy()
+                onRelease = {
+                    webView?.run {
+                        stopLoading()
+                        destroy()
+                    }
                     webView = null
                 },
             )

@@ -18,10 +18,12 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,12 +71,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -89,18 +89,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import com.moatab.app.R
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.openBorder
+import com.moatab.app.web.MIN_PAGE_WIDTH_DP
+import com.moatab.app.web.ScaledPageLayout
 import kotlin.math.roundToInt
 
 private val RowLabel = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
@@ -113,7 +115,6 @@ private val CardLetter = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Sem
 private val SegmentText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 private val BarUrl = TextStyle(fontSize = 11.sp)
 private val CanvasUrl = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-private val GlobeLabel = TextStyle(fontSize = 12.sp)
 private val UrlFieldText = TextStyle(fontSize = 14.sp)
 private val ChipText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 private val ChipLetter = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -365,9 +366,7 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
                 .fillMaxWidth()
                 .padding(top = 12.dp, bottom = 24.dp),
         ) {
-            // 미리보기는 330dp 높이를 기준으로 그리고, 칸이 낮으면 비례해서 줄인다.
-            val scale = (maxHeight.value / 330f).coerceIn(0.5f, 1f)
-            DisplayPreview(view = view, scale = scale)
+            DisplayPreview(view = view, maxWidth = maxWidth - 72.dp, maxHeight = maxHeight - 24.dp)
         }
         SegmentedDisplay(
             selected = view.display,
@@ -421,12 +420,10 @@ private class FrameSpec(
     val barEnd: Dp,
     val urlStyle: TextStyle,
     val barIcon: Dp,
-    val globe: Dp,
-    val gap: Dp,
 )
 
-private val PreviewFrame = FrameSpec(12.dp, 34.dp, 10.dp, 10.dp, BarUrl, 14.dp, 34.dp, 4.dp)
-private val CanvasFrame = FrameSpec(10.dp, 36.dp, 12.dp, 6.dp, CanvasUrl, 16.dp, 28.dp, 6.dp)
+private val PreviewFrame = FrameSpec(12.dp, 34.dp, 10.dp, 10.dp, BarUrl, 14.dp)
+private val CanvasFrame = FrameSpec(10.dp, 26.dp, 12.dp, 6.dp, CanvasUrl, 16.dp)
 
 /** 표시 방식별 창 모양. 화면 가장자리에 붙는 쪽은 각지고, 떠 있는 위쪽 모서리만 둥글다. */
 private fun OverlayDisplay.frameShape(radius: Dp, onRight: Boolean): RoundedCornerShape = when (this) {
@@ -434,7 +431,7 @@ private fun OverlayDisplay.frameShape(radius: Dp, onRight: Boolean): RoundedCorn
     OverlayDisplay.BOTTOM_SHEET, OverlayDisplay.POPUP -> RoundedCornerShape(topStart = radius, topEnd = radius)
 }
 
-/** 브라우저 창 그림: 위에 주소줄, 가운데 지구본. [body] 는 지구본 아래에 붙는 글자. */
+/** 브라우저 창 그림: 위에 주소줄, 아래에 [page]. */
 @Composable
 private fun BrowserFrame(
     url: String,
@@ -444,9 +441,8 @@ private fun BrowserFrame(
     openBottom: Boolean = false,
     /** 드로어가 오른쪽 가장자리에 붙었는지. 모양이 거울상이 된다. */
     onRight: Boolean = false,
-    /** 있으면 지구본 대신 창 안을 채운다. */
-    page: (@Composable () -> Unit)? = null,
-    body: @Composable () -> Unit = {},
+    /** 주소줄 아래를 채우는 내용. */
+    page: @Composable BoxScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val line = MoaTabTheme.extraColors.outlineStrong
@@ -504,77 +500,38 @@ private fun BrowserFrame(
                 modifier = Modifier.size(spec.barIcon),
             )
         }
-        if (page != null) {
-            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) { page() }
-        } else Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(spec.gap, Alignment.CenterVertically),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_globe_thin),
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(spec.globe),
-            )
-            body()
-        }
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) { page() }
     }
 }
 
-@Composable
-private fun FrameLabel() {
-    Text(
-        text = stringResource(R.string.task_web_frame_label),
-        style = GlobeLabel,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-/** 고른 웹 페이지를 보여주기만 하는 작은 웹뷰. 터치는 받지 않아서 옆으로 넘기기가 그대로 된다. */
+/**
+ * 고른 웹 페이지를 보여주기만 하는 작은 창 속 화면. [windowWidth] 는 실행할 때의 창 너비이고,
+ * 그 너비로 그린 페이지를 칸에 맞게 줄인다. 터치는 받지 않아서 넘기기·끌기가 그대로 된다.
+ */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun PagePreview(url: String, pageWidth: Dp) {
+private fun PagePreview(url: String, windowWidth: Dp) {
+    val pageWidthPx = with(LocalDensity.current) { maxOf(windowWidth, MIN_PAGE_WIDTH_DP.dp).roundToPx() }
     key(url) {
         AndroidView(
-            // [pageWidth] 너비로 배치한 뒤 미리보기 칸에 맞게 줄인다.
-            modifier = Modifier
-                .fillMaxSize()
-                .layout { measurable, constraints ->
-                    val factor = (constraints.maxWidth / pageWidth.toPx()).coerceAtMost(1f)
-                    val page = measurable.measure(
-                        Constraints.fixed(
-                            (constraints.maxWidth / factor).roundToInt(),
-                            (constraints.maxHeight / factor).roundToInt(),
-                        ),
-                    )
-                    layout(constraints.maxWidth, constraints.maxHeight) {
-                        page.placeWithLayer(0, 0) {
-                            scaleX = factor
-                            scaleY = factor
-                            transformOrigin = TransformOrigin(0f, 0f)
-                        }
-                    }
-                },
+            modifier = Modifier.fillMaxSize(),
             factory = { context ->
-                object : WebView(context) {
-                    override fun dispatchTouchEvent(event: MotionEvent): Boolean = false
-                }.apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
+                val page = WebView(context).apply {
                     isFocusable = false
-                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     webViewClient = WebViewClient()
                     loadUrl(url)
                 }
+                object : ScaledPageLayout(context) {
+                    override fun dispatchTouchEvent(event: MotionEvent): Boolean = false
+                }.apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    addView(page)
+                }
             },
-            onRelease = { it.destroy() },
+            update = { it.pageWidthPx = pageWidthPx },
+            onRelease = { (it.getChildAt(0) as WebView).destroy() },
         )
     }
 }
@@ -630,22 +587,21 @@ private fun CornerMark(color: Color, modifier: Modifier = Modifier, flip: Boolea
 
 /** 표시 방식 미리보기. 바텀시트는 위에 손잡이 막대, 드로어는 오른쪽에 손잡이와 크기 조절 표시, 팝업은 떠 있는 창. */
 @Composable
-private fun DisplayPreview(view: WebViewDraft, scale: Float) {
+private fun DisplayPreview(view: WebViewDraft, maxWidth: Dp, maxHeight: Dp) {
     val colors = MaterialTheme.colorScheme
     val display = view.display
-    // 실행할 때의 창 너비. 페이지를 이 너비로 그려야 실제와 같은 모양이 된다.
-    val windowWidth = LocalConfiguration.current.screenWidthDp.dp * view.effectivePlacement.width
-    val (width, height) = when (display) {
-        OverlayDisplay.BOTTOM_SHEET -> 272.dp to 292.dp
-        OverlayDisplay.DRAWER -> 214.dp to 306.dp
-        OverlayDisplay.POPUP -> 232.dp to 260.dp
-    }
+    // 실행할 때의 창 크기. 미리보기는 이 비율 그대로 칸에 맞게 줄인다.
+    val configuration = LocalConfiguration.current
+    val placement = view.effectivePlacement
+    val windowWidth = configuration.screenWidthDp.dp * placement.width
+    val windowHeight = configuration.screenHeightDp.dp * placement.height
+    val scale = minOf(maxWidth / windowWidth, maxHeight / windowHeight, 1f)
     Box {
         BrowserFrame(
             url = displayUrl(view.url),
             display = display,
             spec = PreviewFrame,
-            modifier = Modifier.size(width = width * scale, height = height * scale),
+            modifier = Modifier.size(width = windowWidth * scale, height = windowHeight * scale),
             page = { PagePreview(view.url, windowWidth) },
         )
         if (display == OverlayDisplay.BOTTOM_SHEET) {
@@ -979,24 +935,24 @@ private fun PlacementCanvas(
 ) {
     val colors = MaterialTheme.colorScheme
     val line = MoaTabTheme.extraColors.outlineStrong
+    val configuration = LocalConfiguration.current
+    val screenWidth = configuration.screenWidthDp.dp
+    // 판은 실제 화면과 같은 비율이어야 창 모양이 실행할 때와 같다.
+    val screenRatio = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp
+    Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxWidth()) {
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
+        modifier = Modifier
+            .padding(vertical = 4.dp)
+            .aspectRatio(screenRatio, matchHeightConstraintsFirst = true)
             .background(colors.background)
-            .drawBehind {
-                drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
-                drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-            }
-            .padding(vertical = 1.dp)
-            .clip(androidx.compose.ui.graphics.RectangleShape),
+            .border(1.dp, line),
     ) {
         val density = LocalDensity.current
         val canvasW = with(density) { maxWidth.toPx() }
         val canvasH = with(density) { maxHeight.toPx() }
-        // 고른 창을 맨 위에 그린다.
-        val order = views.indices.filter { it != selected } + views.indices.filter { it == selected }
-        order.forEach { index ->
-            val view = views[index]
+        // 고른 창을 맨 위에 그린다. 순서를 바꾸면 웹뷰가 다시 만들어지므로 zIndex 로 올린다.
+        views.forEachIndexed { index, view ->
+          key(index) {
             val placement = view.effectivePlacement
             val isSelected = index == selected
             val currentPlacement by rememberUpdatedState(placement)
@@ -1005,6 +961,7 @@ private fun PlacementCanvas(
             val onChange by rememberUpdatedState(onPlacementChange)
             Box(
                 modifier = Modifier
+                    .zIndex(if (isSelected) 1f else 0f)
                     .offset { IntOffset((placement.x * canvasW).roundToInt(), (placement.y * canvasH).roundToInt()) }
                     .size(
                         width = with(density) { (placement.width * canvasW).toDp() },
@@ -1031,7 +988,12 @@ private fun PlacementCanvas(
                         }
                     },
             ) {
-                WindowBody(view = view, selected = isSelected, onRight = flip)
+                WindowBody(
+                    view = view,
+                    selected = isSelected,
+                    onRight = flip,
+                    windowWidth = screenWidth * placement.width,
+                )
                 if (isSelected && view.display == OverlayDisplay.BOTTOM_SHEET) {
                     // 시트는 아래에 붙어 있어 위쪽 막대를 끌어 높이를 바꾼다. 끌 수 있는 영역은 막대보다 넓다.
                     Box(
@@ -1084,13 +1046,15 @@ private fun PlacementCanvas(
                     }
                 }
             }
+          }
         }
+    }
     }
 }
 
-/** 배치 판 위의 창 하나. 고른 창에는 주색 점선 테두리와 '웹뷰'·'끌어서 이동' 안내가 붙는다. */
+/** 배치 판 위의 창 하나. 고른 창에는 주색 점선 테두리와 '끌어서 이동' 안내가 붙는다. */
 @Composable
-private fun WindowBody(view: WebViewDraft, selected: Boolean, onRight: Boolean) {
+private fun WindowBody(view: WebViewDraft, selected: Boolean, onRight: Boolean, windowWidth: Dp) {
     val colors = MaterialTheme.colorScheme
     val accent = colors.primary
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1101,12 +1065,11 @@ private fun WindowBody(view: WebViewDraft, selected: Boolean, onRight: Boolean) 
             openBottom = view.display == OverlayDisplay.BOTTOM_SHEET,
             onRight = onRight,
             modifier = Modifier.fillMaxSize(),
-        ) {
-            if (selected) {
-                FrameLabel()
-                MoveHint()
-            }
-        }
+            page = {
+                PagePreview(view.url, windowWidth)
+                if (selected) Box(Modifier.align(Alignment.Center)) { MoveHint() }
+            },
+        )
         if (view.display == OverlayDisplay.BOTTOM_SHEET) {
             Box(
                 modifier = Modifier
