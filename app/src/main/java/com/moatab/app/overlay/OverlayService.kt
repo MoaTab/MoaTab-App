@@ -403,7 +403,7 @@ class OverlayService : LifecycleService() {
     }
 
     /**
-     * 뒤 앱을 어둡게 하는 스크림(overlay-scrim, 32%)은 펼쳐진 바텀시트·드로어 중 하나만 그린다.
+     * 뒤 앱을 어둡게 하는 스크림(overlay-scrim, 32%)은 펼쳐진 드로어 중 하나만 그린다.
      * 여러 창이 각자 어둡게 하면 겹쳐서 디자인보다 진해진다.
      */
     private fun refreshScrim() {
@@ -489,12 +489,12 @@ class OverlayService : LifecycleService() {
 
     private fun panelParams(rect: WindowRect, modal: Boolean): WindowManager.LayoutParams {
         // 포커스는 받아서 웹 페이지의 입력창을 쓸 수 있게 한다.
-        // 팝업은 창 바깥 터치를 아래 앱이 받고, 바텀시트·드로어는 바깥 터치를 막고(스크림) 바깥을 누르면 접는다.
+        // 바텀시트·팝업은 창 바깥 터치를 아래 앱이 받고, 드로어는 바깥 터치를 막고(스크림) 바깥을 누르면 접는다.
         val flags = if (modal) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         return overlayParams(rect, flags)
     }
 
-    /** 바텀시트: 가로 전체, 아래에 붙음, 위쪽 12dp 둥근 모서리. 위에 흰색 드래그 핸들이 뜬다. */
+    /** 바텀시트: 가로 전체, 아래에 붙음, 위쪽 12dp 둥근 모서리. 위에 흰색 드래그 핸들이 뜬다. 뒤 앱을 어둡게 하지 않고 함께 쓸 수 있다. */
     private fun showSheet(
         taskId: Long,
         webView: TaskWebViewEntity,
@@ -509,8 +509,7 @@ class OverlayService : LifecycleService() {
         var rect = WindowRect(0, area.height - height, area.width, height).within(area)
         val bottom = rect.y + rect.height
         val panel = addOverlayWindow(
-            panelParams(rect, modal = true),
-            onOutsideTouch = { closeWebView(taskId, webView.id) },
+            panelParams(rect, modal = false),
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -538,7 +537,7 @@ class OverlayService : LifecycleService() {
                 grabber?.update(grabberRect())
             },
         ) { MoaTabTheme { SheetGrabber() } }
-        return WebViewWindows(panel, listOf(grabber), modal = true)
+        return WebViewWindows(panel, listOf(grabber), modal = false)
     }
 
     /**
