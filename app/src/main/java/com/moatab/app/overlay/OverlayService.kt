@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -38,8 +39,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -61,15 +64,19 @@ class OverlayService : LifecycleService() {
 
     private var quickBar: OverlayWindow? = null
 
+    /** 퀵 바의 세로 위치([SettingsRepository.quickBarOffset]). */
+    private var barOffset = 0f
+
     /** 실행 중인 웹뷰 작업의 창들. 작업 id → (웹뷰 id → 창 묶음). */
     private val webViewWindows = mutableMapOf<Long, MutableMap<Long, WebViewWindows>>()
 
     override fun onCreate() {
         super.onCreate()
         lifecycleScope.launch {
-            settings.quickBarSide.collect { side ->
+            combine(settings.quickBarSide, settings.quickBarOffset, ::Pair).collect { (side, offset) ->
                 barSide.value = side
-                quickBar?.setGravity(side.gravity())
+                barOffset = offset
+                placeQuickBar()
             }
         }
         lifecycleScope.launch {
@@ -123,9 +130,10 @@ class OverlayService : LifecycleService() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = barSide.value.gravity()
+            y = (barOffset * screenAndUsableArea().second.height).roundToInt()
         }
 
-        return addOverlayWindow(params) {
+        return addOverlayWindow(params, windowDrag = quickBarDrag) {
             MoaTabTheme {
                 val tasks by quickTasks.collectAsState()
                 val running by runningTaskIds.collectAsState()
@@ -141,6 +149,47 @@ class OverlayService : LifecycleService() {
                 )
             }
         }
+    }
+
+    private fun placeQuickBar() {
+        quickBar?.place(barSide.value.gravity(), 0, (barOffset * screenAndUsableArea().second.height).roundToInt())
+    }
+
+    /** 퀵 바를 끌면 손가락을 따라오고, 놓으면 가까운 쪽 가장자리에 붙는다. 높이와 방향은 저장한다. */
+    private val quickBarDrag = object : WindowDragListener {
+        private var startY = 0
+        private var y = 0
+
+        private fun clamp(value: Int): Int =
+            clampBarOffset(value, screenAndUsableArea().second.height, quickBar?.height ?: 0)
+
+        override fun onStart() {
+            startY = clamp((barOffset * screenAndUsableArea().second.height).roundToInt())
+            y = startY
+        }
+
+        override fun onDrag(dx: Int, dy: Int) {
+            val side = barSide.value
+            y = clamp(startY + dy)
+            // x는 붙은 가장자리에서 안쪽으로 떨어진 거리다.
+            val inward = if (side == QuickBarSide.RIGHT) -dx else dx
+            quickBar?.place(side.gravity(), inward.coerceAtLeast(0), y)
+        }
+
+        override fun onEnd(rawX: Float) {
+            val (screen, area) = screenAndUsableArea()
+            val side = if (rawX < screen.width / 2f) QuickBarSide.LEFT else QuickBarSide.RIGHT
+            barSide.value = side
+            barOffset = y.toFloat() / area.height
+            placeQuickBar()
+            val offset = barOffset
+            lifecycleScope.launch { settings.setQuickBarPosition(side, offset) }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        placeQuickBar()
     }
 
     /**

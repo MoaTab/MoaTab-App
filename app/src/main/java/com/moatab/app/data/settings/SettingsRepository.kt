@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,17 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setQuickBarSide(side: QuickBarSide) {
         dataStore.edit { it[Keys.QUICK_BAR_SIDE] = side.key }
+    }
+
+    /** 퀵 작업 바의 세로 위치. 화면 가운데에서 떨어진 거리를 화면 높이로 나눈 값(위가 음수). */
+    val quickBarOffset: Flow<Float> = dataStore.data.map { it[Keys.QUICK_BAR_OFFSET] ?: 0f }
+
+    /** 퀵 작업 바를 끌어다 놓은 자리를 저장한다. */
+    suspend fun setQuickBarPosition(side: QuickBarSide, offset: Float) {
+        dataStore.edit {
+            it[Keys.QUICK_BAR_SIDE] = side.key
+            it[Keys.QUICK_BAR_OFFSET] = offset
+        }
     }
 
     /** 화면 테마(시스템/라이트/다크). */
@@ -81,6 +93,7 @@ class SettingsRepository @Inject constructor(
         val OVERLAY_STARTED_AT = longPreferencesKey("overlay_started_at")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val QUICK_BAR_SIDE = stringPreferencesKey("quick_bar_side")
+        val QUICK_BAR_OFFSET = floatPreferencesKey("quick_bar_offset")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val BOOT_START = booleanPreferencesKey("boot_start")
         val KEEP_MEDIA = booleanPreferencesKey("keep_media")

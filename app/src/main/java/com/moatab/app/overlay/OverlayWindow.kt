@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.ComposeView
 /** 다른 앱 위에 떠 있는 Compose 창 하나. 지울 때는 [remove]. */
 internal class OverlayWindow(
     private val windowManager: WindowManager,
-    private val view: ComposeView,
+    private val view: View,
     private val owner: OverlayViewOwner,
     private val params: WindowManager.LayoutParams,
 ) {
@@ -28,14 +28,15 @@ internal class OverlayWindow(
         }
     }
 
-    /** 붙는 가장자리(gravity)를 바꾼다. */
-    fun setGravity(gravity: Int) {
+    /** 지금 그려진 창 높이(px). */
+    val height: Int get() = view.height
+
+    /** 붙는 가장자리(gravity)와 거기서 떨어진 거리를 바꾼다. */
+    fun place(gravity: Int, x: Int, y: Int) {
         params.gravity = gravity
-        try {
-            windowManager.updateViewLayout(view, params)
-        } catch (_: IllegalArgumentException) {
-            // 이미 지워진 창이다.
-        }
+        params.x = x
+        params.y = y
+        apply()
     }
 
     /** 뒤 화면을 [amount](0..1) 만큼 어둡게 한다(스크림). 0이면 끈다. */
@@ -80,23 +81,24 @@ internal class OverlayWindow(
 }
 
 /**
- * [params] 모양으로 오버레이 창을 만들고 [content] 를 그린다. 오버레이 권한이 있어야 한다.
+ * [params] 모양으로 오버레이 창을 만들고 [body] 를 그린다. 오버레이 권한이 있어야 한다.
  * [onOutsideTouch] 는 바깥 터치까지 받는 창(FLAG_NOT_TOUCH_MODAL 없음)에서 창 밖을 눌렀을 때 불린다.
  * 위에 겹친 다른 오버레이 창(드로어 손잡이 등)을 누른 것은 바깥 터치로 치지 않는다.
  * [onVerticalDrag] 는 창을 위아래로 끈 거리. 끄는 동안 창도 움직이므로 화면 좌표로 잰다.
+ * [windowDrag] 를 주면 안의 버튼을 누를 수 있으면서 창을 끌 수도 있다.
  */
 @SuppressLint("ClickableViewAccessibility")
 internal fun Context.addOverlayWindow(
     params: WindowManager.LayoutParams,
     onOutsideTouch: (() -> Unit)? = null,
     onVerticalDrag: ((dy: Int) -> Unit)? = null,
-    content: @Composable () -> Unit,
+    windowDrag: WindowDragListener? = null,
+    body: @Composable () -> Unit,
 ): OverlayWindow {
     val windowManager = getSystemService(WindowManager::class.java)
     val owner = OverlayViewOwner()
-    val view = ComposeView(this).apply {
-        owner.attachTo(this)
-        setContent(content)
+    val content = ComposeView(this).apply {
+        setContent(body)
         if (onVerticalDrag != null) setOnTouchListener(VerticalDragListener(onVerticalDrag))
         if (onOutsideTouch != null) {
             setOnTouchListener { v, event ->
@@ -106,6 +108,9 @@ internal fun Context.addOverlayWindow(
             }
         }
     }
+    val view = if (windowDrag != null) DraggableFrame(this, windowDrag).apply { addView(content) } else content
+    // 창의 맨 위 뷰에 달아야 Compose가 소유자를 찾는다.
+    owner.attachTo(view)
     owner.resume()
     windowManager.addView(view, params)
     return OverlayWindow(windowManager, view, owner, params)
