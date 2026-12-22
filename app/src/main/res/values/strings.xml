@@ -236,7 +236,6 @@
     <string name="overlay_display_drawer_edge">에지 드로어</string>
     <string name="task_web_picker_hint">검색어나 주소를 입력하세요</string>
     <string name="task_web_picker_back">이전 페이지</string>
-    <string name="task_web_picker_forward">다음 페이지</string>
     <string name="task_web_picker_reload">새로고침</string>
     <string name="task_web_picker_select">이 화면 선택</string>
     <string name="task_web_drag_hint">끌어서 이동</string>

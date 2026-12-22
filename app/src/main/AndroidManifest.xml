@@ -20,6 +20,15 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- 웹 화면을 고를 때 띄울 기본 브라우저(Custom Tabs) -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
@@ -41,6 +50,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 브라우저 아래 막대의 버튼을 받는다. 화면은 없고 바로 앱으로 돌아간다. -->
+        <activity
+            android:name=".web.WebPickActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <service
             android:name=".overlay.OverlayService"

@@ -110,7 +110,6 @@ private val UrlFieldText = TextStyle(fontSize = 14.sp)
 private val ChipText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 private val ChipLetter = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 private val MoveHintText = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-private val PickButtonText = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 
 private val DisplayOrder = listOf(OverlayDisplay.BOTTOM_SHEET, OverlayDisplay.DRAWER, OverlayDisplay.POPUP)
 
@@ -597,9 +596,10 @@ private fun DisplayPreview(display: OverlayDisplay, url: String, scale: Float) {
 // ---- 웹 화면 고르기(브라우저) ----
 
 /**
- * 웹 화면 고르기: 위에 ✕ 와 주소창(잠금 아이콘, 새로고침), 가운데 실제 웹 화면, 아래에 뒤로·앞으로와 '이 화면 선택'.
+ * 띄울 브라우저가 없는 기기의 웹 화면 고르기([com.moatab.app.web.WebPicker] 참고).
+ * 위에 이전 페이지와 주소창(잠금 아이콘, 새로고침), 가운데 실제 웹 화면, 아래에 '이전'(앱으로 돌아가기)과 '이 화면 선택'.
  * 검색 첫 화면에서 시작해 브라우저처럼 돌아다니다가, 고르면 지금 보는 주소와 페이지 제목이 웹뷰로 더해진다.
- * 주소창에는 주소와 검색어를 모두 쓸 수 있고, 기기의 뒤로 가기는 이전 페이지로 간다.
+ * 주소창에는 주소와 검색어를 모두 쓸 수 있고, 기기의 뒤로 가기도 이전 페이지로 간다.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -610,7 +610,6 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
     var currentUrl by remember { mutableStateOf("") }
     var progress by remember { mutableIntStateOf(0) }
     var canGoBack by remember { mutableStateOf(false) }
-    var canGoForward by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
@@ -626,7 +625,6 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
         currentUrl = url
         if (!editing) input = TextFieldValue(displayUrl(url))
         canGoBack = view.canGoBack()
-        canGoForward = view.canGoForward()
     }
 
     fun go() {
@@ -654,19 +652,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                     .fillMaxWidth()
                     .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 20.dp),
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clickable(onClick = onClose),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_close_line),
-                        contentDescription = stringResource(R.string.action_close),
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+                PageButton(R.drawable.ic_chevron_left, R.string.task_web_picker_back, canGoBack) { webView?.goBack() }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -783,42 +769,25 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                     .height(1.dp)
                     .background(colors.surfaceVariant),
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 8.dp, end = 20.dp, top = 14.dp, bottom = 29.dp),
-            ) {
-                PageButton(R.drawable.ic_chevron_left, R.string.task_web_picker_back, canGoBack) { webView?.goBack() }
-                PageButton(R.drawable.ic_chevron_right, R.string.task_web_picker_forward, canGoForward) { webView?.goForward() }
-                val enabled = normalizeUrl(currentUrl) != null
-                Surface(
+            Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp)) {
+                BottomButton(
+                    text = R.string.task_web_picker_select,
+                    enabled = normalizeUrl(currentUrl) != null,
                     onClick = { onPick(currentUrl, webView?.title.orEmpty()) },
-                    enabled = enabled,
-                    shape = RoundedCornerShape(Radii.card),
-                    color = if (enabled) colors.primary else colors.surfaceVariant,
-                    contentColor = if (enabled) colors.onPrimary else colors.onSurfaceVariant,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp)
-                        .height(56.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(text = stringResource(R.string.task_web_picker_select), style = PickButtonText)
-                    }
-                }
+                    onPrevious = onClose,
+                )
             }
         }
     }
 }
 
-/** 웹 화면 고르기의 뒤로·앞으로 버튼. 갈 곳이 없으면 흐리게 보인다. */
+/** 주소창 왼쪽의 이전 페이지 버튼. 갈 곳이 없으면 흐리게 보인다. */
 @Composable
 private fun PageButton(icon: Int, label: Int, enabled: Boolean, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(48.dp)
+            .size(44.dp)
             .clickable(enabled = enabled, onClick = onClick),
     ) {
         Icon(

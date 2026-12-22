@@ -40,10 +40,13 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +64,7 @@ import com.moatab.app.ui.tasks.rememberTaskIconBitmap
 import com.moatab.app.ui.theme.Sizes
 import com.moatab.app.ui.theme.Spacing
 import com.moatab.app.ui.theme.TaskIconColors
+import com.moatab.app.web.WebPicker
 
 internal const val STEP_COUNT = 4
 
@@ -75,6 +79,11 @@ fun TaskCreateRoute(
     // 단계 사이에서는 한 단계 뒤로, 첫 단계에서는 마법사를 닫는다.
     BackHandler { if (!viewModel.back()) onClose() }
 
+    // 기본 브라우저에서 '이 화면 선택'을 누르면 고른 주소가 온다.
+    LaunchedEffect(viewModel) { WebPicker.picks.collect { viewModel.addWebView(it.url, it.title) } }
+    val context = LocalContext.current
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
     TaskCreateScreen(
         draft = draft,
         onBack = { if (!viewModel.back()) onClose() },
@@ -87,7 +96,10 @@ fun TaskCreateRoute(
         onResetRatio = viewModel::resetSplitRatio,
         onSelectType = viewModel::selectType,
         onConfirmType = viewModel::confirmType,
-        onOpenWebPicker = viewModel::openWebPicker,
+        // 띄울 브라우저가 없는 기기에서만 앱 안의 웹뷰로 고른다.
+        onOpenWebPicker = {
+            if (draft.canAddWebView && !WebPicker.open(context, WEB_START_URL, dark)) viewModel.openWebPicker()
+        },
         onCloseWebPicker = viewModel::closeWebPicker,
         onPickWeb = viewModel::addWebView,
         onRemoveWebView = viewModel::removeWebView,
