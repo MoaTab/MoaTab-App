@@ -10,10 +10,17 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +30,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +39,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -42,6 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -74,6 +82,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -104,6 +113,7 @@ import com.moatab.app.ui.theme.openBorder
 import com.moatab.app.web.MIN_PAGE_WIDTH_DP
 import com.moatab.app.web.ScaledPageLayout
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private val RowLabel = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 private val AddButtonText = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -841,50 +851,108 @@ internal fun WebPlacementStep(
     onReset: (Int) -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    header: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val views = draft.webViews
     var selected by remember { mutableIntStateOf(0) }
     val current = selected.coerceIn(0, (views.size - 1).coerceAtLeast(0))
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 6.dp)
-                .height(44.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                views.forEachIndexed { index, view ->
-                    WindowChip(
-                        label = view.label,
-                        selected = index == current,
-                        onClick = { selected = index },
-                    )
-                }
-            }
-            RoundIconButton(R.drawable.ic_reset_line, stringResource(R.string.task_split_reset)) { onReset(current) }
-        }
-        Spacer(Modifier.height(8.dp))
+    // 창을 만지는 동안과 창에 초점이 있는 동안에는 상하단 바를 치운다.
+    // 창을 한 번 누르면 초점이 생기고(바에 가려 있던 손잡이를 잡을 수 있다), 빈 곳을 누르거나 뒤로 가면 풀린다.
+    var touching by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    var barsVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(touching, focused) {
+        val hide = touching || focused
+        if (hide) delay(BARS_HIDE_DELAY_MS)
+        barsVisible = !hide
+    }
+    BackHandler(enabled = focused) { focused = false }
+    Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        // 판은 실행할 때 창이 놓이는 영역(상태 바와 내비게이션 바 사이)과 같은 크기다.
         PlacementCanvas(
             views = views,
             selected = current,
             onSelect = { selected = it },
             onPlacementChange = onPlacementChange,
-            modifier = Modifier.weight(1f),
+            onTouchingChange = { touching = it },
+            onFocusChange = { focused = it },
+            modifier = Modifier.fillMaxSize().systemBarsPadding(),
         )
-        Spacer(Modifier.height(16.dp))
-        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-            BottomButton(
-                text = R.string.onboarding_next,
-                enabled = views.isNotEmpty(),
-                onClick = onNext,
-                onPrevious = onPrevious,
-            )
+        AnimatedVisibility(
+            visible = barsVisible,
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it },
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Column(modifier = Modifier.background(colors.background).blockTouches()) {
+                header()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp)
+                        .height(44.dp),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                        views.forEachIndexed { index, view ->
+                            WindowChip(
+                                label = view.label,
+                                selected = index == current,
+                                onClick = { selected = index },
+                            )
+                        }
+                    }
+                    RoundIconButton(R.drawable.ic_reset_line, stringResource(R.string.task_split_reset)) {
+                        onReset(current)
+                    }
+                }
+                HorizontalDivider(color = MoaTabTheme.extraColors.outlineStrong)
+            }
+        }
+        AnimatedVisibility(
+            visible = barsVisible,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Column(modifier = Modifier.background(colors.background).blockTouches()) {
+                HorizontalDivider(color = MoaTabTheme.extraColors.outlineStrong)
+                Box(
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                ) {
+                    BottomButton(
+                        text = R.string.onboarding_next,
+                        enabled = views.isNotEmpty(),
+                        onClick = onNext,
+                        onPrevious = onPrevious,
+                    )
+                }
+            }
         }
     }
 }
+
+/** 바 위의 터치가 아래 배치 판의 창으로 새지 않게 한다. */
+private fun Modifier.blockTouches() = pointerInput(Unit) { detectTapGestures {} }
+
+/** 손가락이 닿아 있는지 알린다. 창과 그 손잡이의 끌기보다 먼저 보고, 이벤트는 소비하지 않는다. */
+private fun Modifier.reportTouching(onChange: (Boolean) -> Unit) = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        onChange(true)
+        try {
+            while (awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }) Unit
+        } finally {
+            onChange(false)
+        }
+    }
+}
+
+private const val BARS_HIDE_DELAY_MS = 100L
 
 @Composable
 private fun WindowChip(label: String, selected: Boolean, onClick: () -> Unit) {
@@ -931,22 +999,16 @@ private fun PlacementCanvas(
     selected: Int,
     onSelect: (Int) -> Unit,
     onPlacementChange: (Int, Placement) -> Unit,
+    onTouchingChange: (Boolean) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val line = MoaTabTheme.extraColors.outlineStrong
+    val onTouching by rememberUpdatedState(onTouchingChange)
+    val onFocus by rememberUpdatedState(onFocusChange)
     val configuration = LocalConfiguration.current
     val screenWidth = configuration.screenWidthDp.dp
-    // 판은 실제 화면과 같은 비율이어야 창 모양이 실행할 때와 같다.
-    val screenRatio = configuration.screenWidthDp.toFloat() / configuration.screenHeightDp
-    Box(contentAlignment = Alignment.Center, modifier = modifier.fillMaxWidth()) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .padding(vertical = 4.dp)
-            .aspectRatio(screenRatio, matchHeightConstraintsFirst = true)
-            .background(colors.background)
-            .border(1.dp, line),
-    ) {
+    BoxWithConstraints(modifier = modifier.pointerInput(Unit) { detectTapGestures { onFocus(false) } }) {
         val density = LocalDensity.current
         val canvasW = with(density) { maxWidth.toPx() }
         val canvasH = with(density) { maxHeight.toPx() }
@@ -967,8 +1029,12 @@ private fun PlacementCanvas(
                         width = with(density) { (placement.width * canvasW).toDp() },
                         height = with(density) { (placement.height * canvasH).toDp() },
                     )
+                    .reportTouching { onTouching(it) }
                     .pointerInput(index) {
-                        detectTapGestures { onSelect(index) }
+                        detectTapGestures {
+                            onSelect(index)
+                            onFocus(true)
+                        }
                     }
                     .pointerInput(index) {
                         detectDragGestures(
@@ -1001,6 +1067,7 @@ private fun PlacementCanvas(
                             .align(Alignment.TopCenter)
                             .offset(y = (-30).dp)
                             .size(width = 120.dp, height = 36.dp)
+                            .reportTouching { onTouching(it) }
                             .pointerInput(index) {
                                 detectDragGestures { change, drag ->
                                     change.consume()
@@ -1022,6 +1089,7 @@ private fun PlacementCanvas(
                             .align(if (flip) Alignment.BottomStart else Alignment.BottomEnd)
                             .offset(x = if (flip) (-28).dp else 28.dp, y = 28.dp)
                             .size(56.dp)
+                            .reportTouching { onTouching(it) }
                             .pointerInput(index, flip) {
                                 detectDragGestures { change, drag ->
                                     change.consume()
@@ -1048,7 +1116,6 @@ private fun PlacementCanvas(
             }
           }
         }
-    }
     }
 }
 

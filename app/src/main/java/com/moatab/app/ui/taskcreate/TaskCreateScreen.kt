@@ -154,6 +154,13 @@ fun TaskCreateScreen(
         WebPickerScreen(onClose = onCloseWebPicker, onPick = onPickWeb)
         return
     }
+    // 웹 배치 단계는 판이 화면 전체를 쓰고 상하단 바가 그 위에 뜬다.
+    if (draft.step == 3 && draft.type != TaskType.SPLIT) {
+        WebPlacementStep(draft, onPlacementChange, onResetPlacement, onNextFromLayout, onBack) {
+            Header(step = draft.step, onBack = onBack)
+        }
+        return
+    }
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -172,11 +179,7 @@ fun TaskCreateScreen(
                 } else {
                     WebSettingsStep(draft, onOpenWebPicker, onRemoveWebView, onDisplayChange, onConfirmUrls, onBack)
                 }
-                3 -> if (draft.type == TaskType.SPLIT) {
-                    SplitRatioStep(draft, loadIcon, onRatioChange, onSwapApps, onResetRatio, onNextFromLayout, onBack)
-                } else {
-                    WebPlacementStep(draft, onPlacementChange, onResetPlacement, onNextFromLayout, onBack)
-                }
+                3 -> SplitRatioStep(draft, loadIcon, onRatioChange, onSwapApps, onResetRatio, onNextFromLayout, onBack)
                 else -> NameStep(
                     draft, onTitleChange, onIconColorChange, onSelectIconLetter, onSelectIconGlyph,
                     onSelectIconImage, onPickIconImage, onSave, onBack,
