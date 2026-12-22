@@ -186,6 +186,14 @@ class OverlayService : LifecycleService() {
         private fun clamp(value: Int): Int =
             clampBarOffset(value, screenAndUsableArea().second.height, quickBar?.height ?: 0)
 
+        private var grabX = 0f
+        private var grabY = 0f
+
+        override fun onGrab(x: Float, y: Float) {
+            grabX = x
+            grabY = y
+        }
+
         override fun onStart() {
             snapJob?.cancel()
             startInward = barInward
@@ -197,8 +205,15 @@ class OverlayService : LifecycleService() {
             val area = screenAndUsableArea().second
             // 붙은 가장자리에서 안쪽으로 떨어진 거리.
             val inward = startInward + if (barSide.value == QuickBarSide.RIGHT) -dx else dx
-            moveBarInward(inward.coerceIn(0, (area.width - (quickBar?.width ?: 0)).coerceAtLeast(0)))
-            y = clamp(startY + dy)
+            // 접힌 손잡이는 떨어지는 만큼 원의 가운데가 손가락 밑으로 온다.
+            val density = resources.displayMetrics.density
+            val handleW = HandleClosedWidth.value * density
+            val handleH = HandleHeight.value * density
+                        val pull = if (collapsed.value) (inward / (LIFT_DISTANCE_DP * density)).coerceIn(0f, 1f) else 0f
+            val fromEdge = if (barSide.value == QuickBarSide.RIGHT) handleW - grabX else grabX
+            val x = inward - ((HandleLiftedSize.value * density / 2f - fromEdge) * pull).roundToInt()
+            moveBarInward(x.coerceIn(0, (area.width - (quickBar?.width ?: 0)).coerceAtLeast(0)))
+            y = clamp(startY + dy + ((grabY - handleH / 2f) * pull).roundToInt())
             barOffset = y.toFloat() / area.height
             placeQuickBar()
         }
@@ -643,6 +658,13 @@ class OverlayService : LifecycleService() {
         val drag = object : WindowDragListener {
             private var startInward = 0
             private var startTop = 0
+            private var grabX = 0f
+            private var grabY = 0f
+
+            override fun onGrab(x: Float, y: Float) {
+                grabX = x
+                grabY = y
+            }
 
             override fun onStart() {
                 snap?.cancel()
@@ -657,6 +679,9 @@ class OverlayService : LifecycleService() {
                     progress.value = 0f
                     panel.setVisible(false)
                     startTop = closedTop
+                    // 끄는 도중에 창 크기가 바뀌면 버벅이므로 처음부터 원이 들어갈 너비로 넓힌다.
+                    handleW = liftedW
+                    handle?.update(handleRect(0f))
                 }
             }
 
@@ -668,8 +693,13 @@ class OverlayService : LifecycleService() {
                     panel.update(rect)
                 } else {
                     val moved = startInward + if (onRight) -dx else dx
-                    moveInward(moved.coerceIn(0, (screenW - liftedW).coerceAtLeast(0)))
-                    closedTop = (startTop + dy).coerceIn(minTop, (screenH - handleH).coerceAtLeast(minTop))
+                    val pull = (moved / (LIFT_DISTANCE_DP * density)).coerceIn(0f, 1f)
+                    // 떨어지는 만큼 원의 가운데가 손가락 밑으로 온다.
+                    val fromEdge = if (onRight) closedW - grabX else grabX
+                    val x = moved - ((liftedW / 2f - fromEdge) * pull).roundToInt()
+                    moveInward(x.coerceIn(0, (screenW - liftedW).coerceAtLeast(0)))
+                    handleW = liftedW
+                    closedTop = (startTop + dy + ((grabY - handleH / 2f) * pull).roundToInt()).coerceIn(minTop, (screenH - handleH).coerceAtLeast(minTop))
                 }
                 handle?.update(handleRect(progress.value))
             }
@@ -698,8 +728,11 @@ class OverlayService : LifecycleService() {
                         animationSpec = spring(dampingRatio = SNAP_DAMPING, stiffness = Spring.StiffnessMediumLow),
                     ) { value, _ ->
                         moveInward(value.roundToInt().coerceAtLeast(0))
+                        handleW = liftedW
                         handle?.update(handleRect(0f))
                     }
+                    handleW = closedW
+                    handle?.update(handleRect(0f))
                 }
             }
         }

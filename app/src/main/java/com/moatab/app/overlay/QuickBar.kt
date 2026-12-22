@@ -1,8 +1,6 @@
 package com.moatab.app.overlay
 
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -198,17 +196,13 @@ private fun RailGlyph(task: TaskEntity, tint: Color) {
 
 /**
  * 접힌 상태: 엣지 드로어 손잡이와 같은 28x84dp 반원. 화살표가 주황이라 드로어 손잡이와 구분된다.
- * 가장자리에서 끌어낸 만큼([pull], 0..1) 반원에서 56dp 원으로 바뀐다. 용수철로 따라가서 끝에서 살짝 출렁인다.
+ * 가장자리에서 끌어낸 만큼([pull], 0..1) 반원에서 56dp 원으로 바뀐다. 손가락에 붙어 오도록 끄는 값을 늦춤 없이 그대로 그린다.
  */
 @Composable
 private fun CollapsedHandle(side: QuickBarSide, pull: Float, onClick: () -> Unit, modifier: Modifier) {
     val right = side == QuickBarSide.RIGHT
-    val lift by animateFloatAsState(
-        targetValue = pull,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 600f),
-        label = "quickBarLift",
-    )
-    val attached = pull == 0f && lift == 0f
+    val lift = pull
+    val attached = pull == 0f
     val shape = LiftedTabShape(lift, onRight = right)
     // 모양이 바뀌는 동안 창 크기까지 매번 바뀌면 떨리므로, 그동안은 창을 가장 큰 크기로 둔다.
     Box(

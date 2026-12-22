@@ -1,7 +1,5 @@
 package com.moatab.app.overlay
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -142,13 +140,8 @@ internal val HandleLiftedSize = 56.dp
  */
 @Composable
 internal fun DrawerHandle(progress: Float, onRight: Boolean, pull: Float, onClick: () -> Unit) {
-    // 접힌 손잡이를 떼면 퀵 바 손잡이처럼 용수철을 따라 원으로 바뀐다.
-    val follow by animateFloatAsState(
-        targetValue = pull,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 600f),
-        label = "drawerHandleLift",
-    )
-    val lift = if (progress == 0f) follow else 0f
+    // 접힌 손잡이를 떼면 퀵 바 손잡이처럼 끄는 만큼 원으로 바뀐다. 늦춤 없이 손가락을 따른다.
+    val lift = if (progress == 0f) pull else 0f
     val shape = if (lift == 0f) EdgeTabShape(42.dp, onRight) else LiftedTabShape(lift, onRight)
     val width = if (progress == 0f) {
         lerp(HandleClosedWidth, HandleLiftedSize, lift)

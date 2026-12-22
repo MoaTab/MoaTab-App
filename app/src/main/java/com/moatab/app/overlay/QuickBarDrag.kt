@@ -13,6 +13,9 @@ import kotlin.math.roundToInt
 
 /** 창을 끄는 동안의 알림. 거리는 누른 곳에서부터 잰 화면 좌표 차이다. */
 internal interface WindowDragListener {
+    /** 누른 곳(창 안 좌표). [onStart] 보다 먼저 불린다. */
+    fun onGrab(x: Float, y: Float) = Unit
+
     fun onStart()
     fun onDrag(dx: Int, dy: Int)
 
@@ -59,6 +62,7 @@ internal class DraggableFrame(
                 downX = event.rawX
                 downY = event.rawY
                 dragging = false
+                listener.onGrab(event.x, event.y)
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = event.rawX - downX
