@@ -35,6 +35,7 @@ import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.split.SplitScreenService
+import com.moatab.app.split.needsDividerDrag
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Sizes
 import dagger.hilt.android.AndroidEntryPoint
@@ -264,7 +265,7 @@ class OverlayService : LifecycleService() {
     private var splitJob: Job? = null
 
     /**
-     * 화면 분할 작업 실행. 비율은 시스템이 정하므로 저장한 비율은 쓰지 못한다(사용자가 경계선을 끌어 바꾼다).
+     * 화면 분할 작업 실행. 시스템은 늘 반반으로 나누므로, 켜진 뒤에 분할선을 끌어 저장한 비율로 맞춘다.
      * 오버레이 권한이 있어서 서비스에서도 액티비티를 열 수 있다.
      */
     private fun launchSplit(item: TaskWithWebViews) {
@@ -282,8 +283,26 @@ class OverlayService : LifecycleService() {
         }
         splitJob?.cancel()
         splitJob = lifecycleScope.launch {
-            if (SplitScreenService.isRequired) launchSplitWithToggle(top, bottom) else launchSplitAdjacent(top, bottom)
+            val launched = if (SplitScreenService.isRequired) {
+                launchSplitWithToggle(top, bottom)
+            } else {
+                launchSplitAdjacent(top, bottom)
+                true
+            }
+            if (launched) applySplitRatio(item.task.splitRatio)
         }
+    }
+
+    /** 분할이 켜지기를 기다렸다가 분할선을 옮긴다. 접근성 서비스가 꺼져 있으면 반반으로 두고 안내한다. */
+    private suspend fun applySplitRatio(ratio: Float?) {
+        if (ratio == null || !needsDividerDrag(ratio)) return
+        if (!SplitScreenService.isEnabled) {
+            toast(getString(R.string.split_ratio_need_service))
+            return
+        }
+        delay(SPLIT_RATIO_DELAY_MS)
+        val screen = screenAndUsableArea().first
+        SplitScreenService.dragDivider(screen.width, screen.height, ratio)
     }
 
     /**
@@ -304,13 +323,13 @@ class OverlayService : LifecycleService() {
         startActivity(second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
     }
 
-    /** Android 12 이하: 위쪽 앱을 연 뒤 접근성 서비스로 분할을 켜고, 아래쪽 앱을 옆 칸에 연다. */
-    private suspend fun launchSplitWithToggle(top: Intent, bottom: Intent) {
+    /** Android 12 이하: 위쪽 앱을 연 뒤 접근성 서비스로 분할을 켜고, 아래쪽 앱을 옆 칸에 연다. 켜지 못하면 false. */
+    private suspend fun launchSplitWithToggle(top: Intent, bottom: Intent): Boolean {
         startActivity(top.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         delay(SPLIT_STEP_DELAY_MS)
         if (!SplitScreenService.toggleSplitScreen()) {
             toast(getString(R.string.split_failed))
-            return
+            return false
         }
         delay(SPLIT_STEP_DELAY_MS)
         startActivity(
@@ -320,6 +339,7 @@ class OverlayService : LifecycleService() {
                     Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT,
             ),
         )
+        return true
     }
 
     private fun launchIntentFor(packageName: String): Intent? = packageManager.getLaunchIntentForPackage(packageName)
@@ -665,6 +685,7 @@ class OverlayService : LifecycleService() {
         private const val DRAWER_CLOSED_TOP_RATIO = 0.355f
         private const val SPLIT_STEP_DELAY_MS = 800L
         private const val SPLIT_HOME_DELAY_MS = 500L
+        private const val SPLIT_RATIO_DELAY_MS = 1500L
         private const val LIFT_THRESHOLD_DP = 10
         private const val SNAP_DURATION_MS = 280L
 
