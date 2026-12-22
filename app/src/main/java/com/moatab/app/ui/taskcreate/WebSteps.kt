@@ -2,6 +2,8 @@ package com.moatab.app.ui.taskcreate
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -45,10 +47,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,10 +69,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -82,6 +89,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -123,7 +131,8 @@ private fun OverlayDisplay.segmentLabel(): Int = when (this) {
 
 /**
  * 웹 작업 2단계: 웹뷰를 최대 3개 더하고 각각의 표시 방식(바텀시트 / 에지 드로어 / 팝업)을 고른다.
- * 비어 있으면 점선 안내, 있으면 옆으로 넘기는 카드(이름·주소·지우기, 표시 방식 미리보기, 방식 고르기).
+ * 옆으로 넘기는 카드(이름·주소·지우기, 실제 웹 페이지를 넣은 표시 방식 미리보기, 방식 고르기).
+ * 3개가 차기 전에는 맨 끝에 점선 추가 칸이 있고, 그 칸을 눌러도 주소를 고른다.
  */
 @Composable
 internal fun WebSettingsStep(
@@ -136,10 +145,15 @@ internal fun WebSettingsStep(
 ) {
     val colors = MaterialTheme.colorScheme
     val views = draft.webViews
-    val pagerState = rememberPagerState(pageCount = { views.size.coerceAtLeast(1) })
-    // 지우면 마지막 쪽이 사라질 수 있다. 그때는 마지막 쪽으로.
+    val pageCount = views.size + if (draft.canAddWebView) 1 else 0
+    val pagerState = rememberPagerState(pageCount = { pageCount })
+    var lastSize by rememberSaveable { mutableIntStateOf(0) }
+    // 더하면 새 카드로, 지워서 보던 카드가 없어지면 마지막 카드로 넘긴다.
     LaunchedEffect(views.size) {
-        if (views.isNotEmpty() && pagerState.currentPage >= views.size) pagerState.scrollToPage(views.size - 1)
+        if (views.isNotEmpty() && (views.size > lastSize || pagerState.currentPage >= views.size)) {
+            pagerState.scrollToPage(views.size - 1)
+        }
+        lastSize = views.size
     }
     Column(modifier = Modifier.fillMaxSize()) {
         StepTitle(R.string.task_web_title, R.string.task_web_subtitle, bottom = 20.dp)
@@ -151,7 +165,7 @@ internal fun WebSettingsStep(
                 .height(36.dp),
         ) {
             Text(
-                text = if (views.isEmpty()) {
+                text = if (pagerState.currentPage >= views.size) {
                     stringResource(R.string.task_web_label)
                 } else {
                     stringResource(R.string.task_web_label_count, pagerState.currentPage + 1, views.size)
@@ -190,44 +204,47 @@ internal fun WebSettingsStep(
         }
         Spacer(Modifier.height(9.dp))
         Box(modifier = Modifier.weight(1f)) {
-            if (views.isEmpty()) {
-                EmptyWebCard(modifier = Modifier.fillMaxSize())
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MoaTabTheme.extraColors.panel, RoundedCornerShape(Radii.card))
-                        .clip(RoundedCornerShape(Radii.card)),
-                ) {
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                        val view = views.getOrNull(page)
-                        if (view != null) {
-                            WebCard(
-                                view = view,
-                                onRemove = { onRemove(page) },
-                                onDisplayChange = { onDisplayChange(page, it) },
-                            )
-                        }
+            HorizontalPager(state = pagerState, pageSpacing = 12.dp, modifier = Modifier.fillMaxSize()) { page ->
+                val view = views.getOrNull(page)
+                if (view == null) {
+                    EmptyWebCard(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(Radii.card))
+                            .clickable(onClickLabel = stringResource(R.string.task_web_add), onClick = onAdd),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MoaTabTheme.extraColors.panel, RoundedCornerShape(Radii.card))
+                            .clip(RoundedCornerShape(Radii.card)),
+                    ) {
+                        WebCard(
+                            view = view,
+                            onRemove = { onRemove(page) },
+                            onDisplayChange = { onDisplayChange(page, it) },
+                        )
                     }
-                    if (views.size > 1) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                }
+            }
+            if (pageCount > 1) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 18.dp),
+                ) {
+                    repeat(pageCount) { index ->
+                        val active = index == pagerState.currentPage
+                        Box(
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(bottom = 18.dp),
-                        ) {
-                            repeat(views.size) { index ->
-                                val active = index == pagerState.currentPage
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = if (active) 18.dp else 6.dp, height = 6.dp)
-                                        .background(
-                                            if (active) colors.primary else colors.outline,
-                                            RoundedCornerShape(3.dp),
-                                        ),
-                                )
-                            }
-                        }
+                                .size(width = if (active) 18.dp else 6.dp, height = 6.dp)
+                                .background(
+                                    if (active) colors.primary else colors.outline,
+                                    RoundedCornerShape(3.dp),
+                                ),
+                        )
                     }
                 }
             }
@@ -350,7 +367,7 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
         ) {
             // 미리보기는 330dp 높이를 기준으로 그리고, 칸이 낮으면 비례해서 줄인다.
             val scale = (maxHeight.value / 330f).coerceIn(0.5f, 1f)
-            DisplayPreview(display = view.display, url = displayUrl(view.url), scale = scale)
+            DisplayPreview(view = view, scale = scale)
         }
         SegmentedDisplay(
             selected = view.display,
@@ -427,6 +444,8 @@ private fun BrowserFrame(
     openBottom: Boolean = false,
     /** 드로어가 오른쪽 가장자리에 붙었는지. 모양이 거울상이 된다. */
     onRight: Boolean = false,
+    /** 있으면 지구본 대신 창 안을 채운다. */
+    page: (@Composable () -> Unit)? = null,
     body: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -485,7 +504,9 @@ private fun BrowserFrame(
                 modifier = Modifier.size(spec.barIcon),
             )
         }
-        Column(
+        if (page != null) {
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) { page() }
+        } else Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(spec.gap, Alignment.CenterVertically),
             modifier = Modifier
@@ -510,6 +531,52 @@ private fun FrameLabel() {
         style = GlobeLabel,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/** 고른 웹 페이지를 보여주기만 하는 작은 웹뷰. 터치는 받지 않아서 옆으로 넘기기가 그대로 된다. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun PagePreview(url: String, pageWidth: Dp) {
+    key(url) {
+        AndroidView(
+            // [pageWidth] 너비로 배치한 뒤 미리보기 칸에 맞게 줄인다.
+            modifier = Modifier
+                .fillMaxSize()
+                .layout { measurable, constraints ->
+                    val factor = (constraints.maxWidth / pageWidth.toPx()).coerceAtMost(1f)
+                    val page = measurable.measure(
+                        Constraints.fixed(
+                            (constraints.maxWidth / factor).roundToInt(),
+                            (constraints.maxHeight / factor).roundToInt(),
+                        ),
+                    )
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        page.placeWithLayer(0, 0) {
+                            scaleX = factor
+                            scaleY = factor
+                            transformOrigin = TransformOrigin(0f, 0f)
+                        }
+                    }
+                },
+            factory = { context ->
+                object : WebView(context) {
+                    override fun dispatchTouchEvent(event: MotionEvent): Boolean = false
+                }.apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                    isFocusable = false
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    webViewClient = WebViewClient()
+                    loadUrl(url)
+                }
+            },
+            onRelease = { it.destroy() },
+        )
+    }
 }
 
 /** 드로어 안쪽 변에 붙는 18x52dp 손잡이. */
@@ -563,8 +630,11 @@ private fun CornerMark(color: Color, modifier: Modifier = Modifier, flip: Boolea
 
 /** 표시 방식 미리보기. 바텀시트는 위에 손잡이 막대, 드로어는 오른쪽에 손잡이와 크기 조절 표시, 팝업은 떠 있는 창. */
 @Composable
-private fun DisplayPreview(display: OverlayDisplay, url: String, scale: Float) {
+private fun DisplayPreview(view: WebViewDraft, scale: Float) {
     val colors = MaterialTheme.colorScheme
+    val display = view.display
+    // 실행할 때의 창 너비. 페이지를 이 너비로 그려야 실제와 같은 모양이 된다.
+    val windowWidth = LocalConfiguration.current.screenWidthDp.dp * view.effectivePlacement.width
     val (width, height) = when (display) {
         OverlayDisplay.BOTTOM_SHEET -> 272.dp to 292.dp
         OverlayDisplay.DRAWER -> 214.dp to 306.dp
@@ -572,11 +642,12 @@ private fun DisplayPreview(display: OverlayDisplay, url: String, scale: Float) {
     }
     Box {
         BrowserFrame(
-            url = url,
+            url = displayUrl(view.url),
             display = display,
             spec = PreviewFrame,
             modifier = Modifier.size(width = width * scale, height = height * scale),
-        ) { FrameLabel() }
+            page = { PagePreview(view.url, windowWidth) },
+        )
         if (display == OverlayDisplay.BOTTOM_SHEET) {
             Box(
                 modifier = Modifier
