@@ -59,7 +59,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- 화면 분할 작업을 실행할 때 시스템의 화면 분할 동작을 호출하는 접근성 서비스 -->
+        <!-- Android 12 이하에서 화면 분할 작업을 실행할 때 시스템의 화면 분할 동작을 호출하는 접근성 서비스 -->
         <service
             android:name=".split.SplitScreenService"
             android:exported="true"

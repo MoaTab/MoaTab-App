@@ -195,11 +195,13 @@ internal fun SettingsContent(
                 R.string.settings_perm_battery_desc,
                 onClick = { onRequestPermission(AppPermission.BATTERY) },
             ) { PermissionChip(permissions.batteryExempt) }
-            SettingsRow(
-                R.string.settings_split_title,
-                R.string.settings_split_row_desc,
-                onClick = { SplitScreenService.openAccessibilitySettings(context) },
-            ) { Chevron() }
+            if (SplitScreenService.isRequired) {
+                SettingsRow(
+                    R.string.settings_split_title,
+                    R.string.settings_split_row_desc,
+                    onClick = { SplitScreenService.openAccessibilitySettings(context) },
+                ) { Chevron() }
+            }
         }
 
         SectionTitle(R.string.settings_section_data)

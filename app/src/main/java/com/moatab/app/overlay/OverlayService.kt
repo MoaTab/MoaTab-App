@@ -45,7 +45,7 @@ import javax.inject.Inject
 
 /**
  * 오버레이 창(퀵 작업 바 등)을 유지하는 포그라운드 서비스.
- * 퀵 작업 바와 웹뷰 창을 띄우고, 화면 분할 작업은 접근성 서비스로 분할을 켜서 실행한다.
+ * 퀵 작업 바와 웹뷰 창을 띄우고, 화면 분할 작업은 두 앱을 나란히 열어 실행한다.
  */
 @AndroidEntryPoint
 class OverlayService : LifecycleService() {
@@ -169,12 +169,11 @@ class OverlayService : LifecycleService() {
     private var splitJob: Job? = null
 
     /**
-     * 화면 분할 작업 실행: 위쪽 앱을 연 뒤 시스템 화면 분할을 켜고, 아래쪽 앱을 옆 칸(LAUNCH_ADJACENT)에 연다.
-     * 비율은 시스템이 정하므로 저장한 비율은 쓰지 못한다(기본 반반, 사용자가 경계선을 끌어 바꾼다).
+     * 화면 분할 작업 실행. 비율은 시스템이 정하므로 저장한 비율은 쓰지 못한다(사용자가 경계선을 끌어 바꾼다).
      * 오버레이 권한이 있어서 서비스에서도 액티비티를 열 수 있다.
      */
     private fun launchSplit(item: TaskWithWebViews) {
-        if (!SplitScreenService.isEnabled) {
+        if (SplitScreenService.isRequired && !SplitScreenService.isEnabled) {
             toast(getString(R.string.split_need_service))
             SplitScreenService.openAccessibilitySettings(this)
             return
@@ -188,21 +187,44 @@ class OverlayService : LifecycleService() {
         }
         splitJob?.cancel()
         splitJob = lifecycleScope.launch {
-            startActivity(top.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            delay(SPLIT_STEP_DELAY_MS)
-            if (!SplitScreenService.toggleSplitScreen()) {
-                toast(getString(R.string.split_failed))
-                return@launch
-            }
-            delay(SPLIT_STEP_DELAY_MS)
-            startActivity(
-                bottom.addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
-                        Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT,
-                ),
-            )
+            if (SplitScreenService.isRequired) launchSplitWithToggle(top, bottom) else launchSplitAdjacent(top, bottom)
         }
+    }
+
+    /**
+     * Android 12L 이상: 전체 화면 앱 옆에 LAUNCH_ADJACENT로 열면 시스템이 분할을 켠다.
+     * 나중에 연 앱이 삼성에서는 위 칸, 그 밖의 기기에서는 아래 칸으로 간다.
+     * 이미 분할 중이면 엉뚱한 칸이 바뀌므로 홈으로 나갔다가 연다.
+     */
+    private suspend fun launchSplitAdjacent(top: Intent, bottom: Intent) {
+        val adjacentOnTop = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+        val first = if (adjacentOnTop) bottom else top
+        val second = if (adjacentOnTop) top else bottom
+        startActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        delay(SPLIT_HOME_DELAY_MS)
+        startActivity(first.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        delay(SPLIT_STEP_DELAY_MS)
+        startActivity(second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
+    }
+
+    /** Android 12 이하: 위쪽 앱을 연 뒤 접근성 서비스로 분할을 켜고, 아래쪽 앱을 옆 칸에 연다. */
+    private suspend fun launchSplitWithToggle(top: Intent, bottom: Intent) {
+        startActivity(top.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        delay(SPLIT_STEP_DELAY_MS)
+        if (!SplitScreenService.toggleSplitScreen()) {
+            toast(getString(R.string.split_failed))
+            return
+        }
+        delay(SPLIT_STEP_DELAY_MS)
+        startActivity(
+            bottom.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                    Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT,
+            ),
+        )
     }
 
     private fun launchIntentFor(packageName: String): Intent? = packageManager.getLaunchIntentForPackage(packageName)
@@ -547,6 +569,7 @@ class OverlayService : LifecycleService() {
         private const val DRAWER_INSET_DP = 96
         private const val DRAWER_CLOSED_TOP_RATIO = 0.355f
         private const val SPLIT_STEP_DELAY_MS = 800L
+        private const val SPLIT_HOME_DELAY_MS = 500L
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))
