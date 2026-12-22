@@ -400,7 +400,7 @@ class OverlayService : LifecycleService() {
         val saved = windowRect(webView.x, webView.y, webView.width, webView.height, area.width, area.height)
         return when (webView.display) {
             OverlayDisplay.BOTTOM_SHEET -> showSheet(taskId, webView, saved, area, density)
-            OverlayDisplay.DRAWER -> showDrawer(taskId, webView, saved, screen.width, screen.height, density)
+            OverlayDisplay.DRAWER -> showDrawer(taskId, webView, saved.within(area), screen.width, screen.height, density)
             OverlayDisplay.POPUP -> showPopup(taskId, webView, saved, area, density)
         }
     }
@@ -507,7 +507,7 @@ class OverlayService : LifecycleService() {
 
     /**
      * 엣지 드로어: 저장한 위치가 화면 오른쪽 절반이면 오른쪽, 아니면 왼쪽 가장자리에 붙고
-     * 위아래 96dp를 비운다. 안쪽 위 모서리 12dp. 접으면 가장자리에 28x84dp 손잡이만 남는다.
+     * 위쪽 끝과 높이는 저장한 배치를 따른다(기본은 위아래 96dp 비움). 안쪽 위 모서리 12dp. 접으면 가장자리에 28x84dp 손잡이만 남는다.
      */
     private fun showDrawer(
         taskId: Long,
@@ -518,7 +518,8 @@ class OverlayService : LifecycleService() {
         density: Float,
     ): WebViewWindows {
         val onRight = saved.x + saved.width / 2 > screenW / 2
-        val inset = (DRAWER_INSET_DP * density).toInt()
+        val gap = (RESIZE_OUTSIDE_DP * density).toInt()
+        val minH = (MIN_WINDOW_DP * density).toInt()
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
         val openW = (HandleOpenWidth.value * density).toInt()
         // 손잡이가 패널 바깥에 다 보이게 폭을 제한한다.
@@ -526,10 +527,13 @@ class OverlayService : LifecycleService() {
         val startW = saved.width.coerceAtMost(maxW)
         var rect = WindowRect(
             x = if (onRight) screenW - startW else 0,
-            y = inset,
+            y = saved.y.coerceIn(0, (screenH - minH - gap).coerceAtLeast(0)),
             width = startW,
-            height = (screenH - 2 * inset).coerceAtLeast(1),
+            height = saved.height,
         )
+        // 아래쪽은 크기 조절 표시가 화면 안에 남을 만큼 비운다.
+        val maxH = (screenH - rect.y - gap).coerceAtLeast(minH)
+        rect = rect.copy(height = rect.height.coerceIn(minH, maxH))
         val expanded = MutableStateFlow(true)
         var panel: OverlayWindow? = null
         var handle: OverlayWindow? = null
@@ -583,17 +587,18 @@ class OverlayService : LifecycleService() {
             }
         }
         handle.update(handleRect(true))
-        var startWidth = rect.width
+        var start = rect
         val resize = addResizeWindow(
             flip = onRight,
             rect = rect,
             screenW = screenW,
             screenH = screenH,
-            onStart = { startWidth = rect.width },
-        ) { dx, _ ->
-            // 안쪽 모서리를 끌어 너비만 바꾼다. 오른쪽 드로어는 왼쪽으로 끌면 넓어진다.
-            val width = (startWidth + if (onRight) -dx else dx).coerceIn(minW, maxW)
-            rect = rect.copy(width = width, x = if (onRight) screenW - width else 0)
+            onStart = { start = rect },
+        ) { dx, dy ->
+            // 안쪽 모서리를 끌어 너비와 높이를 따로 바꾼다. 오른쪽 드로어는 왼쪽으로 끌면 넓어진다.
+            val width = (start.width + if (onRight) -dx else dx).coerceIn(minW, maxW)
+            val height = (start.height + dy).coerceIn(minH, maxH)
+            rect = rect.copy(width = width, height = height, x = if (onRight) screenW - width else 0)
             panel.update(rect)
             handle.update(handleRect(expanded.value))
             resizer?.follow(rect)
@@ -777,7 +782,6 @@ class OverlayService : LifecycleService() {
         private const val RESIZE_OUTSIDE_DP = 8
 
         private const val SCRIM_DIM = 0.32f
-        private const val DRAWER_INSET_DP = 96
         private const val DRAWER_CLOSED_TOP_RATIO = 0.355f
         private const val SPLIT_STEP_DELAY_MS = 800L
         private const val SPLIT_HOME_DELAY_MS = 200L
