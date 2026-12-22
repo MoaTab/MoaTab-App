@@ -5,4 +5,4 @@
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="false"
     android:description="@string/split_service_description"
-    android:notificationTimeout="100" />
+    android:notificationTimeout="0" />

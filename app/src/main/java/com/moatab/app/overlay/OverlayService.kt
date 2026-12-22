@@ -263,6 +263,7 @@ class OverlayService : LifecycleService() {
     }
 
     private var splitJob: Job? = null
+    private val isSamsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
 
     /**
      * 화면 분할 작업 실행. 시스템은 늘 반반으로 나누므로, 켜진 뒤에 분할선을 끌어 저장한 비율로 맞춘다.
@@ -300,9 +301,13 @@ class OverlayService : LifecycleService() {
             toast(getString(R.string.split_ratio_need_service))
             return
         }
-        delay(SPLIT_RATIO_DELAY_MS)
+        delay(SPLIT_SETTLE_MS)
         val screen = screenAndUsableArea().first
-        SplitScreenService.dragDivider(screen.width, screen.height, ratio)
+        // 분할선이 아직 준비되지 않아 놓칠 때가 있어 다시 끈다. 잡았는지 알 수 있는 건 삼성에서만 확인했다.
+        val attempts = if (isSamsung) SPLIT_DRAG_ATTEMPTS else 1
+        repeat(attempts) {
+            if (SplitScreenService.dragDivider(screen.width, screen.height, ratio)) return
+        }
     }
 
     /**
@@ -311,34 +316,40 @@ class OverlayService : LifecycleService() {
      * 이미 분할 중이면 엉뚱한 칸이 바뀌므로 홈으로 나갔다가 연다.
      */
     private suspend fun launchSplitAdjacent(top: Intent, bottom: Intent) {
-        val adjacentOnTop = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
-        val first = if (adjacentOnTop) bottom else top
-        val second = if (adjacentOnTop) top else bottom
+        val first = if (isSamsung) bottom else top
+        val second = if (isSamsung) top else bottom
         startActivity(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         delay(SPLIT_HOME_DELAY_MS)
-        startActivity(first.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        delay(SPLIT_STEP_DELAY_MS)
-        startActivity(second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
+        SplitScreenService.awaitWindow(first.component?.packageName, SPLIT_STEP_DELAY_MS) {
+            startActivity(first.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        SplitScreenService.awaitWindow(second.component?.packageName, SPLIT_WINDOW_TIMEOUT_MS) {
+            startActivity(second.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
+        }
     }
 
     /** Android 12 이하: 위쪽 앱을 연 뒤 접근성 서비스로 분할을 켜고, 아래쪽 앱을 옆 칸에 연다. 켜지 못하면 false. */
     private suspend fun launchSplitWithToggle(top: Intent, bottom: Intent): Boolean {
-        startActivity(top.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        delay(SPLIT_STEP_DELAY_MS)
+        SplitScreenService.awaitWindow(top.component?.packageName, SPLIT_STEP_DELAY_MS) {
+            startActivity(top.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        delay(SPLIT_SETTLE_MS)
         if (!SplitScreenService.toggleSplitScreen()) {
             toast(getString(R.string.split_failed))
             return false
         }
         delay(SPLIT_STEP_DELAY_MS)
-        startActivity(
-            bottom.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
-                    Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT,
-            ),
-        )
+        SplitScreenService.awaitWindow(bottom.component?.packageName, SPLIT_WINDOW_TIMEOUT_MS) {
+            startActivity(
+                bottom.addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                        Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT,
+                ),
+            )
+        }
         return true
     }
 
@@ -684,8 +695,12 @@ class OverlayService : LifecycleService() {
         private const val DRAWER_INSET_DP = 96
         private const val DRAWER_CLOSED_TOP_RATIO = 0.355f
         private const val SPLIT_STEP_DELAY_MS = 800L
-        private const val SPLIT_HOME_DELAY_MS = 500L
-        private const val SPLIT_RATIO_DELAY_MS = 1500L
+        private const val SPLIT_HOME_DELAY_MS = 200L
+        private const val SPLIT_WINDOW_TIMEOUT_MS = 1500L
+
+        /** 창이 뜬 뒤 분할 애니메이션이 끝나기를 기다리는 시간. */
+        private const val SPLIT_SETTLE_MS = 600L
+        private const val SPLIT_DRAG_ATTEMPTS = 4
         private const val LIFT_THRESHOLD_DP = 10
         private const val SNAP_DURATION_MS = 280L
 
