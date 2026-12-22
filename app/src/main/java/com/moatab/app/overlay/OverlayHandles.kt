@@ -1,16 +1,19 @@
 package com.moatab.app.overlay
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -138,8 +141,20 @@ internal val HandleLiftedSize = 56.dp
  * 안쪽 모서리 반경은 42dp 이고 탭 너비까지만 적용된다.
  */
 @Composable
-internal fun DrawerHandle(progress: Float, onRight: Boolean, onClick: () -> Unit) {
-    val shape = EdgeTabShape(42.dp, onRight)
+internal fun DrawerHandle(progress: Float, onRight: Boolean, pull: Float, onClick: () -> Unit) {
+    // 접힌 손잡이를 떼면 퀵 바 손잡이처럼 용수철을 따라 원으로 바뀐다.
+    val follow by animateFloatAsState(
+        targetValue = pull,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 600f),
+        label = "drawerHandleLift",
+    )
+    val lift = if (progress == 0f) follow else 0f
+    val shape = if (lift == 0f) EdgeTabShape(42.dp, onRight) else LiftedTabShape(lift, onRight)
+    val width = if (progress == 0f) {
+        lerp(HandleClosedWidth, HandleLiftedSize, lift)
+    } else {
+        lerp(HandleClosedWidth, HandleOpenWidth, progress)
+    }
     val expanded = progress > 0.5f
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -148,8 +163,8 @@ internal fun DrawerHandle(progress: Float, onRight: Boolean, onClick: () -> Unit
     ) {
         Box(
             modifier = Modifier
-                .width(lerp(HandleClosedWidth, HandleOpenWidth, progress))
-                .fillMaxHeight()
+                .width(width)
+                .height(lerp(HandleHeight, HandleLiftedSize, lift))
                 .clip(shape)
                 .background(OverlayColors.glass)
                 // 열릴수록 테두리가 옅어진다.
@@ -157,8 +172,8 @@ internal fun DrawerHandle(progress: Float, onRight: Boolean, onClick: () -> Unit
                     shape,
                     OverlayColors.glassBorder.copy(alpha = OverlayColors.glassBorder.alpha * (1f - progress)),
                     1.dp,
-                    openLeft = !onRight,
-                    openRight = onRight,
+                    openLeft = !onRight && lift == 0f,
+                    openRight = onRight && lift == 0f,
                 )
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,

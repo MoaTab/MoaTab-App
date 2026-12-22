@@ -538,7 +538,8 @@ class OverlayService : LifecycleService() {
         screenH: Int,
         density: Float,
     ): WebViewWindows {
-        val onRight = saved.x + saved.width / 2 > screenW / 2
+        var onRight = saved.x + saved.width / 2 > screenW / 2
+        val side = MutableStateFlow(onRight)
         val gap = (RESIZE_OUTSIDE_DP * density).toInt()
         val minH = (MIN_WINDOW_DP * density).toInt()
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
@@ -561,7 +562,22 @@ class OverlayService : LifecycleService() {
         var resizer: ResizeWindow? = null
         val handleH = (HandleHeight.value * density).toInt()
         val closedW = (HandleClosedWidth.value * density).toInt()
-        val closedTop = (screenH * DRAWER_CLOSED_TOP_RATIO).toInt()
+        var closedTop = (screenH * DRAWER_CLOSED_TOP_RATIO).toInt()
+        // 끌어 옮길 때 상태 표시줄을 덮지 않는다.
+        val minTop = screenAndUsableArea().second.y
+
+        // 접힌 손잡이를 끌어 떼는 동안: 가장자리에서 떨어진 거리, 손잡이 창 너비, 동그래진 정도.
+        val liftedW = (HandleLiftedSize.value * density).toInt()
+        var inward = 0
+        var handleW = closedW
+        val lift = MutableStateFlow(0f)
+        var snap: Job? = null
+
+        fun moveInward(value: Int) {
+            inward = value
+            handleW = if (value > 0) liftedW else closedW
+            lift.value = (value / (LIFT_DISTANCE_DP * density)).coerceIn(0f, 1f)
+        }
 
         // 0 = 닫힘, 1 = 열림. 패널은 창 안에서 밀려 들어오고 손잡이 창은 그 가장자리를 따라간다.
         val progress = MutableStateFlow(0f)
@@ -569,19 +585,21 @@ class OverlayService : LifecycleService() {
 
         fun handleRect(p: Float): WindowRect {
             // 창 크기는 그대로 두고 옮기기만 한다. 크기까지 바꾸면 움직이는 동안 그림이 늘어나 깨진다.
-            val closedX = if (onRight) screenW - closedW else 0
+            val closedX = if (onRight) screenW - handleW - inward else inward
             val openX = if (onRight) rect.x - closedW else rect.width
             val openY = rect.y + (rect.height - handleH) / 2
             return WindowRect(
                 x = closedX + ((openX - closedX) * p).roundToInt(),
                 y = closedTop + ((openY - closedTop) * p).roundToInt(),
-                width = closedW,
+                width = handleW,
                 height = handleH,
             )
         }
 
         fun setExpanded(open: Boolean) {
             expanded.value = open
+            snap?.cancel()
+            moveInward(0)
             if (open) panel?.setVisible(true)
             resizer?.window?.setVisible(false)
             refreshScrim()
@@ -607,13 +625,14 @@ class OverlayService : LifecycleService() {
         ) {
             MoaTabTheme {
                 val p by progress.collectAsState()
+                val right by side.collectAsState()
                 WebViewPanel(
                     modifier = Modifier.graphicsLayer {
-                        translationX = (if (onRight) 1f else -1f) * (1f - p) * size.width
+                        translationX = (if (right) 1f else -1f) * (1f - p) * size.width
                     },
                     url = webView.url,
                     display = OverlayDisplay.DRAWER,
-                    drawerOnRight = onRight,
+                    drawerOnRight = right,
                     onOpenInBrowser = { openInBrowser(webView.url) },
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
@@ -621,18 +640,84 @@ class OverlayService : LifecycleService() {
                 )
             }
         }
+        val drag = object : WindowDragListener {
+            private var startInward = 0
+            private var startTop = 0
+
+            override fun onStart() {
+                snap?.cancel()
+                startInward = inward
+                if (expanded.value) {
+                    slide?.cancel()
+                    progress.value = 1f
+                    startTop = rect.y
+                    resizer?.window?.setVisible(false)
+                } else {
+                    slide?.cancel()
+                    progress.value = 0f
+                    panel.setVisible(false)
+                    startTop = closedTop
+                }
+            }
+
+            // 펼친 상태에서는 위아래로 옮기고, 접힌 상태에서는 퀵 바처럼 떼어 어디로든 옮긴다.
+            override fun onDrag(dx: Int, dy: Int) {
+                if (expanded.value) {
+                    val top = (startTop + dy).coerceIn(minTop, (screenH - rect.height - gap).coerceAtLeast(minTop))
+                    rect = rect.copy(y = top)
+                    panel.update(rect)
+                } else {
+                    val moved = startInward + if (onRight) -dx else dx
+                    moveInward(moved.coerceIn(0, (screenW - liftedW).coerceAtLeast(0)))
+                    closedTop = (startTop + dy).coerceIn(minTop, (screenH - handleH).coerceAtLeast(minTop))
+                }
+                handle?.update(handleRect(progress.value))
+            }
+
+            override fun onEnd(rawX: Float) {
+                if (expanded.value) {
+                    resizer?.follow(rect)
+                    resizer?.window?.setVisible(true)
+                    return
+                }
+                val toRight = rawX >= screenW / 2f
+                if (toRight != onRight) {
+                    // 같은 자리를 반대쪽 가장자리에서 잰 거리로 바꾼다.
+                    moveInward((screenW - inward - handleW).coerceAtLeast(0))
+                    onRight = toRight
+                    side.value = toRight
+                    rect = rect.copy(x = if (toRight) screenW - rect.width else 0)
+                    panel.update(rect)
+                    resizer?.follow(rect)
+                    handle?.update(handleRect(0f))
+                }
+                snap = lifecycleScope.launch(AndroidUiDispatcher.Main) {
+                    animate(
+                        initialValue = inward.toFloat(),
+                        targetValue = 0f,
+                        animationSpec = spring(dampingRatio = SNAP_DAMPING, stiffness = Spring.StiffnessMediumLow),
+                    ) { value, _ ->
+                        moveInward(value.roundToInt().coerceAtLeast(0))
+                        handle?.update(handleRect(0f))
+                    }
+                }
+            }
+        }
         handle = addOverlayWindow(
             decorParams(closedW, handleH, x = 0, y = 0),
+            windowDrag = drag,
         ) {
             MoaTabTheme {
                 val p by progress.collectAsState()
-                DrawerHandle(progress = p, onRight = onRight, onClick = { setExpanded(!expanded.value) })
+                val right by side.collectAsState()
+                val pull by lift.collectAsState()
+                DrawerHandle(progress = p, onRight = right, pull = pull, onClick = { setExpanded(!expanded.value) })
             }
         }
         handle.update(handleRect(0f))
         var start = rect
         val resize = addResizeWindow(
-            flip = onRight,
+            flip = { onRight },
             rect = rect,
             screenW = screenW,
             screenH = screenH,
@@ -640,7 +725,7 @@ class OverlayService : LifecycleService() {
         ) { dx, dy ->
             // 안쪽 모서리를 끌어 너비와 높이를 따로 바꾼다. 오른쪽 드로어는 왼쪽으로 끌면 넓어진다.
             val width = (start.width + if (onRight) -dx else dx).coerceIn(minW, maxW)
-            val height = (start.height + dy).coerceIn(minH, maxH)
+            val height = (start.height + dy).coerceIn(minH, (screenH - rect.y - gap).coerceAtLeast(minH))
             rect = rect.copy(width = width, height = height, x = if (onRight) screenW - width else 0)
             panel.update(rect)
             handle.update(handleRect(progress.value))
@@ -690,7 +775,7 @@ class OverlayService : LifecycleService() {
         val screen = screenAndUsableArea().first
         var start = current
         val resize = addResizeWindow(
-            flip = false,
+            flip = { false },
             rect = current.within(area),
             screenW = screen.width,
             screenH = screen.height,
@@ -712,7 +797,7 @@ class OverlayService : LifecycleService() {
      * 표시는 모서리에서 [RESIZE_OUTSIDE_DP] 바깥에 놓이고, 터치 영역은 화면 밖으로 나가지 않게 안으로 당긴다.
      */
     private fun addResizeWindow(
-        flip: Boolean,
+        flip: () -> Boolean,
         rect: WindowRect,
         screenW: Int,
         screenH: Int,
@@ -724,15 +809,18 @@ class OverlayService : LifecycleService() {
         val mark = (RESIZE_MARK_DP * density).toInt()
         val outside = (RESIZE_OUTSIDE_DP * density).toInt()
         val markOffset = MutableStateFlow(IntOffset.Zero)
+        val flipped = MutableStateFlow(flip())
 
         /** 손잡이 창의 자리를 구하고, 창 안에서 표시가 놓일 만큼을 [markOffset] 에 둔다. */
         fun place(body: WindowRect): WindowRect {
+            val left = flip()
+            flipped.value = left
             // 표시의 안쪽 위 모서리. 여기서 바깥·아래로 14dp.
-            val markX = if (flip) body.x - outside + mark else body.x + body.width + outside - mark
+            val markX = if (left) body.x - outside + mark else body.x + body.width + outside - mark
             val markY = body.y + body.height + outside - mark
-            val x = if (flip) (markX - size).coerceAtLeast(0) else markX.coerceAtMost(screenW - size)
+            val x = if (left) (markX - size).coerceAtLeast(0) else markX.coerceAtMost(screenW - size)
             val y = markY.coerceAtMost(screenH - size)
-            markOffset.value = IntOffset(if (flip) x + size - markX else markX - x, markY - y)
+            markOffset.value = IntOffset(if (left) x + size - markX else markX - x, markY - y)
             return WindowRect(x, y, size, size)
         }
 
@@ -747,7 +835,8 @@ class OverlayService : LifecycleService() {
         ) {
             MoaTabTheme {
                 val offset by markOffset.collectAsState()
-                ResizeHandle(flip, offset.x, offset.y)
+                val left by flipped.collectAsState()
+                ResizeHandle(left, offset.x, offset.y)
             }
         }
         return ResizeWindow(window) { window.update(place(it)) }
