@@ -292,13 +292,12 @@ private fun TypeCard(title: Int, body: Int, type: TaskType, selected: Boolean, o
     }
 }
 
-/** 카드 그림(120x84): 웹뷰는 폰 아래쪽에 창(고르면 주색), 화면 분할은 폰을 위아래 두 칸으로. */
+/** 카드 그림(120x84): 웹뷰는 폰 아래쪽에 창, 화면 분할은 폰을 위아래 두 칸으로. 고르면 창과 위 칸이 주색이 된다. */
 @Composable
 private fun TypeIllustration(type: TaskType, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
     val line = if (selected) colors.onSurface else colors.onSurfaceVariant
     val accent = if (selected) colors.primary else colors.surfaceVariant
-    val panel = colors.surfaceVariant
     Box(
         modifier = Modifier
             .size(width = 120.dp, height = 84.dp)
@@ -317,7 +316,7 @@ private fun TypeIllustration(type: TaskType, selected: Boolean) {
                     drawLine(line, Offset(52f * u, 58f * u), Offset(68f * u, 58f * u), 1.6f * u, cap = StrokeCap.Round)
                     drawLine(line, Offset(52f * u, 64f * u), Offset(62f * u, 64f * u), 1.6f * u, cap = StrokeCap.Round)
                 } else {
-                    rect(42f, 10f, 36f, 31f, 3f, panel)
+                    rect(42f, 10f, 36f, 31f, 3f, accent)
                     rect(42f, 43f, 36f, 31f, 3f, null)
                 }
             },
