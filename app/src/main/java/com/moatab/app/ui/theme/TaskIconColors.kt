@@ -1,8 +1,9 @@
 package com.moatab.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /** 작업 아이콘 배경·글자 색 한 쌍. */
 data class TaskIconColor(val background: Color, val content: Color)
@@ -32,8 +33,12 @@ object TaskIconColors {
         TaskIconColor(Color(0xFFC6C6CA), Color(0xFF2F2F32)),
     )
 
+    /** 기기 설정이 아니라 지금 적용된 앱 테마를 따른다(설정에서 라이트·다크를 고를 수 있다). */
     @Composable
-    fun get(index: Int, darkTheme: Boolean = isSystemInDarkTheme()): TaskIconColor {
+    fun get(
+        index: Int,
+        darkTheme: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
+    ): TaskIconColor {
         val palette = if (darkTheme) dark else light
         return palette[index.mod(COUNT)]
     }

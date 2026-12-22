@@ -48,6 +48,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.ui.theme.keepAll
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.permission.AppPermission
 import com.moatab.app.permission.PermissionState
 import com.moatab.app.permission.rememberPermissionRequester
@@ -57,7 +59,7 @@ private enum class OnboardingStep { INTRO_1, INTRO_2, INTRO_3, PERMISSIONS, NOTE
 
 // 캔버스 "온보딩" 디자인(390x844)의 글자 수치를 그대로 옮긴 스타일.
 private fun type(size: Int, line: Int, weight: FontWeight) =
-    TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    TextStyle(fontSize = size.sp, lineHeight = line.sp, lineHeightStyle = CssLineHeight, fontWeight = weight)
 
 private val PageTitle = type(24, 32, FontWeight.Bold)
 private val PageSubtitle = type(14, 20, FontWeight.Normal)
@@ -175,12 +177,14 @@ fun OnboardingScreen(
 
             if (step == OnboardingStep.PERMISSIONS) {
                 Text(
-                    text = stringResource(
-                        if (permissions.requiredGranted) {
-                            R.string.onboarding_permissions_done
-                        } else {
-                            R.string.onboarding_permissions_hint
-                        },
+                    text = keepAll(
+                        stringResource(
+                            if (permissions.requiredGranted) {
+                                R.string.onboarding_permissions_done
+                            } else {
+                                R.string.onboarding_permissions_hint
+                            },
+                        ),
                     ),
                     style = type(13, 19, FontWeight.Normal),
                     color = colors.onSurfaceVariant,
@@ -251,7 +255,7 @@ private fun IntroPage(art: IntroArt, title: String, body: String) {
     Spacer(Modifier.height(24.dp))
     Text(text = title, style = PageTitle, color = colors.onSurface)
     Spacer(Modifier.height(8.dp))
-    Text(text = body, style = IntroBody, color = colors.onSurfaceVariant)
+    Text(text = keepAll(body), style = IntroBody, color = colors.onSurfaceVariant)
     Spacer(Modifier.height(16.dp))
 }
 
@@ -334,7 +338,7 @@ private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick:
                     color = colors.onSurface,
                 )
                 Text(
-                    text = stringResource(desc),
+                    text = keepAll(stringResource(desc)),
                     style = type(13, 19, FontWeight.Normal),
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 3.dp),
@@ -441,7 +445,7 @@ private fun NoteCard(icon: Int, title: Int, body: Int, tags: List<Int>) {
                 )
             }
             Text(
-                text = stringResource(body),
+                text = keepAll(stringResource(body)),
                 style = type(14, 21, FontWeight.Normal),
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp),

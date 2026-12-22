@@ -28,12 +28,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWithWebViews
 
-private val RowTitle = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
-private val RowSub = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal)
-private val RowChip = TextStyle(fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+private val RowTitle = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
+private val RowSub = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
+private val RowChip = TextStyle(fontSize = 10.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
 
 /** 여러 작업을 한 면에 이어 붙일 때 쓰는 둥근 바탕(홈·작업 목록 공통). 줄 사이에 1dp 선. */
 @Composable
@@ -74,6 +75,7 @@ internal fun TaskRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val chipColor = if (item.task.type == TaskType.SPLIT) colors.tertiary else colors.primary
+    val chipContent = if (item.task.type == TaskType.SPLIT) colors.onTertiary else colors.onPrimary
     val chipLabel = if (item.task.type == TaskType.SPLIT) R.string.task_type_split else R.string.task_type_webview
     Box(
         modifier = modifier
@@ -116,7 +118,7 @@ internal fun TaskRow(
                 .height(16.dp),
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 7.dp)) {
-                Text(text = stringResource(chipLabel), style = RowChip, color = Color.White)
+                Text(text = stringResource(chipLabel), style = RowChip, color = chipContent)
             }
         }
         Box(modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 8.dp)) {

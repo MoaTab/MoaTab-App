@@ -52,46 +52,57 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.OverlayDisplay
+import com.moatab.app.ui.theme.openBorder
 import kotlin.math.roundToInt
 
 private val RowLabel = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
 private val AddButtonText = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
 private val EmptyTitle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-private val EmptyBody = TextStyle(fontSize = 13.sp, lineHeight = 19.sp)
-private val CardName = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-private val CardUrl = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+private val EmptyBody = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, lineHeightStyle = CssLineHeight)
+private val CardName = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val CardUrl = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight)
 private val CardLetter = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold)
 private val SegmentText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
 private val BarUrl = TextStyle(fontSize = 11.sp)
+private val CanvasUrl = TextStyle(fontSize = 12.sp, fontFamily = FontFamily.Monospace)
 private val GlobeLabel = TextStyle(fontSize = 12.sp)
 private val UrlFieldText = TextStyle(fontSize = 14.sp)
-private val ChipText = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+private val ChipText = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
 private val ChipLetter = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold)
 private val MoveHintText = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
 private val PickButtonText = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -127,7 +138,7 @@ internal fun WebSettingsStep(
         if (views.isNotEmpty() && pagerState.currentPage >= views.size) pagerState.scrollToPage(views.size - 1)
     }
     Column(modifier = Modifier.fillMaxSize()) {
-        StepTitle(R.string.task_web_title, R.string.task_web_subtitle)
+        StepTitle(R.string.task_web_title, R.string.task_web_subtitle, bottom = 20.dp)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -199,7 +210,7 @@ internal fun WebSettingsStep(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .padding(bottom = 16.dp),
+                                .padding(bottom = 18.dp),
                         ) {
                             repeat(views.size) { index ->
                                 val active = index == pagerState.currentPage
@@ -217,7 +228,7 @@ internal fun WebSettingsStep(
                 }
             }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(29.dp))
         BottomButton(
             text = R.string.onboarding_next,
             enabled = draft.urlsReady,
@@ -293,7 +304,7 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
                 Text(
                     text = view.label.firstOrNull { it.isLetterOrDigit() }?.uppercase().orEmpty(),
                     style = CardLetter,
-                    color = Color.White,
+                    color = colors.onPrimary,
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -330,7 +341,8 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(top = 12.dp, bottom = 24.dp),
         ) {
             // 미리보기는 330dp 높이를 기준으로 그리고, 칸이 낮으면 비례해서 줄인다.
             val scale = (maxHeight.value / 330f).coerceIn(0.5f, 1f)
@@ -341,7 +353,7 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
             onSelect = onDisplayChange,
             modifier = Modifier
                 .padding(horizontal = 12.dp)
-                .padding(bottom = 44.dp),
+                .padding(bottom = 60.dp),
         )
     }
 }
@@ -377,49 +389,77 @@ private fun SegmentedDisplay(selected: OverlayDisplay, onSelect: (OverlayDisplay
     }
 }
 
-/** 브라우저 창 모양 미리보기: 위에 주소줄(34dp), 가운데 지구본과 '웹뷰'. */
+/** 브라우저 창 그림의 치수. 2단계 미리보기([PreviewFrame])와 3단계 배치 판([CanvasFrame])이 조금 다르다. */
+private class FrameSpec(
+    val radius: Dp,
+    val barHeight: Dp,
+    val barStart: Dp,
+    val barEnd: Dp,
+    val urlStyle: TextStyle,
+    val barIcon: Dp,
+    val globe: Dp,
+    val gap: Dp,
+)
+
+private val PreviewFrame = FrameSpec(20.dp, 34.dp, 10.dp, 10.dp, BarUrl, 14.dp, 34.dp, 4.dp)
+private val CanvasFrame = FrameSpec(18.dp, 36.dp, 12.dp, 6.dp, CanvasUrl, 16.dp, 28.dp, 6.dp)
+
+/** 표시 방식별 창 모양. 화면 가장자리에 붙는 쪽은 각지고, 떠 있는 위쪽 모서리만 둥글다. */
+private fun OverlayDisplay.frameShape(radius: Dp, onRight: Boolean): RoundedCornerShape = when (this) {
+    OverlayDisplay.DRAWER -> if (onRight) RoundedCornerShape(topStart = radius) else RoundedCornerShape(topEnd = radius)
+    OverlayDisplay.BOTTOM_SHEET, OverlayDisplay.POPUP -> RoundedCornerShape(topStart = radius, topEnd = radius)
+}
+
+/** 브라우저 창 그림: 위에 주소줄, 가운데 지구본. [body] 는 지구본 아래에 붙는 글자. */
 @Composable
 private fun BrowserFrame(
     url: String,
-    shape: RoundedCornerShape,
+    display: OverlayDisplay,
+    spec: FrameSpec,
     modifier: Modifier = Modifier,
-    borderLeft: Boolean = true,
+    openBottom: Boolean = false,
+    /** 드로어가 오른쪽 가장자리에 붙었는지. 모양이 거울상이 된다. */
+    onRight: Boolean = false,
+    body: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val line = colors.outline
+    val shape = display.frameShape(spec.radius, onRight)
     Column(
         modifier = modifier
-            .background(Color.White, shape)
             .clip(shape)
-            .drawBehind {
-                val w = 1.5.dp.toPx()
-                // 바깥 테두리. 드로어는 화면 가장자리에 붙어 있어 왼쪽 선이 없다.
-                drawLine(line, Offset(0f, w / 2), Offset(size.width, w / 2), w)
-                drawLine(line, Offset(size.width - w / 2, 0f), Offset(size.width - w / 2, size.height), w)
-                drawLine(line, Offset(0f, size.height - w / 2), Offset(size.width, size.height - w / 2), w)
-                if (borderLeft) drawLine(line, Offset(w / 2, 0f), Offset(w / 2, size.height), w)
-            },
+            .background(colors.surfaceContainerLowest)
+            // 드로어는 화면 가장자리에 붙는 쪽 선이 없다.
+            .openBorder(
+                shape,
+                line,
+                1.5.dp,
+                openLeft = display == OverlayDisplay.DRAWER && !onRight,
+                openRight = display == OverlayDisplay.DRAWER && onRight,
+                openBottom = openBottom,
+            ),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(spec.barHeight)
                 .drawBehind {
-                    drawLine(line, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx())
+                    val y = size.height - 0.5.dp.toPx()
+                    drawLine(line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                 }
-                .padding(horizontal = 10.dp),
+                .padding(start = spec.barStart, end = spec.barEnd),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_link),
+                painter = painterResource(R.drawable.ic_link_line),
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(14.dp),
             )
             Text(
                 text = url,
-                style = BarUrl,
+                style = spec.urlStyle,
                 color = colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -429,81 +469,120 @@ private fun BrowserFrame(
                 painter = painterResource(R.drawable.ic_more_dots),
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(spec.barIcon),
             )
             Icon(
                 painter = painterResource(R.drawable.ic_close_line),
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(spec.barIcon),
             )
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(spec.gap, Alignment.CenterVertically),
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
         ) {
             Icon(
-                painter = painterResource(R.drawable.ic_glyph_globe),
+                painter = painterResource(R.drawable.ic_globe_thin),
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(34.dp),
+                modifier = Modifier.size(spec.globe),
             )
-            Text(text = stringResource(R.string.task_web_frame_label), style = GlobeLabel, color = colors.onSurfaceVariant)
+            body()
         }
     }
 }
 
-/** 표시 방식 미리보기. 바텀시트는 아래에서 올라온 창(위에 손잡이), 드로어는 오른쪽 가장자리 창(손잡이 칩), 팝업은 가운데 창. */
+@Composable
+private fun FrameLabel() {
+    Text(
+        text = stringResource(R.string.task_web_frame_label),
+        style = GlobeLabel,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** 드로어 안쪽 변에 붙는 18x52dp 손잡이. */
+@Composable
+private fun EdgeHandle(modifier: Modifier = Modifier, onRight: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(width = 18.dp, height = 52.dp)
+            .background(
+                colors.surfaceVariant,
+                if (onRight) {
+                    RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp)
+                } else {
+                    RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
+                },
+            ),
+    ) {
+        Icon(
+            painter = painterResource(if (onRight) R.drawable.ic_chevron_right else R.drawable.ic_chevron_left),
+            contentDescription = null,
+            tint = colors.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+        )
+    }
+}
+
+/** 크기 조절 표시: 14dp ㄱ자, 선 2dp, 모서리 6dp. */
+@Composable
+private fun CornerMark(color: Color, modifier: Modifier = Modifier, flip: Boolean = false) {
+    Box(
+        modifier = modifier
+            .size(14.dp)
+            .scale(scaleX = if (flip) -1f else 1f, scaleY = 1f)
+            .drawBehind {
+                val w = 2.dp.toPx()
+                val r = 6.dp.toPx() - w / 2
+                val x = size.width - w / 2
+                val y = size.height - w / 2
+                val path = Path().apply {
+                    moveTo(x, 0f)
+                    lineTo(x, y - r)
+                    arcTo(Rect(x - 2 * r, y - 2 * r, x, y), 0f, 90f, false)
+                    lineTo(0f, y)
+                }
+                drawPath(path, color, style = Stroke(w))
+            },
+    )
+}
+
+/** 표시 방식 미리보기. 바텀시트는 위에 손잡이 막대, 드로어는 오른쪽에 손잡이와 크기 조절 표시, 팝업은 떠 있는 창. */
 @Composable
 private fun DisplayPreview(display: OverlayDisplay, url: String, scale: Float) {
     val colors = MaterialTheme.colorScheme
-    when (display) {
-        OverlayDisplay.BOTTOM_SHEET -> Box {
-            BrowserFrame(
-                url = url,
-                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                modifier = Modifier.size(width = 272.dp * scale, height = 292.dp * scale),
-            )
+    val (width, height) = when (display) {
+        OverlayDisplay.BOTTOM_SHEET -> 272.dp to 292.dp
+        OverlayDisplay.DRAWER -> 214.dp to 306.dp
+        OverlayDisplay.POPUP -> 232.dp to 260.dp
+    }
+    Box {
+        BrowserFrame(
+            url = url,
+            display = display,
+            spec = PreviewFrame,
+            modifier = Modifier.size(width = width * scale, height = height * scale),
+        ) { FrameLabel() }
+        if (display == OverlayDisplay.BOTTOM_SHEET) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = (-9).dp)
+                    .offset(y = (-7.5).dp)
                     .size(width = 36.dp, height = 4.dp)
                     .background(colors.onSurfaceVariant, RoundedCornerShape(2.dp)),
             )
         }
-        OverlayDisplay.DRAWER -> Box {
-            BrowserFrame(
-                url = url,
-                shape = RoundedCornerShape(topEnd = 20.dp),
-                borderLeft = false,
-                modifier = Modifier.size(width = 214.dp * scale, height = 306.dp * scale),
-            )
-            // 오른쪽 가장자리의 손잡이 칩
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(x = 17.dp)
-                    .size(width = 17.dp, height = 52.dp)
-                    .background(colors.surfaceVariant, RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp, topStart = 4.dp, bottomStart = 4.dp)),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_chevron_left),
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(12.dp),
-                )
-            }
+        if (display == OverlayDisplay.DRAWER) {
+            EdgeHandle(Modifier.align(Alignment.CenterEnd).offset(x = 18.dp))
+            CornerMark(colors.onSurfaceVariant, Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 16.dp))
         }
-        OverlayDisplay.POPUP -> BrowserFrame(
-            url = url,
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.size(width = 232.dp * scale, height = 260.dp * scale),
-        )
     }
 }
 
@@ -548,7 +627,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 20.dp),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -569,7 +648,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                     modifier = Modifier
                         .weight(1f)
                         .height(40.dp)
-                        .background(Color.White, RoundedCornerShape(20.dp))
+                        .background(colors.surfaceContainerLowest, RoundedCornerShape(20.dp))
                         .padding(horizontal = 12.dp),
                 ) {
                     Icon(
@@ -600,7 +679,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                         )
                     }
                     Icon(
-                        painter = painterResource(R.drawable.ic_refresh),
+                        painter = painterResource(R.drawable.ic_refresh_line),
                         contentDescription = stringResource(R.string.task_web_picker_reload),
                         tint = colors.onSurfaceVariant,
                         modifier = Modifier
@@ -618,8 +697,8 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                     .background(colors.surfaceVariant),
             )
         }
-        // 웹 화면
-        Box(modifier = Modifier.weight(1f)) {
+        // 웹 화면. 웹뷰는 바탕을 자기 영역 밖까지 칠하므로 잘라서 위아래 막대를 덮지 않게 한다.
+        Box(modifier = Modifier.weight(1f).clipToBounds()) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
@@ -628,10 +707,14 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT,
                         )
+                        // 페이지를 열기 전에는 화면 바탕이 비친다.
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                                // 바탕색을 정하지 않은 페이지는 브라우저처럼 흰 바탕.
+                                view.setBackgroundColor(android.graphics.Color.WHITE)
                                 if (!url.isNullOrEmpty()) {
                                     currentUrl = url
                                     input = displayUrl(url)
@@ -682,7 +765,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                 contentColor = if (enabled) colors.onPrimary else colors.onSurfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 29.dp)
                     .height(56.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -698,7 +781,7 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
 private const val MIN_WINDOW = 0.22f
 
 /**
- * 웹 작업 3단계: 위 칩으로 웹뷰를 고르고, 화면을 본뜬 판 위에서 창을 끌어 옮기고 오른쪽 아래 모서리를 끌어 키운다.
+ * 웹 작업 3단계: 위 칩으로 웹뷰를 고르고, 화면을 본뜬 판 위에서 창을 끌어 옮기고 오른쪽 아래 모서리(시트는 위쪽 막대)를 끌어 키운다.
  * 오른쪽 위 버튼은 고른 창을 표시 방식의 기본 배치로 되돌린다.
  */
 @Composable
@@ -766,24 +849,24 @@ private fun WindowChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(start = 5.dp, end = 14.dp),
+            modifier = Modifier.padding(start = 7.dp, end = 15.dp),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(28.dp)
-                    .background(Color.White, CircleShape),
+                    .background(colors.surfaceContainerLowest, CircleShape),
             ) {
                 Text(
                     text = label.firstOrNull { it.isLetterOrDigit() }?.uppercase().orEmpty(),
                     style = ChipLetter,
-                    color = colors.onSurface,
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
                 )
             }
             Text(
                 text = label,
                 style = ChipText,
-                color = colors.onSurface,
+                color = if (selected) colors.onSurface else colors.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 96.dp),
@@ -805,7 +888,7 @@ private fun PlacementCanvas(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surfaceContainer)
+            .background(colors.background)
             .drawBehind {
                 drawLine(line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
                 drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
@@ -823,6 +906,8 @@ private fun PlacementCanvas(
             val placement = view.effectivePlacement
             val isSelected = index == selected
             val currentPlacement by rememberUpdatedState(placement)
+            val currentView by rememberUpdatedState(view)
+            val flip = view.display == OverlayDisplay.DRAWER && placement.onRight
             val onChange by rememberUpdatedState(onPlacementChange)
             Box(
                 modifier = Modifier
@@ -835,7 +920,15 @@ private fun PlacementCanvas(
                         detectTapGestures { onSelect(index) }
                     }
                     .pointerInput(index) {
-                        detectDragGestures(onDragStart = { onSelect(index) }) { change, drag ->
+                        detectDragGestures(
+                            onDragStart = { onSelect(index) },
+                            onDragEnd = {
+                                // 드로어는 실행할 때 가장자리에 붙으므로 놓으면 가까운 쪽에 붙인다.
+                                if (currentView.display == OverlayDisplay.DRAWER) {
+                                    onChange(index, currentPlacement.snappedToEdge())
+                                }
+                            },
+                        ) { change, drag ->
                             change.consume()
                             val p = currentPlacement
                             val nx = (p.x + drag.x / canvasW).coerceIn(0f, 1f - p.width)
@@ -844,132 +937,152 @@ private fun PlacementCanvas(
                         }
                     },
             ) {
-                WindowBody(view = view, selected = isSelected)
-                if (isSelected) {
-                    ResizeHandle(
+                WindowBody(view = view, selected = isSelected, onRight = flip)
+                if (isSelected && view.display == OverlayDisplay.BOTTOM_SHEET) {
+                    // 시트는 아래에 붙어 있어 위쪽 막대를 끌어 높이를 바꾼다. 끌 수 있는 영역은 막대보다 넓다.
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 18.dp, y = 18.dp)
+                            .align(Alignment.TopCenter)
+                            .offset(y = (-30).dp)
+                            .size(width = 120.dp, height = 36.dp)
                             .pointerInput(index) {
                                 detectDragGestures { change, drag ->
                                     change.consume()
                                     val p = currentPlacement
-                                    val nw = (p.width + drag.x / canvasW).coerceIn(MIN_WINDOW, 1f - p.x)
-                                    val nh = (p.height + drag.y / canvasH).coerceIn(MIN_WINDOW, 1f - p.y)
-                                    onChange(index, p.copy(width = nw, height = nh))
+                                    val bottom = p.y + p.height
+                                    val ny = (p.y + drag.y / canvasH).coerceIn(0f, (bottom - MIN_WINDOW).coerceAtLeast(0f))
+                                    onChange(index, p.copy(y = ny, height = bottom - ny))
                                 }
                             },
                     )
+                } else if (isSelected) {
+                    // 창이 판 끝에 닿으면 바깥쪽 표시가 잘리므로 안쪽에 그린다. 끄는 영역은 그대로 둔다.
+                    val sideGap = if (flip) placement.x else 1f - placement.x - placement.width
+                    val insideX = sideGap * canvasW < with(density) { 16.dp.toPx() }
+                    val insideY = (1f - placement.y - placement.height) * canvasH < with(density) { 16.dp.toPx() }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .align(if (flip) Alignment.BottomStart else Alignment.BottomEnd)
+                            .offset(x = if (flip) (-28).dp else 28.dp, y = 28.dp)
+                            .size(56.dp)
+                            .pointerInput(index, flip) {
+                                detectDragGestures { change, drag ->
+                                    change.consume()
+                                    val p = currentPlacement
+                                    val right = p.x + p.width
+                                    val nw = if (flip) {
+                                        (p.width - drag.x / canvasW).coerceIn(MIN_WINDOW, right)
+                                    } else {
+                                        (p.width + drag.x / canvasW).coerceIn(MIN_WINDOW, 1f - p.x)
+                                    }
+                                    val nh = (p.height + drag.y / canvasH).coerceIn(MIN_WINDOW, 1f - p.y)
+                                    onChange(index, p.copy(x = if (flip) right - nw else p.x, width = nw, height = nh))
+                                }
+                            },
+                    ) {
+                        val dx = if (insideX) (-10).dp else 9.dp
+                        CornerMark(
+                            colors.primary,
+                            Modifier.offset(x = if (flip) -dx else dx, y = if (insideY) (-10).dp else 9.dp),
+                            flip = flip,
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+/** 배치 판 위의 창 하나. 고른 창에는 주색 점선 테두리와 '웹뷰'·'끌어서 이동' 안내가 붙는다. */
 @Composable
-private fun WindowBody(view: WebViewDraft, selected: Boolean) {
+private fun WindowBody(view: WebViewDraft, selected: Boolean, onRight: Boolean) {
     val colors = MaterialTheme.colorScheme
-    val shape = when (view.display) {
-        OverlayDisplay.BOTTOM_SHEET -> RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-        OverlayDisplay.DRAWER -> RoundedCornerShape(topEnd = 20.dp)
-        OverlayDisplay.POPUP -> RoundedCornerShape(20.dp)
-    }
     val accent = colors.primary
     Box(modifier = Modifier.fillMaxSize()) {
         BrowserFrame(
             url = displayUrl(view.url),
-            shape = shape,
-            borderLeft = view.display != OverlayDisplay.DRAWER,
+            display = view.display,
+            spec = CanvasFrame,
+            openBottom = view.display == OverlayDisplay.BOTTOM_SHEET,
+            onRight = onRight,
             modifier = Modifier.fillMaxSize(),
-        )
-        if (view.display == OverlayDisplay.DRAWER) {
+        ) {
+            if (selected) {
+                FrameLabel()
+                MoveHint()
+            }
+        }
+        if (view.display == OverlayDisplay.BOTTOM_SHEET) {
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .offset(x = 18.dp)
-                    .size(width = 18.dp, height = 52.dp)
-                    .background(colors.surfaceVariant, RoundedCornerShape(topEnd = 9.dp, bottomEnd = 9.dp)),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_chevron_left),
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(12.dp),
+                    .align(Alignment.TopCenter)
+                    .offset(y = (-14.5).dp)
+                    .size(width = 40.dp, height = 5.dp)
+                    .background(if (selected) accent else colors.onSurfaceVariant, RoundedCornerShape(3.dp)),
+            )
+        }
+        if (view.display == OverlayDisplay.DRAWER) {
+            EdgeHandle(
+                Modifier
+                    .align(if (onRight) Alignment.CenterStart else Alignment.CenterEnd)
+                    .offset(x = if (onRight) (-18).dp else 18.dp),
+                onRight = onRight,
+            )
+            if (!selected) {
+                CornerMark(
+                    colors.onSurfaceVariant,
+                    Modifier
+                        .align(if (onRight) Alignment.BottomStart else Alignment.BottomEnd)
+                        .offset(x = if (onRight) (-16).dp else 16.dp, y = 16.dp),
+                    flip = onRight,
                 )
             }
         }
         if (selected) {
-            // 고른 창: 주색 점선 테두리와 '끌어서 이동' 칩
+            // 창에서 3dp 띄운 2dp 점선. 둥근 모서리는 그만큼 반경이 커진다.
+            val outlineShape = view.display.frameShape(CanvasFrame.radius + 4.dp, onRight)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .offset(x = (-3).dp, y = (-3).dp)
                     .drawBehind {
-                        val stroke = 2.dp.toPx()
-                        drawRoundRect(
-                            color = accent,
-                            topLeft = Offset(-stroke, -stroke),
-                            size = Size(size.width + 2 * stroke + 6.dp.toPx(), size.height + 2 * stroke + 6.dp.toPx()),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx()),
-                            style = Stroke(
-                                width = stroke,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-                            ),
-                        )
+                        val out = 4.dp.toPx()
+                        val outer = Size(size.width + 2 * out, size.height + 2 * out)
+                        translate(-out, -out) {
+                            drawOutline(
+                                outlineShape.createOutline(outer, layoutDirection, this),
+                                accent,
+                                style = Stroke(
+                                    width = 2.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                                ),
+                            )
+                        }
                     },
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = 60.dp)
-                    .background(colors.surfaceVariant, RoundedCornerShape(11.dp))
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_move_arrows),
-                    contentDescription = null,
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(13.dp),
-                )
-                Text(
-                    text = stringResource(R.string.task_web_drag_hint),
-                    style = MoveHintText,
-                    color = colors.onSurface,
-                )
-            }
         }
     }
 }
 
-/** 오른쪽 아래 키우기 손잡이: 주색 ㄱ자 모서리(끌 수 있는 영역은 40dp). */
 @Composable
-private fun ResizeHandle(modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.primary
-    Box(
-        modifier = modifier
-            .size(40.dp)
-            .offset(x = (-12).dp, y = (-12).dp)
-            .drawBehind {
-                val stroke = 2.dp.toPx()
-                val s = 14.dp.toPx()
-                val ox = size.width / 2 - 6.dp.toPx()
-                val oy = size.height / 2 - 6.dp.toPx()
-                drawLine(accent, Offset(ox + s, oy), Offset(ox + s, oy + s - 6.dp.toPx()), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(accent, Offset(ox + s, oy + s), Offset(ox + 6.dp.toPx(), oy + s), stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                drawArc(
-                    color = accent,
-                    startAngle = 0f,
-                    sweepAngle = 90f,
-                    useCenter = false,
-                    topLeft = Offset(ox + s - 12.dp.toPx(), oy + s - 12.dp.toPx()),
-                    size = Size(12.dp.toPx(), 12.dp.toPx()),
-                    style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-                )
-            },
-    )
+private fun MoveHint() {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .background(colors.surfaceVariant, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_move_arrows),
+            contentDescription = null,
+            tint = colors.onSurface,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(text = stringResource(R.string.task_web_drag_hint), style = MoveHintText, color = colors.onSurface)
+    }
 }
 
 /** 주소에서 `https://` 와 `www.` 를 떼어 짧게 보여 준다. */

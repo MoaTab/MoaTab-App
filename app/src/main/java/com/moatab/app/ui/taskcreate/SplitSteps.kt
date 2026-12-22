@@ -3,7 +3,6 @@ package com.moatab.app.ui.taskcreate
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -40,10 +39,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.apps.filterByQuery
 import kotlin.math.roundToInt
@@ -70,8 +74,8 @@ private const val PAGE_ROWS = 4
 private const val PAGE_SIZE = PAGE_COLUMNS * PAGE_ROWS
 
 private val SearchText = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-private val AppLabel = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal)
-private val BadgeText = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+private val AppLabel = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
+private val BadgeText = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
 private val RatioLabel = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 private val PaneName = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold)
 private val PanePercent = TextStyle(fontSize = 12.sp)
@@ -115,9 +119,13 @@ internal fun SplitAppStep(
                 .clip(RoundedCornerShape(24.dp)),
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                // 검색창(12+44)과 아래 점(16+6) 사이에 4줄이 들어가게 한다. 좁으면 줄 높이를 줄인다.
-                val rowHeight = minOf(100.dp, (maxHeight - 78.dp - 28.dp) / PAGE_ROWS)
-                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                // 검색창(12+44)과 아래 점(16+6) 사이에 4줄이 들어가게 한다. 좁으면 줄 간격을 줄인다. 마지막 줄은 칸과 이름 높이(76)만 차지한다.
+                val rowHeight = minOf(100.dp, (maxHeight - 78.dp - 28.dp - 76.dp) / (PAGE_ROWS - 1))
+                HorizontalPager(
+                    state = pagerState,
+                    verticalAlignment = Alignment.Top,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
                     Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 78.dp)) {
                         pages[page].chunked(PAGE_COLUMNS).forEach { row ->
                             Row(modifier = Modifier.height(rowHeight)) {
@@ -149,7 +157,7 @@ internal fun SplitAppStep(
                     .padding(start = 12.dp, end = 12.dp, top = 12.dp)
                     .fillMaxWidth()
                     .height(44.dp)
-                    .background(Color.White, RoundedCornerShape(22.dp))
+                    .background(colors.surfaceContainerLowest, RoundedCornerShape(22.dp))
                     .padding(horizontal = 16.dp),
             ) {
                 Box(modifier = Modifier.weight(1f)) {
@@ -193,7 +201,7 @@ internal fun SplitAppStep(
                 }
             }
         }
-        Spacer(Modifier.height(29.dp - 24.dp))
+        Spacer(Modifier.height(29.dp))
         BottomButton(
             text = R.string.onboarding_next,
             enabled = draft.appsReady,
@@ -220,7 +228,18 @@ private fun AppCell(app: InstalledApp, order: Int, loadIcon: suspend (String) ->
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(54.dp)
-                    .then(if (order > 0) Modifier.border(3.dp, colors.primary, RoundedCornerShape(18.dp)) else Modifier)
+                    .drawBehind {
+                        // 고른 앱 고리: 칸 바깥으로 3dp.
+                        if (order > 0) {
+                            val w = 3.dp.toPx()
+                            drawRoundRect(
+                                color = colors.primary,
+                                topLeft = Offset(-w, -w),
+                                size = Size(size.width + 2 * w, size.height + 2 * w),
+                                cornerRadius = CornerRadius(21.dp.toPx()),
+                            )
+                        }
+                    }
                     .background(colors.surfaceVariant, RoundedCornerShape(18.dp)),
             ) {
                 AppIcon(app.packageName, loadIcon)
@@ -231,9 +250,11 @@ private fun AppCell(app: InstalledApp, order: Int, loadIcon: suspend (String) ->
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .size(22.dp)
+                        .background(colors.background, CircleShape)
+                        .padding(2.dp)
                         .background(colors.primary, CircleShape),
                 ) {
-                    Text(text = order.toString(), style = BadgeText, color = Color.White)
+                    Text(text = order.toString(), style = BadgeText, color = colors.onPrimary)
                 }
             }
         }
@@ -264,15 +285,15 @@ private fun AppIcon(packageName: String, loadIcon: suspend (String) -> Bitmap?) 
 /** 설명에 굵은 부분이 있는 단계 제목(2단계 '1/2'). */
 @Composable
 internal fun StepTitleRich(title: Int, subtitle: AnnotatedString) {
-    Column(modifier = Modifier.padding(top = 12.dp, bottom = 24.dp)) {
+    Column(modifier = Modifier.padding(top = 12.dp, bottom = 45.dp)) {
         Text(
             text = stringResource(title),
-            style = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
+            style = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             text = subtitle,
-            style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+            style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, lineHeightStyle = CssLineHeight),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp),
         )
@@ -381,8 +402,8 @@ private fun SplitPreview(
             .fillMaxWidth()
             .background(colors.surfaceContainer)
             .drawBehind {
-                drawLine(lineColor, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx())
-                drawLine(lineColor, androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), 1.dp.toPx())
+                drawLine(lineColor, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+                drawLine(lineColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
             }
             .padding(vertical = 1.dp)
             .onSizeChanged { totalPx = it.height.toFloat() },
@@ -391,7 +412,7 @@ private fun SplitPreview(
             Pane(
                 label = topLabel,
                 percent = (ratio * 100).roundToInt(),
-                color = Color.White,
+                color = colors.surfaceContainerLowest,
                 shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
                 modifier = Modifier.weight(ratio),
             )
@@ -454,7 +475,8 @@ private fun Pane(
                 Text(
                     text = label.firstOrNull { it.isLetterOrDigit() }?.toString().orEmpty(),
                     style = PaneLetter,
-                    color = colors.onSurface,
+                    // 디자인은 주색 위에 진한 글자. 다크에서는 밝은 주색 위라 onPrimary 가 진한 색이다.
+                    color = if (colors.background.luminance() < 0.5f) colors.onPrimary else colors.onSurface,
                 )
             }
             Text(

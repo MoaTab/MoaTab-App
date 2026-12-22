@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -188,7 +189,8 @@ internal fun WebViewPanel(
                 }
             }
             AndroidView(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                // 웹뷰는 바탕을 자기 영역 밖까지 칠하므로 잘라서 머리줄을 덮지 않게 한다.
+                modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),
                 factory = { context ->
                     WebView(context).apply {
                         settings.javaScriptEnabled = true

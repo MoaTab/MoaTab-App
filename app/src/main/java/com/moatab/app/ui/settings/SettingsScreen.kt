@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.ThemeMode
 import com.moatab.app.permission.AppPermission
@@ -59,7 +59,7 @@ import com.moatab.app.split.SplitScreenService
 import com.moatab.app.ui.theme.MoaTabTheme
 
 private fun type(size: Int, line: Int, weight: FontWeight) =
-    TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    TextStyle(fontSize = size.sp, lineHeight = line.sp, lineHeightStyle = CssLineHeight, fontWeight = weight)
 
 /**
  * 설정 탭. 디자인(Settings)의 5개 묶음: 오버레이 & 레일 / 웹뷰 & 브라우저 / 권한 및 시스템 상태 /
@@ -136,7 +136,6 @@ internal fun SettingsContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
             .padding(top = 24.dp, bottom = 24.dp),
     ) {
         Text(
@@ -298,7 +297,7 @@ private fun SettingsRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .heightIn(min = 60.dp)
+            .heightIn(min = if (first) 60.dp else 59.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -324,7 +323,7 @@ private fun Chevron() {
         painterResource(R.drawable.ic_chevron_right),
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(20.dp),
     )
 }
 
@@ -374,7 +373,8 @@ private fun SwitchPill(checked: Boolean, onChange: (Boolean) -> Unit) {
                 if (checked) Modifier else Modifier.border(1.5.dp, colors.outline, RoundedCornerShape(14.dp)),
             )
             .clickable { onChange(!checked) }
-            .padding(3.dp),
+            // 꺼짐은 테두리 1.5dp 안쪽에서 3dp.
+            .padding(if (checked) 3.dp else 4.5.dp),
     ) {
         Box(
             modifier = Modifier
@@ -427,7 +427,7 @@ private fun ThemeDropdown(theme: ThemeMode, onChange: (ThemeMode) -> Unit) {
             )
             Spacer(Modifier.width(2.dp))
             Icon(
-                painterResource(R.drawable.ic_chevron_down),
+                painterResource(R.drawable.ic_chevron_right),
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),

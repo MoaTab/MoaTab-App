@@ -134,17 +134,26 @@ data class WebViewDraft(
 }
 
 /** 화면 비율(0..1)로 나타낸 오버레이 창의 위치와 크기. */
-data class Placement(val x: Float, val y: Float, val width: Float, val height: Float)
+data class Placement(val x: Float, val y: Float, val width: Float, val height: Float) {
+    /** 드로어가 붙는 쪽: 창 가운데가 화면 오른쪽 절반에 있으면 오른쪽. 실행할 때도 같은 기준을 쓴다. */
+    val onRight: Boolean get() = x + width / 2 > 0.5f
+
+    /** 드로어를 가까운 가장자리에 붙인다. */
+    fun snappedToEdge(): Placement = copy(x = if (onRight) 1f - width else 0f)
+}
+
+/** 드로어 위아래로 비우는 비율: 디자인 844dp 중 96dp. */
+private const val DRAWER_INSET = 96f / 844f
 
 /**
  * 표시 형태와 크기로 기본 위치를 정한다. 화면 비율로 저장해서 기기·회전이 바뀌어도 같은 배치가 된다.
  * - 바텀시트: 아래에 붙고 폭은 화면 전체, [size] 는 높이
- * - 드로어: 오른쪽 가장자리에 붙고 높이는 화면 전체, [size] 는 폭
+ * - 드로어: 왼쪽 가장자리에 붙고 위아래를 조금 비운다. [size] 는 폭
  * - 팝업: 화면 가운데, [size] 는 가로·세로 비율
  */
 fun placementFor(display: OverlayDisplay, size: Float): Placement = when (display) {
     OverlayDisplay.BOTTOM_SHEET -> Placement(x = 0f, y = 1f - size, width = 1f, height = size)
-    OverlayDisplay.DRAWER -> Placement(x = 1f - size, y = 0f, width = size, height = 1f)
+    OverlayDisplay.DRAWER -> Placement(x = 0f, y = DRAWER_INSET, width = size, height = 1f - 2 * DRAWER_INSET)
     OverlayDisplay.POPUP -> Placement(x = (1f - size) / 2f, y = (1f - size) / 2f, width = size, height = size)
 }
 

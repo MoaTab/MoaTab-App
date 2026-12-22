@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -57,9 +56,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskEntity
@@ -75,11 +76,11 @@ import com.moatab.app.ui.theme.TaskIconColors
 
 // 캔버스 "작업 만들기" 디자인(390x844)의 글자 수치.
 private val HeaderLabel = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-private val StepHeading = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
-private val StepSub = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Normal)
+private val StepHeading = TextStyle(fontSize = 24.sp, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val StepSub = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
 private val SectionLabel = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
-private val CardTitle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
-private val CardBody = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal)
+private val CardTitle = TextStyle(fontSize = 17.sp, lineHeight = 24.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val CardBody = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
 private val InputText = TextStyle(fontSize = 16.sp)
 private val InputCount = TextStyle(fontSize = 12.sp)
 private val ButtonText = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -139,8 +140,8 @@ internal fun Header(step: Int, onBack: () -> Unit) {
 
 /** 단계 제목(24/32 굵게)과 설명(14/20). 아래 내용은 제목에서 24dp 떨어져 시작한다. */
 @Composable
-internal fun StepTitle(title: Int, subtitle: Int? = null) {
-    Column(modifier = Modifier.padding(top = 12.dp, bottom = 24.dp)) {
+internal fun StepTitle(title: Int, subtitle: Int? = null, bottom: Dp = 24.dp) {
+    Column(modifier = Modifier.padding(top = 12.dp, bottom = bottom)) {
         Text(text = stringResource(title), style = StepHeading, color = MaterialTheme.colorScheme.onSurface)
         if (subtitle != null) {
             Text(
@@ -161,8 +162,7 @@ internal fun BottomButton(text: Int, enabled: Boolean, onClick: () -> Unit, onPr
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 24.dp)
-            .navigationBarsPadding(),
+            .padding(bottom = 24.dp),
     ) {
         if (onPrevious != null) {
             Surface(
@@ -243,13 +243,13 @@ private fun TypeCard(title: Int, body: Int, type: TaskType, selected: Boolean, o
             .height(224.dp),
     ) {
         Box {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(100.dp)
-                        .background(Color.White, RoundedCornerShape(16.dp)),
+                        .background(colors.surfaceContainerLowest, RoundedCornerShape(16.dp)),
                 ) {
                     TypeIllustration(type = type, selected = selected)
                 }
@@ -267,7 +267,7 @@ private fun TypeCard(title: Int, body: Int, type: TaskType, selected: Boolean, o
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 24.dp, end = 24.dp)
+                    .padding(top = 26.dp, end = 26.dp)
                     .size(26.dp)
                     .then(
                         if (selected) {
@@ -281,7 +281,7 @@ private fun TypeCard(title: Int, body: Int, type: TaskType, selected: Boolean, o
                     Icon(
                         painter = painterResource(R.drawable.ic_check_line),
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = colors.onPrimary,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -290,12 +290,12 @@ private fun TypeCard(title: Int, body: Int, type: TaskType, selected: Boolean, o
     }
 }
 
-/** 카드 그림(120x84): 웹뷰는 폰 아래쪽에 주색 창, 화면 분할은 폰을 위아래 두 칸으로. */
+/** 카드 그림(120x84): 웹뷰는 폰 아래쪽에 창(고르면 주색), 화면 분할은 폰을 위아래 두 칸으로. */
 @Composable
 private fun TypeIllustration(type: TaskType, selected: Boolean) {
     val colors = MaterialTheme.colorScheme
     val line = if (selected) colors.onSurface else colors.onSurfaceVariant
-    val accent = colors.primary
+    val accent = if (selected) colors.primary else colors.surfaceVariant
     val panel = colors.surfaceVariant
     Box(
         modifier = Modifier
@@ -362,18 +362,19 @@ internal fun NameStep(
                 )
             }
 
-            Spacer(Modifier.height(42.dp))
+            Spacer(Modifier.height(39.dp))
             SectionTitle(R.string.task_create_name_label)
             Spacer(Modifier.height(6.dp))
-            val borderColor = if (draft.title.isNotEmpty() || focused) colors.primary else colors.outline
+            val active = draft.title.isNotEmpty() || focused
+            val borderColor = if (active) colors.primary else colors.outline
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .background(Color.White, RoundedCornerShape(16.dp))
-                    .border(1.5.dp, borderColor, RoundedCornerShape(16.dp))
+                    .background(colors.surfaceContainerLowest, RoundedCornerShape(16.dp))
+                    .border(if (active) 2.dp else 1.5.dp, borderColor, RoundedCornerShape(16.dp))
                     .padding(horizontal = 16.dp),
             ) {
                 Box(modifier = Modifier.weight(1f)) {
@@ -407,8 +408,9 @@ internal fun NameStep(
             Spacer(Modifier.height(10.dp))
             val tiles: List<@Composable () -> Unit> = buildList {
                 add {
-                    IconTile(selected = draft.iconKind == IconKind.COLOR, onClick = onSelectLetter) { tint ->
-                        Text(text = draft.iconLetter, style = TileLetter, color = tint)
+                    val letterSelected = draft.iconKind == IconKind.COLOR
+                    IconTile(selected = letterSelected, onClick = onSelectLetter) { tint ->
+                        Text(text = draft.iconLetter, style = TileLetter, color = if (letterSelected) tint else colors.onSurface)
                     }
                 }
                 add {
@@ -448,7 +450,7 @@ internal fun NameStep(
 
             Spacer(Modifier.height(16.dp))
             SectionTitle(R.string.task_create_icon_color)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
@@ -477,7 +479,7 @@ private fun SectionTitle(text: Int) {
     }
 }
 
-/** 56dp 원 하나. 고르면 주색 바탕에 흰 내용, 아니면 연한 회색 바탕. */
+/** 56dp 원 하나. 고르면 주색 바탕, 아니면 연한 회색 바탕. */
 @Composable
 private fun IconTile(selected: Boolean, onClick: () -> Unit, content: @Composable (tint: Color) -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -489,7 +491,7 @@ private fun IconTile(selected: Boolean, onClick: () -> Unit, content: @Composabl
             .border(2.dp, if (selected) colors.primary else Color.Transparent, CircleShape)
             .clickable(onClick = onClick),
     ) {
-        content(if (selected) Color.White else colors.onSurfaceVariant)
+        content(if (selected) colors.onPrimary else colors.onSurfaceVariant)
     }
 }
 
@@ -548,11 +550,12 @@ private fun ImageTile(
     }
 }
 
-/** 색 36dp 원. 고르면 흰 ✓ 와 바깥 고리(배경색 2dp 띄우고 색 2dp). */
+/** 색 36dp 원. 고르면 ✓ 와 바깥 고리(배경색 2dp 띄우고 주색 2dp). */
 @Composable
 internal fun ColorSwatch(index: Int, selected: Boolean, onClick: () -> Unit) {
     val color = TaskIconColors.get(index)
     val background = MaterialTheme.colorScheme.background
+    val ring = MaterialTheme.colorScheme.primary
     val description = stringResource(R.string.task_create_icon_color_n, index + 1)
     Box(
         contentAlignment = Alignment.Center,
@@ -561,7 +564,7 @@ internal fun ColorSwatch(index: Int, selected: Boolean, onClick: () -> Unit) {
             .semantics { contentDescription = description }
             .drawBehind {
                 if (selected) {
-                    drawCircle(color.background, radius = size.minDimension / 2f + 4.dp.toPx())
+                    drawCircle(ring, radius = size.minDimension / 2f + 4.dp.toPx())
                     drawCircle(background, radius = size.minDimension / 2f + 2.dp.toPx())
                 }
                 drawCircle(color.background)

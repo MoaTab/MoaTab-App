@@ -35,12 +35,22 @@ class TaskDraftTest {
     }
 
     @Test
-    fun placement_drawerSticksToRightFullHeight() {
+    fun placement_drawerSticksToLeftWithInsets() {
         val p = placementFor(OverlayDisplay.DRAWER, 0.7f)
-        assertEquals(0.3f, p.x, EPS)
-        assertEquals(0f, p.y, EPS)
+        val inset = 96f / 844f
+        assertEquals(0f, p.x, EPS)
+        assertEquals(inset, p.y, EPS)
         assertEquals(0.7f, p.width, EPS)
-        assertEquals(1f, p.height, EPS)
+        assertEquals(1f - 2 * inset, p.height, EPS)
+    }
+
+    @Test
+    fun placement_snapsToNearestEdge() {
+        assertEquals(0f, Placement(0.1f, 0.1f, 0.6f, 0.5f).snappedToEdge().x, EPS)
+        assertEquals(0.4f, Placement(0.3f, 0.1f, 0.6f, 0.5f).snappedToEdge().x, EPS)
+        // 기본 드로어는 왼쪽, 폭이 화면 전체여도 왼쪽으로 본다.
+        assertEquals(false, placementFor(OverlayDisplay.DRAWER, 0.9f).onRight)
+        assertEquals(false, Placement(0f, 0f, 1f, 1f).onRight)
     }
 
     @Test
@@ -84,7 +94,7 @@ class TaskDraftTest {
         assertEquals(0.4f, views[0].y, EPS)
         assertEquals(OverlayDisplay.DRAWER, views[1].display)
         assertEquals(1, views[1].position)
-        assertEquals(0.5f, views[1].x, EPS)
+        assertEquals(0f, views[1].x, EPS)
     }
 
     private companion object {

@@ -122,7 +122,20 @@ class OverlayService : LifecycleService() {
             gravity = barSide.value.gravity()
         }
 
-        return addOverlayWindow(params) {
+        return addOverlayWindow(
+            params,
+            shadow = { view, outline ->
+                // 펼친 알약에만 그림자. 창에는 가장자리 쪽 8dp 여백이 들어 있다.
+                if (collapsed.value) {
+                    outline.setEmpty()
+                } else {
+                    val gap = dp(QUICK_BAR_EDGE_GAP_DP)
+                    val left = if (barSide.value == QuickBarSide.LEFT) gap else 0
+                    val right = if (barSide.value == QuickBarSide.LEFT) 0 else gap
+                    outline.setRoundRect(left, 0, view.width - right, view.height, dp(CORNER_DP).toFloat())
+                }
+            },
+        ) {
             MoaTabTheme {
                 val tasks by quickTasks.collectAsState()
                 val running by runningTaskIds.collectAsState()
@@ -306,11 +319,19 @@ class OverlayService : LifecycleService() {
         area: WindowRect,
         density: Float,
     ): WebViewWindows {
-        // 저장한 높이만 쓰고 항상 아래에 붙인다.
-        val rect = WindowRect(0, area.height - saved.height, area.width, saved.height).within(area)
+        val gw = (GrabberTouchWidth.value * density).toInt()
+        val gh = (GrabberTouchHeight.value * density).toInt()
+        // 저장한 높이만 쓰고 항상 아래에 붙인다. 위쪽 핸들을 잡을 자리는 남긴다.
+        val height = saved.height.coerceAtMost((area.height - gh).coerceAtLeast(1))
+        var rect = WindowRect(0, area.height - height, area.width, height).within(area)
+        val bottom = rect.y + rect.height
         val panel = addOverlayWindow(
             panelParams(rect, modal = true),
             onOutsideTouch = { closeWebView(taskId, webView.id) },
+            // 아래 모서리는 화면 끝이라 둥근 부분을 창 밖으로 밀어낸다.
+            shadow = { view, outline ->
+                outline.setRoundRect(0, 0, view.width, view.height + dp(CORNER_DP), dp(CORNER_DP).toFloat())
+            },
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -324,14 +345,20 @@ class OverlayService : LifecycleService() {
                 )
             }
         }
-        val gw = (GrabberWidth.value * density).toInt()
-        val gh = (GrabberHeight.value * density).toInt()
-        val grabber = addOverlayWindow(
-            decorParams(
-                gw, gh,
-                x = rect.x + (rect.width - gw) / 2,
-                y = rect.y - (GrabberGap.value * density).toInt() - gh,
-            ),
+        fun grabberRect() = WindowRect(rect.x + (rect.width - gw) / 2, rect.y - gh, gw, gh)
+        // 핸들까지 화면 안에 남는 높이가 최대, 창 최소 크기가 최소.
+        val minTop = area.y + gh
+        val maxTop = (bottom - (MIN_WINDOW_DP * density).toInt()).coerceAtLeast(minTop)
+        var grabber: OverlayWindow? = null
+        val start = grabberRect()
+        grabber = addOverlayWindow(
+            decorParams(gw, gh, start.x, start.y),
+            onVerticalDrag = { dy ->
+                val top = (rect.y + dy).coerceIn(minTop, maxTop)
+                rect = rect.copy(y = top, height = bottom - top)
+                panel.update(rect)
+                grabber?.update(grabberRect())
+            },
         ) { MoaTabTheme { SheetGrabber() } }
         return WebViewWindows(panel, listOf(grabber), modal = true)
     }
@@ -351,17 +378,20 @@ class OverlayService : LifecycleService() {
         val onRight = saved.x + saved.width / 2 > screenW / 2
         val inset = (DRAWER_INSET_DP * density).toInt()
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
+        val openW = (HandleOpenWidth.value * density).toInt()
+        // 손잡이가 패널 바깥에 다 보이게 폭을 제한한다.
+        val maxW = (screenW - openW).coerceAtLeast(minW)
+        val startW = saved.width.coerceAtMost(maxW)
         var rect = WindowRect(
-            x = if (onRight) screenW - saved.width else 0,
+            x = if (onRight) screenW - startW else 0,
             y = inset,
-            width = saved.width,
+            width = startW,
             height = (screenH - 2 * inset).coerceAtLeast(1),
         )
         val expanded = MutableStateFlow(true)
         var panel: OverlayWindow? = null
         var handle: OverlayWindow? = null
         val handleH = (HandleHeight.value * density).toInt()
-        val openW = (HandleOpenWidth.value * density).toInt()
         val closedW = (HandleClosedWidth.value * density).toInt()
         val closedTop = (screenH * DRAWER_CLOSED_TOP_RATIO).toInt()
 
@@ -387,6 +417,11 @@ class OverlayService : LifecycleService() {
         panel = addOverlayWindow(
             panelParams(rect, modal = true),
             onOutsideTouch = { setExpanded(false) },
+            // 안쪽 위 모서리만 둥글다. 가장자리 쪽 모서리는 화면 밖으로 밀어낸다.
+            shadow = { view, outline ->
+                val r = dp(CORNER_DP)
+                outline.setRoundRect(if (onRight) 0 else -r, 0, view.width + if (onRight) r else 0, view.height, r.toFloat())
+            },
         ) {
             MoaTabTheme {
                 WebViewPanel(
@@ -399,7 +434,7 @@ class OverlayService : LifecycleService() {
                     onMove = null,
                     onResize = { dx, _ ->
                         // 안쪽 모서리를 끌어 너비만 바꾼다. 오른쪽 드로어는 왼쪽으로 끌면 넓어진다.
-                        val width = (rect.width + if (onRight) -dx else dx).coerceIn(minW, (screenW * 0.9f).toInt())
+                        val width = (rect.width + if (onRight) -dx else dx).coerceIn(minW, maxW)
                         rect = rect.copy(width = width, x = if (onRight) screenW - width else 0)
                         panel?.update(rect)
                         handle?.update(handleRect(expanded.value))
@@ -431,7 +466,12 @@ class OverlayService : LifecycleService() {
         var window: OverlayWindow? = null
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
         val minH = (MIN_WINDOW_DP * density).toInt()
-        window = addOverlayWindow(panelParams(rect.within(area), modal = false)) {
+        window = addOverlayWindow(
+            panelParams(rect.within(area), modal = false),
+            shadow = { view, outline ->
+                outline.setRoundRect(0, 0, view.width, view.height, dp(CORNER_DP).toFloat())
+            },
+        ) {
             MoaTabTheme {
                 WebViewPanel(
                     url = webView.url,
@@ -478,6 +518,8 @@ class OverlayService : LifecycleService() {
         }
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun openInBrowser(url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {
@@ -515,6 +557,10 @@ class OverlayService : LifecycleService() {
         private const val CHANNEL_ID = "overlay"
         private const val NOTIFICATION_ID = 1
         private const val MIN_WINDOW_DP = 160
+
+        /** 웹뷰 창과 퀵 바의 둥근 모서리, 퀵 바와 화면 가장자리 사이. */
+        private const val CORNER_DP = 28
+        private const val QUICK_BAR_EDGE_GAP_DP = 8
         private const val SCRIM_DIM = 0.32f
         private const val DRAWER_INSET_DP = 96
         private const val DRAWER_CLOSED_TOP_RATIO = 0.355f

@@ -43,6 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.keepAll
+import com.moatab.app.ui.theme.TaskIconColor
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.ui.tasks.TaskIcon
 import com.moatab.app.ui.tasks.describe
@@ -53,7 +56,7 @@ private sealed interface QuickEntry {
     data object Add : QuickEntry
 }
 
-private val QuickLabelStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+private val QuickLabelStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
 
 /**
  * 홈 퀵 작업 띠: 화면 가로 전체 폭, 높이 128dp, 둥근 면. 칸 하나가 130dp 이고 옆으로 넘기면 칸에 붙는다.
@@ -99,9 +102,13 @@ internal fun QuickStrip(
 private fun QuickTaskCell(item: TaskWithWebViews) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        TaskIcon(item.task, size = 64.dp)
+        TaskIcon(
+            item.task,
+            size = 64.dp,
+            colors = TaskIconColor(background = colors.surfaceContainerLowest, content = colors.onSurface),
+        )
         Text(
-            text = item.task.title,
+            text = keepAll(item.task.title),
             style = QuickLabelStyle,
             color = colors.onSurface,
             maxLines = 2,

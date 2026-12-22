@@ -3,7 +3,6 @@ package com.moatab.app.ui.home
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +40,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -62,6 +62,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.overlay.OverlayService
@@ -79,7 +80,7 @@ import kotlinx.coroutines.launch
 
 // 캔버스 "홈" 디자인(390x844)의 글자 수치를 그대로 옮긴 스타일.
 private fun type(size: Int, line: Int, weight: FontWeight) =
-    TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    TextStyle(fontSize = size.sp, lineHeight = line.sp, lineHeightStyle = CssLineHeight, fontWeight = weight)
 
 private val BannerText = type(15, 20, FontWeight.SemiBold)
 private val BannerAction = type(14, 20, FontWeight.Bold)
@@ -281,7 +282,7 @@ private fun HeroSection(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp)
+                .padding(bottom = 12.dp)
                 .clickable(onClick = onHintClick)
                 .padding(horizontal = 24.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -424,7 +425,10 @@ private fun PinnedHeader(
                 border = if (overlayEnabled) null else BorderStroke(2.dp, colors.outline),
                 modifier = Modifier
                     .size(52.dp)
-                    .then(if (overlayEnabled) Modifier.border(5.dp, ring, CircleShape) else Modifier)
+                    .drawBehind {
+                        // 켜짐 고리: 52dp 원 바깥으로 5dp.
+                        if (overlayEnabled) drawCircle(ring, radius = size.minDimension / 2 + 5.dp.toPx())
+                    }
                     .semantics(mergeDescendants = true) { contentDescription = label },
             ) {
                 Box(contentAlignment = Alignment.Center) {

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskEntity
 import com.moatab.app.data.local.TaskGroupEntity
@@ -60,8 +61,8 @@ import com.moatab.app.ui.theme.Spacing
 import com.moatab.app.ui.theme.TaskIconColors
 
 // 캔버스 "작업 목록" 디자인(390x844)의 글자 수치를 그대로 옮긴 스타일.
-private val ScreenTitle = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
-private val ScreenSub = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Normal)
+private val ScreenTitle = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val ScreenSub = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
 private val FilterLabel = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
 private val GroupName = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold)
 private val GroupCount = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
@@ -149,7 +150,7 @@ fun TaskListScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 24.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 26.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             TaskFilter.entries.forEach { filter ->
@@ -165,8 +166,8 @@ fun TaskListScreen(
             EmptyState(hasAnyTask = state.hasAnyTask)
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.sections, key = { it.group?.id ?: -1L }) { section ->
                     val group = section.group

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.ui.tasks.TaskIcon
@@ -165,7 +166,7 @@ private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -
     }
 }
 
-private val RailLabelStyle = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+private val RailLabelStyle = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
 
 /** 레일 아이콘: 시안처럼 어두운 유리 위의 한 색 선 그림. 올린 이미지는 그대로, 그림이 없으면 첫 글자. */
 @Composable

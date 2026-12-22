@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -11,16 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
@@ -29,20 +28,40 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.moatab.app.R
 import com.moatab.app.ui.theme.OverlayColors
+import com.moatab.app.ui.theme.openBorder
 
-/** 바텀시트 위쪽의 드래그 핸들 표시: 40x5dp, 흰색 75%. 시트 윗면에서 12dp 위에 뜬다. */
+/** 바텀시트 위쪽의 드래그 핸들: 40x5dp, 흰색 75%. 시트 윗면에서 12dp 위에 뜬다. */
 internal val GrabberWidth = 40.dp
 internal val GrabberHeight = 5.dp
 internal val GrabberGap = 12.dp
 
+/** 핸들을 잡을 수 있는 영역(핸들 창의 크기). 시트 윗면 바로 위에 놓인다. */
+internal val GrabberTouchWidth = 120.dp
+internal val GrabberTouchHeight = 40.dp
+
 @Composable
 internal fun SheetGrabber() {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(3.dp))
-            .background(Color.White.copy(alpha = 0.75f)),
-    )
+    Box(Modifier.fillMaxSize().padding(bottom = GrabberGap), contentAlignment = Alignment.BottomCenter) {
+        Box(
+            Modifier
+                .size(GrabberWidth, GrabberHeight)
+                .drawBehind {
+                    // 밝은 화면 위에서도 보이게 하는 그림자(0 1px 3px, 검정 50%).
+                    val step = 1.dp.toPx()
+                    for (i in 3 downTo 1) {
+                        val out = i * step * 0.75f
+                        drawRoundRect(
+                            Color.Black.copy(alpha = 0.14f),
+                            topLeft = Offset(-out, -out + step),
+                            size = Size(size.width + 2 * out, size.height + 2 * out),
+                            cornerRadius = CornerRadius(3.dp.toPx() + out),
+                        )
+                    }
+                }
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color.White.copy(alpha = 0.75f)),
+        )
+    }
 }
 
 /**
@@ -75,22 +94,7 @@ internal fun Modifier.glassBorder(
     openLeft: Boolean = false,
     openRight: Boolean = false,
     openBottom: Boolean = false,
-): Modifier = drawWithContent {
-    drawContent()
-    val w = 1.dp.toPx()
-    // 열린 변은 창 밖으로 밀어내 보이지 않게 한다. 선의 바깥 절반은 clip 이 잘라 1dp 만 남는다.
-    val outer = Size(
-        size.width + (if (openLeft) w else 0f) + (if (openRight) w else 0f),
-        size.height + if (openBottom) w else 0f,
-    )
-    translate(left = if (openLeft) -w else 0f) {
-        drawOutline(
-            shape.createOutline(outer, layoutDirection, this),
-            OverlayColors.glassBorder,
-            style = Stroke(2 * w),
-        )
-    }
-}
+): Modifier = openBorder(shape, OverlayColors.glassBorder, 1.dp, openLeft, openRight, openBottom)
 
 /** 엣지 드로어 손잡이 크기. 접혔을 때 28x84dp, 펼쳤을 때 패널 바깥에 붙는 24x84dp. */
 internal val HandleHeight = 84.dp

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.TaskIconColor
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.TaskEntity
 import com.moatab.app.data.local.TaskGlyph
@@ -45,13 +46,19 @@ internal fun TaskGlyph.drawableRes(): Int = when (this) {
 }
 
 /**
- * 작업 아이콘(원형). 올린 이미지가 있으면 그 이미지, 고른 그림이 있으면 색 위에 그림(크기의 절반),
+ * 작업 아이콘(원형). 올린 이미지가 있으면 그 이미지, 고른 그림이 있으면 색 위에 그림(28dp),
  * 아니면 색 위에 이름 첫 글자.
  */
 @Composable
-internal fun TaskIcon(task: TaskEntity, size: Dp = Sizes.railItem, letter: String? = null) {
+internal fun TaskIcon(
+    task: TaskEntity,
+    size: Dp = Sizes.railItem,
+    letter: String? = null,
+    /** 색을 직접 정할 때(홈 퀵 작업의 흰 원). 없으면 작업의 아이콘 색. */
+    colors: TaskIconColor? = null,
+) {
     val image = rememberTaskIconBitmap(if (task.iconKind == IconKind.IMAGE) task.iconImageFile else null)
-    val color = TaskIconColors.get(task.iconColor)
+    val color = colors ?: TaskIconColors.get(task.iconColor)
     val glyph = if (task.iconKind == IconKind.GLYPH) TaskGlyph.fromKey(task.iconGlyph) else null
     Surface(shape = CircleShape, color = color.background, modifier = Modifier.size(size)) {
         when {
@@ -66,7 +73,7 @@ internal fun TaskIcon(task: TaskEntity, size: Dp = Sizes.railItem, letter: Strin
                     painter = painterResource(glyph.drawableRes()),
                     contentDescription = null,
                     tint = color.content,
-                    modifier = Modifier.size(size / 2),
+                    modifier = Modifier.size(minOf(28.dp, size / 2)),
                 )
             }
             else -> Box(contentAlignment = Alignment.Center) {

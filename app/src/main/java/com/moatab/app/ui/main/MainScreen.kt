@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.ui.home.HomeRoute
 import com.moatab.app.ui.settings.SettingsScreen
 import com.moatab.app.ui.tasks.TaskListRoute
@@ -44,8 +45,8 @@ private enum class MainTab(val labelRes: Int, val iconRes: Int) {
     SETTINGS(R.string.tab_settings, R.drawable.ic_nav_settings),
 }
 
-private val NavLabelSelected = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
-private val NavLabel = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal)
+private val NavLabelSelected = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Bold)
+private val NavLabel = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
 
 /** 하단 탭 3개: 홈 · 작업 목록 · 설정. */
 @Composable

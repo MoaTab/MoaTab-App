@@ -34,6 +34,8 @@ private class ArtColors(
     val primary: Color,
     val tertiary: Color,
     val ink: Color,
+    val onPrimary: Color,
+    val onTertiary: Color,
 )
 
 @Composable
@@ -47,6 +49,8 @@ internal fun IntroIllustration(art: IntroArt, modifier: Modifier = Modifier) {
         primary = scheme.primary,
         tertiary = scheme.tertiary,
         ink = scheme.onSurface,
+        onPrimary = scheme.onPrimary,
+        onTertiary = scheme.onTertiary,
     )
     val measurer = rememberTextMeasurer()
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -85,11 +89,11 @@ private class Art(
         scope.drawCircle(fill, r * s, p(cx, cy))
     }
 
-    fun letter(text: String, cx: Float, baseline: Float) {
+    fun letter(text: String, cx: Float, baseline: Float, color: Color) {
         val fontSize = with(scope) { (26f * s).toSp() }
         val layout = measurer.measure(
             text,
-            TextStyle(color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Bold),
+            TextStyle(color = color, fontSize = fontSize, fontWeight = FontWeight.Bold),
         )
         scope.drawText(
             layout,
@@ -127,7 +131,7 @@ private class Art(
             lineTo(p(92f, 282f).x, p(92f, 282f).y)
             close()
         }
-        scope.drawPath(play, Color.White)
+        scope.drawPath(play, c.onPrimary)
         rect(172f, 60f, 9f, 76f, 4.5f, c.primary)
     }
 
@@ -143,7 +147,7 @@ private class Art(
         }
         scope.drawPath(
             chevron,
-            Color.White,
+            c.onPrimary,
             style = Stroke(2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
         rect(112f, 46f, 68f, 84f, 12f, c.surface, c.line)
@@ -154,11 +158,11 @@ private class Art(
     fun split() {
         rect(14f, 10f, 172f, 164f, 0f, c.card)
         circle(100f, 82f, 26f, c.primary)
-        letter("A", 100f, 91f)
+        letter("A", 100f, 91f, c.onPrimary)
         rect(14f, 174f, 172f, 14f, 0f, c.ink)
         rect(78f, 179f, 44f, 4f, 2f, c.primary)
         rect(14f, 188f, 172f, 162f, 0f, c.grey)
         circle(100f, 269f, 26f, c.tertiary)
-        letter("B", 100f, 278f)
+        letter("B", 100f, 278f, c.onTertiary)
     }
 }
