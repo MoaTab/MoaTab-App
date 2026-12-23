@@ -68,12 +68,12 @@ internal fun AdTile(modifier: Modifier = Modifier) {
             .height(88.dp)
             .background(face, shape)
             .border(1.dp, colors.outlineVariant, shape)
-            .padding(horizontal = 12.dp),
+            .padding(start = 16.dp, end = 12.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(48.dp)
+                .size(40.dp)
                 .background(iconFace, shape)
                 .border(1.dp, colors.outlineVariant, shape),
         ) {

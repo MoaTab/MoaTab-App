@@ -305,29 +305,17 @@ internal fun WebSettingsStep(
 @Composable
 private fun EmptyWebCard(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val dash = colors.outline
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-        modifier = modifier.drawBehind {
-            val stroke = 1.dp.toPx()
-            drawRoundRect(
-                color = dash,
-                topLeft = Offset(stroke / 2, stroke / 2),
-                size = Size(size.width - stroke, size.height - stroke),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
-                style = Stroke(
-                    width = stroke,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
-                ),
-            )
-        },
+        // 점선 없이 옅은 면. 더하기 원은 카드색.
+        modifier = modifier.background(colors.surfaceContainer, RoundedCornerShape(8.dp)),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(64.dp)
-                .background(MoaTabTheme.extraColors.panel, RoundedCornerShape(10.dp)),
+                .background(colors.surfaceContainerLow, CircleShape),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_plus_line),

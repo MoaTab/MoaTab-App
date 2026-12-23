@@ -345,7 +345,7 @@ private fun MainButton(text: String, enabled: Boolean = true, onClick: () -> Uni
             disabledContainerColor = if (dark) Color(0xFF1D2024) else Color(0xFFE6E8EC),
             disabledContentColor = if (dark) Color(0xFFA3A9B4) else Color(0xFF5B616E),
         ),
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        modifier = Modifier.fillMaxWidth().height(52.dp),
     ) {
         Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     }

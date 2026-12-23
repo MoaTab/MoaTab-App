@@ -18,6 +18,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,7 +105,7 @@ private val HeroSub = type(14, 20, FontWeight.Normal)
 private val HintText = type(12, 16, FontWeight.Normal)
 private val HeaderTitle = type(17, 22, FontWeight.SemiBold)
 private val HeaderSub = type(13, 18, FontWeight.Normal)
-private val SectionTitle = type(18, 24, FontWeight.SemiBold)
+private val SectionTitle = type(16, 24, FontWeight.SemiBold)
 private val SectionCount = type(13, 18, FontWeight.Normal)
 private val QuickLabel = type(13, 16, FontWeight.SemiBold)
 
@@ -563,7 +565,7 @@ private fun PinnedHeader(
                     )
                 }
             }
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
                 Text(
                     text = stringResource(if (overlayEnabled) R.string.home_status_on else R.string.home_status_off),
                     style = HeaderTitle,
@@ -581,7 +583,7 @@ private fun PinnedHeader(
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.surfaceVariant))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant))
     }
 }
 
@@ -626,7 +628,7 @@ private fun SectionHeader(title: String, count: String) {
     }
 }
 
-/** 작업 목록 제목+개수, 그 아래 작업마다 카드 하나. */
+/** 작업 목록 제목+개수, 그 아래 카드 하나에 줄마다 1dp 선. */
 @Composable
 private fun TaskListSection(
     tasks: List<TaskWithWebViews>,
@@ -636,17 +638,23 @@ private fun TaskListSection(
     Column {
         SectionHeader(title = stringResource(R.string.home_tasks_title), count = tasks.size.toString())
         Spacer(Modifier.height(12.dp))
+        val cardShape = RoundedCornerShape(Radii.card)
         Column(
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier
+                .padding(horizontal = 20.dp)
+                .clip(cardShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape),
         ) {
-            tasks.forEach { item ->
+            tasks.forEachIndexed { index, item ->
                 val id = item.task.id
                 TaskRow(
                     item = item,
                     subtitle = describeShort(item),
                     onMore = { onMore(id) },
                     onClick = { onMore(id) },
+                    card = false,
+                    divider = index > 0,
                     moreModifier = Modifier.onGloballyPositioned { onMorePlaced(id, it.boundsInWindow()) },
                 )
             }

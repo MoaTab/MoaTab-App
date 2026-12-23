@@ -64,6 +64,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import com.moatab.app.permission.rememberPermissionRequester
 import com.moatab.app.permission.AppPermission
@@ -84,10 +86,10 @@ import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Spacing
 
 // 캔버스 "작업 목록" 디자인(390x844)의 글자 수치를 그대로 옮긴 스타일.
-private val ScreenTitle = TextStyle(fontSize = 26.sp, letterSpacing = TightSpacing, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
+private val ScreenTitle = TextStyle(fontSize = 24.sp, letterSpacing = TightSpacing, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
 private val ScreenSub = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
 private val TabLabel = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium)
-private val TabCount = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+private val TabCount = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium)
 private val GroupName = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
 private val GroupCount = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
 
@@ -169,11 +171,6 @@ fun TaskListScreen(
                         style = ScreenTitle,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                        text = stringResource(R.string.task_list_count, state.tasks.size),
-                        style = ScreenSub,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 HeaderButton(R.drawable.ic_folder_add, stringResource(R.string.task_group_add)) { creatingGroup = true }
                 HeaderButton(R.drawable.ic_plus_line, stringResource(R.string.task_create_fab), onCreateTask)
@@ -214,26 +211,32 @@ fun TaskListScreen(
                                 onLongClick = group?.let { { groupMenuId = it.id } },
                             )
                             if (!collapsed && section.tasks.isNotEmpty()) {
+                                val cardShape = RoundedCornerShape(Radii.card)
                                 Column(
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp)
+                                        .clip(cardShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape),
                                 ) {
-                                    section.tasks.forEach { item ->
+                                    section.tasks.forEachIndexed { rowIndex, item ->
                                         val id = item.task.id
                                         TaskRow(
                                             item = item,
                                             subtitle = describe(item),
                                             onMore = { selectedId = id },
                                             onClick = { selectedId = id },
+                                            card = false,
+                                            divider = rowIndex > 0,
                                             moreModifier = Modifier.onGloballyPositioned { moreBounds[id] = it.boundsInWindow() },
                                         )
                                     }
                                 }
                             }
                             if (index in ads) {
-                                // 위 24, 아래는 구역 간격 16 + 8.
+                                // 위 20, 아래는 구역 간격 16 + 8.
                                 val below = if (index == state.sections.lastIndex) 0.dp else 8.dp
-                                AdTile(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = below))
+                                AdTile(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = below))
                             }
                         }
                     }
@@ -317,7 +320,7 @@ private fun HeaderButton(iconRes: Int, label: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(Radii.card),
-        color = MoaTabTheme.extraColors.panel,
+        color = Color.Transparent,
         modifier = Modifier.size(44.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -355,7 +358,7 @@ private fun TypeTabs(selected: TaskFilter, counts: Map<TaskFilter, Int>, onSelec
                         Text(
                             text = (counts[filter] ?: 0).toString(),
                             style = TabCount,
-                            color = if (active) colors.primary else colors.onSurfaceVariant,
+                            color = MoaTabTheme.extraColors.tabCount,
                         )
                     }
                     if (active) {
@@ -364,14 +367,14 @@ private fun TypeTabs(selected: TaskFilter, counts: Map<TaskFilter, Int>, onSelec
                                 .align(Alignment.BottomCenter)
                                 .padding(horizontal = 12.dp)
                                 .fillMaxWidth()
-                                .height(3.dp)
-                                .background(colors.primary, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
+                                .height(2.dp)
+                                .background(colors.onSurface),
                         )
                     }
                 }
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.surfaceVariant))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant))
     }
 }
 
