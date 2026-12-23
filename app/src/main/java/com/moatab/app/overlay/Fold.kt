@@ -1,5 +1,9 @@
 package com.moatab.app.overlay
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +34,12 @@ internal const val FOLD_REACH_DP = 48
 internal val SheetTabWidth = 84.dp
 internal val SheetTabHeight = 28.dp
 
+/** 숨기기로 끌려가는 동안 창이 옅어지는 정도. [over] 는 최소 크기를 넘어 끈 거리, [reach] 는 숨기기까지의 거리. */
+internal fun foldAlpha(over: Float, reach: Float): Float = 1f - 0.45f * (over / reach).coerceIn(0f, 1f)
+
+/** 최소 크기를 넘어 끈 만큼 팝업이 작아지는 비율. */
+internal fun foldScale(over: Float, side: Float): Float = (1f - over / side).coerceIn(0.4f, 1f)
+
 private val Face = Color(0xF0141619)
 private val Line = Color(0x29FFFFFF)
 
@@ -37,9 +47,16 @@ private val Line = Color(0x29FFFFFF)
 @Composable
 internal fun FoldHint(text: String) {
     val shape = RoundedCornerShape(8.dp)
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f) }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .graphicsLayer {
+                alpha = shown.value
+                scaleX = 0.9f + 0.1f * shown.value
+                scaleY = 0.9f + 0.1f * shown.value
+            }
             .height(32.dp)
             .background(Face, shape)
             .border(1.dp, Line, shape)

@@ -1,5 +1,18 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.overlay.PopupIconSize
+import com.moatab.app.overlay.foldScale
+import com.moatab.app.overlay.foldAlpha
+import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import com.moatab.app.overlay.PopupIconMargin
@@ -841,6 +854,7 @@ private fun PageButton(icon: Int, label: Int, enabled: Boolean, onClick: () -> U
 // ---- 3단계: 웹뷰 배치 ----
 
 private const val MIN_WINDOW = 0.22f
+private const val FOLD_ANIM_MS = 200
 
 /**
  * 웹 작업 3단계: 위 칩으로 웹뷰를 고르고, 화면을 본뜬 판 위에서 창을 끌어 옮기고 오른쪽 아래 모서리(시트는 위쪽 막대)를 끌어 키운다.
@@ -1025,18 +1039,12 @@ private fun PlacementCanvas(
         var armed by remember { mutableStateOf(-1) }
         var dragStart by remember { mutableStateOf(Placement(0f, 0f, 0f, 0f)) }
         var dragged by remember { mutableStateOf(Offset.Zero) }
+        val scope = rememberCoroutineScope()
         fun arm(index: Int, value: Boolean) {
             val next = if (value) index else -1
             if (next == armed) return
             armed = next
             if (value) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        }
-        fun release(index: Int) {
-            if (armed != index) return
-            armed = -1
-            // 펼치면 줄이기 전의 크기로 돌아온다.
-            onPlacementChange(index, dragStart)
-            onFoldChange(index, true)
         }
         // 고른 창을 맨 위에 그린다. 순서를 바꾸면 웹뷰가 다시 만들어지므로 zIndex 로 올린다.
         views.forEachIndexed { index, view ->
@@ -1047,14 +1055,49 @@ private fun PlacementCanvas(
             val currentView by rememberUpdatedState(view)
             val flip = view.display == OverlayDisplay.DRAWER && placement.onRight
             val onChange by rememberUpdatedState(onPlacementChange)
-            val onRelease by rememberUpdatedState(::release)
+            // 최소 크기를 넘어 끈 거리(px)와, 접히고 펴지는 정도(1 = 접힘).
+            var over by remember { mutableFloatStateOf(0f) }
+            var morph by remember { mutableFloatStateOf(0f) }
+            fun springBack() {
+                val from = over
+                scope.launch { animate(from, 0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { v, _ -> over = v } }
+            }
+            val onRelease by rememberUpdatedState {
+                if (armed != index) {
+                    springBack()
+                } else {
+                    armed = -1
+                    val start = dragStart
+                    val from = over
+                    val width = start.width * canvasW
+                    val height = start.height * canvasH
+                    scope.launch {
+                        animate(0f, 1f, animationSpec = tween(FOLD_ANIM_MS)) { t, _ ->
+                            when (view.display) {
+                                OverlayDisplay.BOTTOM_SHEET -> over = from + (currentPlacement.height * canvasH - from) * t
+                                OverlayDisplay.DRAWER -> over = from + (currentPlacement.width * canvasW - from) * t
+                                OverlayDisplay.POPUP -> Unit
+                            }
+                            morph = t
+                        }
+                        // 펼치면 줄이기 전의 크기로 돌아온다.
+                        onChange(index, start)
+                        onFoldChange(index, true)
+                        over = 0f
+                        morph = 0f
+                    }
+                }
+            }
             if (view.folded) {
                 FoldedMark(
                     view = view,
                     placement = placement,
+                    canvasWidth = canvasW,
                     onUnfold = {
                         onSelect(index)
+                        morph = 1f
                         onFoldChange(index, false)
+                        scope.launch { animate(1f, 0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { v, _ -> morph = v } }
                     },
                 )
             } else Box(
@@ -1090,7 +1133,24 @@ private fun PlacementCanvas(
                         }
                     },
             ) {
-                Box(Modifier.fillMaxSize().alpha(if (armed == index) 0.5f else 1f)) {
+                // 끌기를 받는 상자는 그대로 두고 그림만 손가락을 따라 움직인다.
+                Box(
+                    Modifier.fillMaxSize().graphicsLayer {
+                        alpha = foldAlpha(over, reach) * (1f - morph).coerceIn(0f, 1f)
+                        when (view.display) {
+                            OverlayDisplay.BOTTOM_SHEET -> translationY = over + morph * size.height * (if (over > 0f) 0f else 1f)
+                            OverlayDisplay.DRAWER -> translationX = (if (flip) 1f else -1f) * (over + morph * size.width * (if (over > 0f) 0f else 1f))
+                            OverlayDisplay.POPUP -> {
+                                val scale = foldScale(over, maxOf(size.width, size.height)) * (1f - 0.8f * morph)
+                                transformOrigin = TransformOrigin(0f, 0f)
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = (1f - scale) * size.width / 2f * morph
+                                translationY = (1f - scale) * size.height / 2f * morph
+                            }
+                        }
+                    },
+                ) {
                     WindowBody(
                         view = view,
                         selected = isSelected,
@@ -1120,8 +1180,11 @@ private fun PlacementCanvas(
                                         dragStart = currentPlacement
                                         dragged = Offset.Zero
                                     },
-                                    onDragEnd = { onRelease(index) },
-                                    onDragCancel = { armed = -1 },
+                                    onDragEnd = { onRelease() },
+                                    onDragCancel = {
+                                        armed = -1
+                                        springBack()
+                                    },
                                 ) { change, drag ->
                                     change.consume()
                                     dragged += drag
@@ -1130,7 +1193,8 @@ private fun PlacementCanvas(
                                     val wanted = dragStart.y + dragged.y / canvasH
                                     val ny = wanted.coerceIn(0f, top)
                                     onChange(index, dragStart.copy(y = ny, height = bottom - ny))
-                                    arm(index, (wanted - top) * canvasH > reach)
+                                    over = ((wanted - top) * canvasH).coerceAtLeast(0f)
+                                    arm(index, over > reach)
                                 }
                             },
                     )
@@ -1152,8 +1216,11 @@ private fun PlacementCanvas(
                                         dragStart = currentPlacement
                                         dragged = Offset.Zero
                                     },
-                                    onDragEnd = { onRelease(index) },
-                                    onDragCancel = { armed = -1 },
+                                    onDragEnd = { onRelease() },
+                                    onDragCancel = {
+                                        armed = -1
+                                        springBack()
+                                    },
                                 ) { change, drag ->
                                     change.consume()
                                     dragged += drag
@@ -1164,14 +1231,30 @@ private fun PlacementCanvas(
                                     val nw = wantedW.coerceIn(MIN_WINDOW, if (flip) right else 1f - p.x)
                                     val nh = wantedH.coerceIn(minHeight, 1f - p.y)
                                     onChange(index, p.copy(x = if (flip) right - nw else p.x, width = nw, height = nh))
-                                    arm(index, (MIN_WINDOW - wantedW) * canvasW > reach || (minHeight - wantedH) * canvasH > reach)
+                                    over = maxOf((MIN_WINDOW - wantedW) * canvasW, (minHeight - wantedH) * canvasH, 0f)
+                                    arm(index, over > reach)
                                 }
                             },
                     ) {
                         val dx = if (insideX) (-13).dp else 6.dp
                         CornerMark(
                             colors.primary,
-                            Modifier.offset(x = if (flip) -dx else dx, y = if (insideY) (-13).dp else 6.dp),
+                            // 창이 줄어드는 동안 모서리를 따라간다.
+                            Modifier
+                                .offset(x = if (flip) -dx else dx, y = if (insideY) (-13).dp else 6.dp)
+                                .graphicsLayer {
+                                    val width = placement.width * canvasW
+                                    val height = placement.height * canvasH
+                                    when (view.display) {
+                                        OverlayDisplay.POPUP -> {
+                                            val scale = foldScale(over, maxOf(width, height))
+                                            translationX = -(1f - scale) * width
+                                            translationY = -(1f - scale) * height
+                                        }
+                                        else -> translationX = (if (flip) 1f else -1f) * over
+                                    }
+                                    alpha = 1f - morph
+                                },
                             flip = flip,
                         )
                     }
@@ -1184,13 +1267,26 @@ private fun PlacementCanvas(
 
 /** 숨겨 둔 창: 바텀시트는 아래 막대, 드로어는 옆 막대, 팝업은 아이콘. 누르면 다시 펼친다. */
 @Composable
-private fun BoxScope.FoldedMark(view: WebViewDraft, placement: Placement, onUnfold: () -> Unit) {
+private fun BoxScope.FoldedMark(view: WebViewDraft, placement: Placement, canvasWidth: Float, onUnfold: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val unfold = stringResource(R.string.overlay_unfold)
     val vertical = (placement.y + placement.height / 2f) * 2f - 1f
     val horizontal = if (placement.onRight) 1f else -1f
+    // 접힌 자리(창 가운데)에서 가장자리로 옮겨 가며 나타난다.
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, spring(stiffness = Spring.StiffnessMediumLow)) }
     if (view.display == OverlayDisplay.POPUP) {
-        PopupIcon(view.url, onUnfold, Modifier.align(BiasAlignment(horizontal, vertical)).padding(PopupIconMargin))
+        val density = LocalDensity.current
+        val inset = with(density) { (PopupIconMargin + PopupIconSize / 2).toPx() }
+        val from = (placement.x + placement.width / 2f) * canvasWidth - if (placement.onRight) canvasWidth - inset else inset
+        PopupIcon(
+            view.url,
+            onUnfold,
+            Modifier
+                .align(BiasAlignment(horizontal, vertical))
+                .padding(PopupIconMargin)
+                .graphicsLayer { translationX = from * (1f - shown.value) },
+        )
         return
     }
     val sheet = view.display == OverlayDisplay.BOTTOM_SHEET
@@ -1199,6 +1295,7 @@ private fun BoxScope.FoldedMark(view: WebViewDraft, placement: Placement, onUnfo
         modifier = Modifier
             .align(if (sheet) Alignment.BottomCenter else BiasAlignment(horizontal, vertical))
             .size(width = if (sheet) 84.dp else 28.dp, height = if (sheet) 28.dp else 84.dp)
+            .graphicsLayer { alpha = shown.value.coerceIn(0f, 1f) }
             .semantics { contentDescription = unfold }
             .clickable(onClick = onUnfold),
     ) {
