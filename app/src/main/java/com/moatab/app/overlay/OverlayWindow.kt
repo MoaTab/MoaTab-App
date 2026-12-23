@@ -1,6 +1,9 @@
 package com.moatab.app.overlay
 
-import android.os.SystemClock
+import android.graphics.PorterDuffXfermode
+import android.graphics.PorterDuff
+import android.graphics.Path
+import android.graphics.Paint
 import android.window.OnBackInvokedDispatcher
 import android.window.OnBackInvokedCallback
 import android.view.ViewGroup
@@ -80,19 +83,191 @@ internal class OverlayWindow(
     /** 위치·크기를 바꾼다. */
     fun update(rect: WindowRect) {
         beforeKeyboard = null
-        params.x = rect.x
-        params.y = rect.y
-        params.width = rect.width
-        params.height = rect.height
+        body = rect
+        // 무대가 열려 있으면 창은 그대로 두고 안의 내용만 옮긴다. 무대에 얹힌 표시도 마찬가지다.
+        val onStage = host
+        when {
+            stage != null -> frame.requestLayout()
+            onStage != null -> onStage.frame.invalidate()
+            else -> applyBody()
+        }
+    }
+
+    private fun applyBody() {
+        params.x = body.x
+        params.y = body.y
+        params.width = body.width
+        params.height = body.height
         apply()
     }
+
+    private val frame = view as TouchReportFrame
+
+    /** 화면에서 이 창의 내용이 있는 자리. 무대가 열려 있으면 창 자체는 이보다 크다. */
+    private var body = WindowRect(params.x, params.y, params.width, params.height)
+
+    /**
+     * 끌거나 접히는 동안 쓰는 화면 크기의 창. 본체와 곁의 표시들을 이 창 하나에서 함께 그려,
+     * 창마다 반영되는 때가 달라 벌어지거나 늦게 따라오는 일이 없다.
+     */
+    private class Stage(val area: WindowRect, val marks: List<Mark>)
+
+    /** 무대에 그림으로 얹힌 표시 창. [insetX]·[insetY] 는 그림을 뜰 때의 [inset] 이다. */
+    private class Mark(val window: OverlayWindow, val image: Bitmap, val insetX: Int, val insetY: Int)
+
+    private var stage: Stage? = null
+
+    /** 이 창을 대신 그리고 있는 무대의 주인. */
+    private var host: OverlayWindow? = null
+
+    val staged: Boolean get() = stage != null
+
+    /** 창 안에서 그림이 밀린 거리. 화면 끝에 막혀 창이 덜 움직인 만큼이다. */
+    var insetX = 0
+    var insetY = 0
+
+    private var fade = 1f
+
+    /** 그림의 진하기(0..1). 터치는 그대로 받는다. */
+    fun setFade(value: Float) {
+        fade = value
+        val onStage = host
+        if (onStage != null) onStage.frame.invalidate() else frame.content.alpha = value
+    }
+
+    /** 창은 두고 안의 내용만 민다. */
+    fun slide(dx: Float, dy: Float) {
+        frame.content.translationX = dx
+        frame.content.translationY = dy
+        frame.invalidate()
+    }
+
+    /** [area] 크기의 무대를 열고 [marks] 를 함께 얹는다. 이미 열려 있으면 그대로 쓴다. */
+    fun openStage(area: WindowRect, marks: List<OverlayWindow>) {
+        if (stage != null || view.visibility != View.VISIBLE || view.width == 0) return
+        val taken = marks.filter { it.shown && it.view.width > 0 && it.view.height > 0 }.map {
+            val image = Bitmap.createBitmap(it.view.width, it.view.height, Bitmap.Config.ARGB_8888)
+            it.view.draw(Canvas(image))
+            Mark(it, image, it.insetX, it.insetY)
+        }
+        val opened = Stage(area, taken)
+        stage = opened
+        taken.forEach { it.window.host = this }
+        params.x = area.x
+        params.y = area.y
+        params.width = area.width
+        params.height = area.height
+        frame.requestLayout()
+        apply()
+        // 무대가 그려진 뒤에 원래 표시를 감춘다. 먼저 감추면 잠깐 사라져 보인다.
+        view.postDelayed({
+            if (stage === opened) taken.forEach { it.window.frame.content.alpha = 0f }
+        }, STAGE_DRAW_MS)
+    }
+
+    /** 무대를 닫고 창들을 지금 자리로 돌려놓는다. */
+    fun closeStage() {
+        val closing = stage ?: return
+        stage = null
+        closing.marks.forEach {
+            it.window.host = null
+            it.window.frame.content.alpha = it.window.fade
+            it.window.applyBody()
+        }
+        frame.requestLayout()
+        applyBody()
+        val waiting = settled.toList()
+        settled.clear()
+        // 줄어든 창이 자리를 잡은 다음에 이어 간다.
+        waiting.forEach { view.postDelayed(it, STAGE_DRAW_MS) }
+    }
+
+    private val settled = mutableListOf<() -> Unit>()
+
+    /** 무대가 닫혀 있으면 바로, 열려 있으면 닫힌 뒤에 [action] 을 부른다. */
+    fun whenSettled(action: () -> Unit) {
+        if (stage == null) action() else settled += action
+    }
+
+    /** 안의 내용을 놓을 자리(창 안 좌표). 무대가 없으면 창 전체라 null. */
+    private fun contentRect(): Rect? = stage?.let {
+        val x = body.x - it.area.x
+        val y = body.y - it.area.y
+        Rect(x, y, x + body.width, y + body.height)
+    }
+
+    private fun drawMarks(canvas: Canvas, originX: Int, originY: Int, paint: Paint) {
+        stage?.marks?.forEach {
+            val window = it.window
+            if (!window.shown || window.fade <= 0f) return@forEach
+            paint.alpha = (window.fade * 255).toInt()
+            canvas.drawBitmap(
+                it.image,
+                (window.body.x + window.insetX - it.insetX - originX).toFloat(),
+                (window.body.y + window.insetY - it.insetY - originY).toFloat(),
+                paint,
+            )
+        }
+    }
+
+    /** 뒤에 있는 채로 앞에 보이게 할 때, 앞 창들에서 도려낼 모양의 모서리. (왼쪽 위, 오른쪽 위) 둥글기(px). */
+    var corners: Pair<Float, Float> = 0f to 0f
+
+    /** 아이콘으로 접히는 정도와 그 크기(px). 도려내는 모양도 함께 줄인다. */
+    private var shrunk = 0f
+    private var shrinkTo = 0f
+
+    fun setShrink(progress: Float, size: Float) {
+        shrunk = progress
+        shrinkTo = size
+    }
+
+    /** 이 창의 모양대로 [canvas] 를 지운다. 왼쪽 위가 화면의 ([originX], [originY]) 인 창에서 부른다. */
+    private fun drawHole(canvas: Canvas, originX: Int, originY: Int) {
+        if (view.visibility != View.VISIBLE) return
+        val at = if (stage != null) body else WindowRect(params.x, params.y, view.width, view.height)
+        val left = (at.x - originX).toFloat()
+        val top = (at.y - originY).toFloat()
+        val saved = canvas.save()
+        canvas.clipRect(left, top, left + at.width, top + at.height)
+        canvas.translate(left + frame.content.translationX, top + frame.content.translationY)
+        val width = at.width + (shrinkTo - at.width) * shrunk
+        val height = at.height + (shrinkTo - at.height) * shrunk
+        val round = shrinkTo / 2f * shrunk
+        val (a, b) = corners
+        val path = Path().apply {
+            addRoundRect(
+                0f, 0f, width, height,
+                floatArrayOf(maxOf(a, round), maxOf(a, round), maxOf(b, round), maxOf(b, round), round, round, round, round),
+                Path.Direction.CW,
+            )
+        }
+        canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
+        canvas.restoreToCount(saved)
+        drawMarks(canvas, originX, originY, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) })
+    }
+
+    /** 이 창에서 자기 모양만큼 도려내 비쳐 보이는, 뒤의 창. */
+    private var behind: OverlayWindow? = null
+
+    init {
+        frame.contentRect = ::contentRect
+        frame.onDrawn = { canvas ->
+            drawMarks(canvas, stage?.area?.x ?: 0, stage?.area?.y ?: 0, Paint())
+            behind?.drawHole(canvas, params.x, params.y)
+        }
+    }
+
+    /** 이번에 누른 곳에서 지금 손가락까지의 화면 거리와, 누른 시각. */
+    val touchDx: Int get() = frame.touchDx
+    val touchDy: Int get() = frame.touchDy
+    val touchedAt: Long get() = frame.touchedAt
 
     /**
      * 누른 창이 포커스를 갖게 한다. 화면 분할처럼, 다른 곳을 누르면 포커스를 내놓아 뒤로 가기와 글쇠가
      * 그쪽으로 간다. 포커스를 가진 동안의 뒤로 가기는 웹 페이지에서 한 단계 뒤로 간다.
      */
     fun followFocus() {
-        val frame = view as? TouchReportFrame ?: return
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         frame.onFocus = ::setFocusable
         apply()
@@ -145,7 +320,6 @@ internal class OverlayWindow(
     /** 앞에 대신 보이는 임시 창과, 거기 담은 그림. */
     private var ghost: ImageView? = null
     private var picture: Bitmap? = null
-    private var drawnAt = 0L
 
     /** 임시 창을 새로 쓸 때마다 올린다. 먼저 잡아 둔 지우기가 뒤에 쓰는 것을 지우지 않게 한다. */
     private var ghostUse = 0
@@ -179,11 +353,7 @@ internal class OverlayWindow(
 
     private fun drawInto(image: ImageView) {
         var bitmap = picture
-        val resized = bitmap == null || bitmap.width != view.width || bitmap.height != view.height
-        // 끌어 크기를 바꾸는 동안 매번 새로 그리면 버벅이므로 띄엄띄엄 그린다.
-        if (resized && bitmap != null && SystemClock.uptimeMillis() - drawnAt < RESIZE_DRAW_MS) return
-        drawnAt = SystemClock.uptimeMillis()
-        if (bitmap == null || resized) {
+        if (bitmap == null || bitmap.width != view.width || bitmap.height != view.height) {
             bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             picture = bitmap
             image.setImageBitmap(bitmap)
@@ -219,6 +389,11 @@ internal class OverlayWindow(
         if (params.windowAnimations == R.style.Animation_MoaTab_Instant) return
         params.windowAnimations = R.style.Animation_MoaTab_Instant
         apply()
+    }
+
+    private fun uncover() {
+        behind = null
+        frame.invalidate()
     }
 
     private fun reattach() {
@@ -311,7 +486,9 @@ internal class OverlayWindow(
 
     fun remove() {
         live -= this
-        following -= this
+        behind = null
+        host = null
+        live.forEach { if (it.behind === this) it.uncover() }
         hideGhost()
         try {
             windowManager.removeViewImmediate(view)
@@ -332,42 +509,32 @@ internal class OverlayWindow(
             live.forEach { it.applyVisibility() }
         }
 
-        /** 누르고 있는 동안 임시 창이 따라가야 하는 창들. */
-        private val following = mutableSetOf<OverlayWindow>()
-
-        private val followFrame = object : Choreographer.FrameCallback {
+        private val coverFrame = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
-                following.forEach { it.refreshGhost() }
-                if (following.isNotEmpty()) Choreographer.getInstance().postFrameCallback(this)
+                val covered = live.filter { it.behind != null }
+                covered.forEach { it.frame.invalidate() }
+                if (covered.isNotEmpty()) Choreographer.getInstance().postFrameCallback(this)
             }
         }
 
         /**
-         * [windows] 를 적힌 순서대로 앞에 보이게 한다(뒤에 적은 것이 더 위). 누르고 있는 창은 옮겨 붙일 수 없어
-         * 임시 창으로 대신 보이고, 손을 떼면 [raise] 나 [settle] 을 부른다.
+         * 뒤에 있는 [window] 를 앞에 보이게 한다. 누르고 있는 창은 옮겨 붙일 수 없으므로, 앞의 창들([front])에서
+         * 그 모양만큼 도려내 진짜 창이 그대로 비치게 한다. 손을 떼면 [raise] 로 올리고 [settle] 로 되돌린다.
          */
-        fun lift(windows: List<OverlayWindow>) {
-            windows.forEach {
-                it.stopAnimating()
-                it.showGhost()
-            }
-            val idle = following.isEmpty()
-            following += windows
-            if (idle) Choreographer.getInstance().postFrameCallback(followFrame)
+        fun lift(window: OverlayWindow, front: List<OverlayWindow>) {
+            val idle = live.none { it.behind != null }
+            front.forEach { it.behind = window }
+            if (idle) Choreographer.getInstance().postFrameCallback(coverFrame)
         }
 
-        /** 올릴 필요가 없었던 창들의 임시 창을 지운다. */
-        fun settle(windows: List<OverlayWindow>) {
-            following -= windows.toSet()
-            windows.forEach { it.hideGhost() }
-        }
+        /** [window] 때문에 도려낸 것을 되돌린다. */
+        fun settle(window: OverlayWindow) = live.forEach { if (it.behind === window) it.uncover() }
 
         /**
          * [windows] 를 적힌 순서대로 다른 창들 위로 올린다. 창을 다시 붙이지만 안의 화면(웹 페이지)은 그대로다.
          * 깜빡이지 않게 옮기는 동안은 같은 그림의 임시 창이 자리를 지킨다.
          */
-        fun raise(windows: List<OverlayWindow>) {
-            following -= windows.toSet()
+        fun raise(windows: List<OverlayWindow>, onCovered: () -> Unit = {}) {
             windows.forEach {
                 it.stopAnimating()
                 it.showGhost()
@@ -377,6 +544,7 @@ internal class OverlayWindow(
             val main = Handler(Looper.getMainLooper())
             // 임시 창이 화면에 그려진 뒤에 옮기고, 옮긴 창이 그려진 뒤에 임시 창을 지운다.
             main.postDelayed({
+                onCovered()
                 windows.filter { it in live }.forEach { it.reattach() }
                 main.postDelayed({
                     uses.forEach { (window, use) -> if (window.ghostUse == use) window.hideGhost() }
@@ -390,7 +558,8 @@ internal class OverlayWindow(
         /** 다시 붙인 창이 보이게 한 뒤 임시 창을 지우기까지 겹쳐 두는 시간. */
         private const val OVERLAP_MS = 160L
 
-        private const val RESIZE_DRAW_MS = 120L
+        /** 무대로 바꾼 창이 그려지기까지 넉넉한 시간. */
+        private const val STAGE_DRAW_MS = 48L
 
         /** 임시 창이 처음 그려지기까지 넉넉한 시간. */
         private const val RAISE_DRAW_MS = 64L
@@ -458,6 +627,49 @@ private class TouchReportFrame(
     /** 이 창을 눌렀거나(true) 다른 곳을 눌렀을 때(false) 부른다. */
     var onFocus: ((Boolean) -> Unit)? = null
 
+    val content: View get() = getChildAt(0)
+
+    /** 내용을 창 전체가 아니라 여기에 놓는다. null 이면 창 전체. */
+    var contentRect: () -> Rect? = { null }
+
+    /** 내용 위에 더 그린다. */
+    var onDrawn: (Canvas) -> Unit = {}
+
+    var touchDx = 0
+        private set
+    var touchDy = 0
+        private set
+    var touchedAt = 0L
+        private set
+    private var downX = 0f
+    private var downY = 0f
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val rect = contentRect() ?: return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec))
+        content.measure(
+            MeasureSpec.makeMeasureSpec(rect.width(), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(rect.height(), MeasureSpec.EXACTLY),
+        )
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        val rect = contentRect() ?: return super.onLayout(changed, left, top, right, bottom)
+        content.layout(rect.left, rect.top, rect.right, rect.bottom)
+    }
+
+    override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+        val rect = contentRect() ?: return super.drawChild(canvas, child, drawingTime)
+        val saved = canvas.save()
+        canvas.clipRect(rect)
+        return super.drawChild(canvas, child, drawingTime).also { canvas.restoreToCount(saved) }
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        onDrawn(canvas)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK && findWebView(this)?.canGoBack() == true) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) goBack()
@@ -482,7 +694,14 @@ private class TouchReportFrame(
             onFocus?.invoke(false)
             return true
         }
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) onFocus?.invoke(true)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            downX = event.rawX
+            downY = event.rawY
+            touchedAt = event.downTime
+            onFocus?.invoke(true)
+        }
+        touchDx = (event.rawX - downX).toInt()
+        touchDy = (event.rawY - downY).toInt()
         val handled = super.dispatchTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) onPress()
         // 누르는 중에 창을 옮겨 붙이면 그 터치가 끊기므로 손을 뗀 다음에 알린다.

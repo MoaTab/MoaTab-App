@@ -1,6 +1,7 @@
 package com.moatab.app.web
 
 import android.content.Context
+import android.graphics.Color
 import android.view.View
 import android.widget.FrameLayout
 import kotlin.math.roundToInt
@@ -21,21 +22,16 @@ open class ScaledPageLayout(context: Context) : FrameLayout(context) {
             }
         }
 
-    /** 창 크기를 끌어 바꾸는 동안. 페이지를 매번 다시 배치하면 버벅이므로 크기를 그대로 두고 놓을 때 맞춘다. */
-    var holdPage: Boolean = false
-        set(value) {
-            if (field != value) {
-                field = value
-                if (!value) requestLayout()
-            }
-        }
+    init {
+        // 크기가 바뀐 직후 페이지가 아직 그리지 못한 자리에 뒤의 어두운 면이 비치지 않게 한다.
+        setBackgroundColor(Color.WHITE)
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(width, height)
         val page: View = getChildAt(0) ?: return
-        if (holdPage && page.measuredWidth > 0) return
         val factor = if (pageWidthPx > width && width > 0) width.toFloat() / pageWidthPx else 1f
         page.pivotX = 0f
         page.pivotY = 0f

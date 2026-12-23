@@ -64,7 +64,8 @@ internal fun PopupMorph(url: String, progress: () -> Float, modifier: Modifier =
                 alpha = 1f - 0.6f * p
             },
         ) { content() }
-        PopupIcon(url, onClick = null, modifier = Modifier.graphicsLayer { alpha = progress() })
+        // 웹 페이지 위로 떠오르게, 접히기 시작할 때부터 그린다.
+        if (progress() > 0f) PopupIcon(url, onClick = null, modifier = Modifier.graphicsLayer { alpha = progress() })
     }
 }
 

@@ -117,8 +117,6 @@ internal fun WebViewPanel(
     modifier: Modifier = Modifier,
     /** 드로어가 오른쪽 가장자리에 붙었는지. 모서리 곡률과 크기 조절 모서리가 거울상이 된다. */
     drawerOnRight: Boolean = false,
-    /** 창 크기를 끄는 중이면 페이지 크기를 붙잡아 둔다. */
-    holdPage: Boolean = false,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -206,7 +204,6 @@ internal fun WebViewPanel(
                         addView(view)
                     }
                 },
-                update = { it.holdPage = holdPage },
                 onRelease = {
                     webView?.run {
                         stopLoading()
