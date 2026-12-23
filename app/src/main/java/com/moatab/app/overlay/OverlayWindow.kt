@@ -1,7 +1,5 @@
 package com.moatab.app.overlay
 
-import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
-import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import android.widget.FrameLayout
 import android.view.HapticFeedbackConstants
@@ -127,7 +125,6 @@ internal class OverlayWindow(
  * [windowDrag] 를 주면 안의 버튼을 누를 수 있으면서 창을 끌 수도 있다.
  */
 @SuppressLint("ClickableViewAccessibility")
-@OptIn(InternalComposeUiApi::class)
 internal fun Context.addOverlayWindow(
     params: WindowManager.LayoutParams,
     onVerticalDrag: ((dy: Int) -> Unit)? = null,
@@ -147,8 +144,7 @@ internal fun Context.addOverlayWindow(
     val view = TouchReportFrame(this) { window?.onTouched?.invoke() }.apply { addView(inner) }
     // 창의 맨 위 뷰에 달아야 Compose가 소유자를 찾는다.
     owner.attachTo(view)
-    // 기본 재구성기는 창이 떨어지면 멈춰 화면을 새로 만든다(웹 페이지를 다시 읽는다). 창을 지울 때까지 사는 것을 쓴다.
-    content.setParentCompositionContext(view.createLifecycleAwareWindowRecomposer(lifecycle = owner.lifecycle))
+    content.setParentCompositionContext(owner.recomposer)
     owner.resume()
     windowManager.addView(view, params)
     return OverlayWindow(windowManager, view, owner, params).also {
