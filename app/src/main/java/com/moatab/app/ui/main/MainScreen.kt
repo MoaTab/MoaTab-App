@@ -1,5 +1,6 @@
 package com.moatab.app.ui.main
 
+import com.moatab.app.ui.common.AdSlot
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +59,8 @@ fun MainScreen(onCreateTask: () -> Unit, onOpenLicenses: () -> Unit, onEditTask:
     BackHandler(enabled = tab != MainTab.HOME) { tab = MainTab.HOME }
 
     Scaffold(
+        // 설정에는 광고를 두지 않는다.
+        topBar = { if (tab != MainTab.SETTINGS) AdSlot() },
         bottomBar = { BottomNav(selected = tab, onSelect = { tab = it }) },
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
