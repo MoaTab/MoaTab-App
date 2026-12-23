@@ -29,6 +29,16 @@ internal class OverlayWindow(
         }
     }
 
+    /** 같은 종류의 다른 창들보다 위로 올린다. */
+    fun raise() {
+        try {
+            windowManager.removeViewImmediate(view)
+            windowManager.addView(view, params)
+        } catch (_: IllegalArgumentException) {
+            // 이미 지워진 창이다.
+        }
+    }
+
     /** 짧은 진동 한 번. */
     fun tick() {
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)

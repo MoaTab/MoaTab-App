@@ -442,7 +442,8 @@ class OverlayService : LifecycleService() {
         )
         val intent = back?.let(::launchIntentFor) ?: return
         splitJob = lifecycleScope.launch {
-            delay(SPLIT_HOME_DELAY_MS)
+            // 홈으로 나가는 전환이 끝나기 전에 열면 홈에 덮인다.
+            delay(SPLIT_CLOSE_DELAY_MS)
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
@@ -523,6 +524,8 @@ class OverlayService : LifecycleService() {
         item.webViews.sortedBy { it.position }.forEach { webView ->
             windows[webView.id] = showWebViewWindow(item.task.id, webView)
         }
+        // 켜진 버튼을 다시 눌러 끌 수 있게 퀵 바는 새로 뜬 창에 가리지 않는다.
+        quickBar?.raise()
     }
 
     private fun closeTask(taskId: Long) {
@@ -1388,6 +1391,7 @@ class OverlayService : LifecycleService() {
         private const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 0x40
         private const val SPLIT_STEP_DELAY_MS = 800L
         private const val SPLIT_HOME_DELAY_MS = 200L
+        private const val SPLIT_CLOSE_DELAY_MS = 700L
         private const val SPLIT_WINDOW_TIMEOUT_MS = 1500L
 
         /** 창이 뜬 뒤 분할 애니메이션이 끝나기를 기다리는 시간. */
