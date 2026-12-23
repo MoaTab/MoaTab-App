@@ -21,6 +21,8 @@ object Sizes {
     val quickSlot = 72.dp
     val edgeHandleWidth = 8.dp
     val floatingMinWidth = 200.dp
+    /** 떠 있는 창의 최소 높이. 만들기 3단계의 배치에서도 같다. */
+    val floatingMinHeight = 120.dp
     val bottomCtaHeight = 56.dp
     val overlayBlur = 24.dp
 }

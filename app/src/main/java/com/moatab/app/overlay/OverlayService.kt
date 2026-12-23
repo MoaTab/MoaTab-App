@@ -670,7 +670,7 @@ class OverlayService : LifecycleService() {
         fun grabberRect() = WindowRect(rect.x + (rect.width - gw) / 2, rect.y - gh, gw, gh)
         // 핸들까지 화면 안에 남는 높이가 최대, 창 최소 크기가 최소.
         val minTop = area.y + gh
-        val maxTop = (bottom - (MIN_WINDOW_DP * density).toInt()).coerceAtLeast(minTop)
+        val maxTop = (bottom - (Sizes.floatingMinHeight.value * density).toInt()).coerceAtLeast(minTop)
         var grabber: OverlayWindow? = null
         var tab: OverlayWindow? = null
         var slide: Job? = null
@@ -766,7 +766,7 @@ class OverlayService : LifecycleService() {
         var onRight = saved.x + saved.width / 2 > screenW / 2
         val side = MutableStateFlow(onRight)
         val gap = (RESIZE_OUTSIDE_DP * density).toInt()
-        val minH = (MIN_WINDOW_DP * density).toInt()
+        val minH = (Sizes.floatingMinHeight.value * density).toInt()
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
         val openW = (HandleOpenWidth.value * density).toInt()
         // 손잡이가 패널 바깥에 다 보이게 폭을 제한한다.
@@ -1030,7 +1030,7 @@ class OverlayService : LifecycleService() {
         var window: OverlayWindow? = null
         var resizer: ResizeWindow? = null
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
-        val minH = (MIN_WINDOW_DP * density).toInt()
+        val minH = (Sizes.floatingMinHeight.value * density).toInt()
         window = addOverlayWindow(
             panelParams(current.within(area)),
         ) {
@@ -1180,7 +1180,6 @@ class OverlayService : LifecycleService() {
         private const val CHANNEL_ID = "overlay"
         private const val NOTIFICATION_ID = 1
         private const val EXTRA_RUN_TASK = "run_task"
-        private const val MIN_WINDOW_DP = 160
 
         /** 숨기고 펼치는 시간. */
         private const val FOLD_MILLIS = 200

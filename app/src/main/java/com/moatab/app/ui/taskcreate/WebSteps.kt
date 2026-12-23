@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.ui.theme.Sizes
 import androidx.compose.ui.unit.DpSize
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
@@ -1003,6 +1004,8 @@ private fun PlacementCanvas(
         val density = LocalDensity.current
         val canvasW = with(density) { maxWidth.toPx() }
         val canvasH = with(density) { maxHeight.toPx() }
+        // 세로 최소는 실행할 때의 창과 같은 높이. 내용은 스크롤되므로 납작하게 둘 수 있다.
+        val minHeight = Sizes.floatingMinHeight.value / configuration.screenHeightDp
         // 고른 창을 맨 위에 그린다. 순서를 바꾸면 웹뷰가 다시 만들어지므로 zIndex 로 올린다.
         views.forEachIndexed { index, view ->
           key(index) {
@@ -1064,7 +1067,7 @@ private fun PlacementCanvas(
                                     change.consume()
                                     val p = currentPlacement
                                     val bottom = p.y + p.height
-                                    val ny = (p.y + drag.y / canvasH).coerceIn(0f, (bottom - MIN_WINDOW).coerceAtLeast(0f))
+                                    val ny = (p.y + drag.y / canvasH).coerceIn(0f, (bottom - minHeight).coerceAtLeast(0f))
                                     onChange(index, p.copy(y = ny, height = bottom - ny))
                                 }
                             },
@@ -1091,7 +1094,7 @@ private fun PlacementCanvas(
                                     } else {
                                         (p.width + drag.x / canvasW).coerceIn(MIN_WINDOW, 1f - p.x)
                                     }
-                                    val nh = (p.height + drag.y / canvasH).coerceIn(MIN_WINDOW, 1f - p.y)
+                                    val nh = (p.height + drag.y / canvasH).coerceIn(minHeight, 1f - p.y)
                                     onChange(index, p.copy(x = if (flip) right - nw else p.x, width = nw, height = nh))
                                 }
                             },
