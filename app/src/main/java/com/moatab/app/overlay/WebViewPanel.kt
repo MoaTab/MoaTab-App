@@ -205,6 +205,8 @@ internal fun WebViewPanel(
                     val view = WebView(context).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        // 일반 브라우저처럼 다른 도메인의 쿠키를 받는다. 캡차 확인 창이 이것을 쓴다.
+                        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         // PC 배치는 글자가 작아지므로 두 손가락으로 확대할 수 있게 한다.
                         settings.builtInZoomControls = true
                         settings.displayZoomControls = false

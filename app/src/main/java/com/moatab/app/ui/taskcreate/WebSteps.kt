@@ -556,6 +556,8 @@ private fun PagePreview(url: String, windowWidth: Dp) {
                     isFocusable = false
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    // 일반 브라우저처럼 다른 도메인의 쿠키를 받는다. 캡차 확인 창이 이것을 쓴다.
+                    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = WebViewClient()
                     loadUrl(url)
                 }
@@ -778,6 +780,8 @@ internal fun WebPickerScreen(onClose: () -> Unit, onPick: (url: String, title: S
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        // 일반 브라우저처럼 다른 도메인의 쿠키를 받는다. 캡차 확인 창이 이것을 쓴다.
+                        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                                 // 바탕색을 정하지 않은 페이지는 브라우저처럼 흰 바탕.
