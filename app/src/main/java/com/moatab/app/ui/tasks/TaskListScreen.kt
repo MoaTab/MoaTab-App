@@ -185,8 +185,17 @@ fun TaskListScreen(
             if (state.tasks.isEmpty() && state.groups.isEmpty()) {
                 EmptyState(hasAnyTask = state.hasAnyTask)
             } else {
-                // 광고는 첫 번째 그룹이 끝난 뒤에 하나. 그룹이 하나뿐이면 그 아래에 둔다.
-                val adShown = state.tasks.isNotEmpty() && showsAdTile()
+                // 광고는 그룹과 그룹 사이에만, 접힌 그룹도 한 칸으로 세어 띄엄띄엄 넣는다.
+                val ads = if (state.tasks.isNotEmpty() && showsAdTile()) {
+                    adPositions(
+                        state.sections.map { section ->
+                            val collapsed = section.group?.collapsed ?: uncategorizedCollapsed
+                            if (collapsed || section.tasks.isEmpty()) 1 else section.tasks.size
+                        },
+                    )
+                } else {
+                    emptySet()
+                }
                 LazyColumn(
                     contentPadding = PaddingValues(top = 15.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -196,10 +205,6 @@ fun TaskListScreen(
                         val collapsed = if (group != null) group.collapsed else uncategorizedCollapsed
                         val name = group?.name ?: stringResource(R.string.task_group_uncategorized)
                         Column {
-                            // 위 24 = 구역 간격 16 + 8, 아래 8.
-                            if (adShown && index == 1) {
-                                AdTile(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp))
-                            }
                             SectionHeader(
                                 name = name,
                                 count = section.tasks.size,
@@ -226,8 +231,10 @@ fun TaskListScreen(
                                     }
                                 }
                             }
-                            if (adShown && index == 0 && state.sections.size == 1) {
-                                AdTile(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp))
+                            if (index in ads) {
+                                // 위 24, 아래는 구역 간격 16 + 8.
+                                val below = if (index == state.sections.lastIndex) 0.dp else 8.dp
+                                AdTile(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = below))
                             }
                         }
                     }
