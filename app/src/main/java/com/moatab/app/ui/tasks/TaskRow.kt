@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.border
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.CssLineHeight
@@ -34,7 +37,7 @@ import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWithWebViews
 
 private val RowTitle = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
-private val RowSub = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
+private val RowSub = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
 private val RowType = RowSub.copy(fontWeight = FontWeight.SemiBold)
 
 /**
@@ -53,6 +56,10 @@ internal fun TaskRow(
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     iconLetter: String? = null,
     moreModifier: Modifier = Modifier,
+    /** false 면 카드 없이 줄만 그린다(작업 목록의 그룹 카드 안). */
+    card: Boolean = true,
+    /** 그룹 카드 안에서 위에 다른 줄이 있을 때 윗선(왼쪽 70dp에서 시작)을 그린다. */
+    divider: Boolean = false,
     menu: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
@@ -64,14 +71,34 @@ internal fun TaskRow(
         modifier = modifier
             .fillMaxWidth()
             .height(72.dp)
-            .clip(shape)
-            .background(colors.surfaceContainerLow)
-            .border(1.dp, colors.outlineVariant, shape)
+            .then(
+                if (card) {
+                    Modifier
+                        .clip(shape)
+                        .background(colors.surfaceContainerLow)
+                        .border(1.dp, colors.outlineVariant, shape)
+                } else {
+                    Modifier
+                },
+            )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            // 선 1dp 안쪽에서 왼쪽 12, 오른쪽 4.
-            .padding(start = 13.dp, end = 5.dp),
+            .then(
+                if (divider) {
+                    Modifier.drawBehind {
+                        drawRect(
+                            color = colors.outlineVariant,
+                            topLeft = Offset(70.dp.toPx(), 0f),
+                            size = Size(size.width - 70.dp.toPx(), 1.dp.toPx()),
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            // 카드 안은 선 1dp 안쪽에서 왼쪽 15, 오른쪽 7. 그룹 카드 안은 왼쪽 16, 오른쪽 8.
+            .padding(start = if (card) 15.dp else 16.dp, end = if (card) 7.dp else 8.dp),
     ) {
-        TaskIcon(item.task, letter = iconLetter)
+        TaskIcon(item.task, size = 40.dp, letter = iconLetter, line = Color.Transparent)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -81,8 +108,8 @@ internal fun TaskRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.padding(top = 1.dp),
             ) {
                 Text(text = stringResource(type), style = RowType, color = colors.onSurface, maxLines = 1)
                 if (subtitle.isNotEmpty()) {

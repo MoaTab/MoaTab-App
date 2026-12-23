@@ -74,10 +74,10 @@
     <string name="tab_tasks">작업 목록</string>
     <string name="tab_settings">설정</string>
     <string name="common_cancel">취소</string>
-    <string name="settings_section_overlay">오버레이 &amp; 레일</string>
-    <string name="settings_section_web">웹뷰 &amp; 브라우저</string>
-    <string name="settings_section_status">권한 및 시스템 상태</string>
-    <string name="settings_section_data">데이터 &amp; 백업</string>
+    <string name="settings_section_overlay">오버레이</string>
+    <string name="settings_section_web">웹뷰</string>
+    <string name="settings_section_status">권한</string>
+    <string name="settings_section_data">데이터</string>
     <string name="settings_section_about">앱 정보</string>
     <string name="settings_bar_size_title">퀵 바 크기</string>
     <string name="settings_bar_size_desc">아이콘과 글자가 함께 커지고 작아져요</string>
@@ -93,8 +93,8 @@
     <string name="settings_media_desc">창이 가려져도 영상·음성 계속 재생</string>
     <string name="settings_desktop_title">데스크톱 웹 모드 로딩</string>
     <string name="settings_desktop_desc">PC 버전 웹페이지로 불러오기</string>
-    <string name="settings_clear_web_title">웹 캐시 및 쿠키 정제</string>
-    <string name="settings_clear_web_desc">방문 기록과 쿠키 삭제</string>
+    <string name="settings_clear_web_title">캐시와 쿠키 삭제</string>
+    <string name="settings_clear_web_desc">저장된 웹 데이터와 로그인 정보 지우기</string>
     <string name="settings_clear_web_confirm">저장된 웹 데이터와 쿠키를 모두 지울까요? 로그인한 사이트는 다시 로그인해야 해요.</string>
     <string name="settings_clear_action">지우기</string>
     <string name="settings_clear_done">웹 데이터를 지웠어요</string>
@@ -193,8 +193,8 @@
     <string name="task_edit_header">작업 수정 · %1$d/%2$d</string>
     <string name="task_create_type_title">어떤 작업을 만들까요?</string>
     <string name="task_create_type_subtitle">만들 작업의 유형을 선택해 주세요</string>
-    <string name="task_create_type_webview_body">유튜브 쇼츠나 웹 화면을 다른 앱 위에 띄워요</string>
-    <string name="task_create_type_split_body">타사 앱 2개를 화면 분할로 동시에 실행해요</string>
+    <string name="task_create_type_webview_body">유튜브 쇼츠나 웹 화면을 앱 위에 띄워요</string>
+    <string name="task_create_type_split_body">앱 두 개를 위아래로 나눠 함께 실행해요</string>
     <string name="task_create_coming_soon">곧 만들 거예요</string>
     <string name="task_create_url_title">웹 주소를 넣어 주세요</string>
     <string name="task_create_url_subtitle">주소마다 오버레이 창이 하나씩 떠요. 최대 2개까지 넣을 수 있어요.</string>
@@ -207,7 +207,7 @@
     <string name="task_create_size_width">폭 %1$d%%</string>
     <string name="task_create_size_both">크기 %1$d%%</string>
     <string name="task_split_apps_title">함께 실행할 앱을 골라요</string>
-    <string name="task_split_apps_subtitle">화면을 나눠 쓸 앱을 최대 2개까지 선택할 수 있어요</string>
+    <string name="task_split_apps_subtitle">화면을 나눠 쓸 앱을 2개까지 골라요</string>
     <string name="task_split_top">위</string>
     <string name="task_split_bottom">아래</string>
     <string name="task_split_empty">선택 안 함</string>

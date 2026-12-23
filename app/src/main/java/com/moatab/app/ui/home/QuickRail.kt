@@ -13,6 +13,7 @@ import com.moatab.app.ui.common.AppDropdownMenu
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -158,11 +159,10 @@ private fun QuickTaskCell(item: TaskWithWebViews, onRun: () -> Unit, onRemove: (
     }
 }
 
-/** 빈 칸 '추가': 점선 원 64dp 와 글자. */
+/** 빈 칸 '추가': 옅은 면 원 64dp(점선 없음)와 글자. */
 @Composable
 private fun AddQuickCell(onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val dashColor = colors.outline
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -172,16 +172,7 @@ private fun AddQuickCell(onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(64.dp)
-                .drawBehind {
-                    val stroke = 1.dp.toPx()
-                    drawRoundRect(
-                        color = dashColor,
-                        topLeft = Offset(stroke / 2, stroke / 2),
-                        size = Size(size.width - stroke, size.height - stroke),
-                        cornerRadius = CornerRadius(size.width / 2),
-                        style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-                    )
-                },
+                .background(colors.surfaceContainer, CircleShape),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_plus_line),

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -25,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -34,20 +32,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
-import com.moatab.app.ui.theme.Radii
+import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.ui.home.HomeRoute
 import com.moatab.app.ui.settings.SettingsScreen
 import com.moatab.app.ui.tasks.TaskListRoute
 
-private enum class MainTab(val labelRes: Int, val iconRes: Int) {
-    HOME(R.string.tab_home, R.drawable.ic_nav_home),
-    TASKS(R.string.tab_tasks, R.drawable.ic_nav_list),
-    SETTINGS(R.string.tab_settings, R.drawable.ic_nav_settings),
+private enum class MainTab(val labelRes: Int, val iconRes: Int, val selectedIconRes: Int) {
+    HOME(R.string.tab_home, R.drawable.ic_nav_home, R.drawable.ic_nav_home_selected),
+    TASKS(R.string.tab_tasks, R.drawable.ic_nav_list, R.drawable.ic_nav_list_selected),
+    SETTINGS(R.string.tab_settings, R.drawable.ic_nav_settings, R.drawable.ic_nav_settings_selected),
 }
 
-private val NavLabelSelected = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
-private val NavLabel = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Normal)
+private val NavLabelSelected = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
+private val NavLabel = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.Medium)
 
 /** 하단 탭 3개: 홈 · 작업 목록 · 설정. */
 @Composable
@@ -77,7 +75,7 @@ fun MainScreen(
 }
 
 /**
- * 디자인의 하단 내비게이션: 높이 80dp, 위에 1dp 선, 선택 항목은 64x32 둥근 네모 면 위에 아이콘, 글자는 굵게.
+ * 디자인의 하단 내비게이션: 높이 80dp, 위에 1dp 선. 선택 배경은 없고 선택 항목은 본문색, 아이콘 선 2, 글자 11/600. 나머지는 탭 보조색, 선 1.5, 11/500.
  */
 @Composable
 private fun BottomNav(selected: MainTab, onSelect: (MainTab) -> Unit) {
@@ -94,10 +92,10 @@ private fun BottomNav(selected: MainTab, onSelect: (MainTab) -> Unit) {
         ) {
             MainTab.entries.forEach { entry ->
                 val isSelected = entry == selected
-                val tint = if (isSelected) colors.onSurface else colors.onSurfaceVariant
+                val tint = if (isSelected) colors.onSurface else MoaTabTheme.extraColors.tabCount
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                     modifier = Modifier
                         .weight(1f)
                         .clickable(role = Role.Tab, onClick = { onSelect(entry) }),
@@ -106,12 +104,10 @@ private fun BottomNav(selected: MainTab, onSelect: (MainTab) -> Unit) {
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .width(64.dp)
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(Radii.chip))
-                            .background(if (isSelected) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent),
+                            .height(28.dp),
                     ) {
                         Icon(
-                            painter = painterResource(entry.iconRes),
+                            painter = painterResource(if (isSelected) entry.selectedIconRes else entry.iconRes),
                             contentDescription = null,
                             tint = tint,
                             modifier = Modifier.size(22.dp),

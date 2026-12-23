@@ -403,7 +403,7 @@ private fun SliderRow(
     val dark = colors.surface.luminance() < 0.5f
     val rest = if (dark) Color(0xFF3A3F48) else Color(0xFFE6E8EC)
     val knob = if (dark) Color(0xFFECEEF1) else Color.White
-    val active = colors.primary
+    val active = colors.onSurface
     val name = stringResource(title)
     val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
 
@@ -444,7 +444,7 @@ private fun SliderRow(
                     Modifier
                         .size(22.dp)
                         .background(knob, CircleShape)
-                        .border(2.dp, active, CircleShape),
+                        .border(1.5.dp, active, CircleShape),
                 )
             },
             track = {

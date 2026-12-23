@@ -45,6 +45,10 @@ data class ExtraColors(
     val switchOffBorder: Color,
     /** 두 칸 고르기에서 고른 칸. */
     val segmentSelected: Color,
+    /** 탭 옆 작업 수, 하단 메뉴의 선택 안 된 항목. */
+    val tabCount: Color,
+    /** 작업 만들기 단계 표시의 남은 칸. */
+    val stepTrack: Color,
 )
 
 internal val LightExtraColors = ExtraColors(
@@ -53,6 +57,8 @@ internal val LightExtraColors = ExtraColors(
     switchOff = Color(0xFFE6E8EC),
     switchOffBorder = Color(0xFFD0D4DB),
     segmentSelected = Color(0xFFFCFCFD),
+    tabCount = Color(0xFF6B717D),
+    stepTrack = Color(0xFFE6E8EC),
 )
 
 internal val DarkExtraColors = ExtraColors(
@@ -61,6 +67,8 @@ internal val DarkExtraColors = ExtraColors(
     switchOff = Color(0xFF141619),
     switchOffBorder = Color(0xFF4A505B),
     segmentSelected = Color(0xFF3A3F48),
+    tabCount = Color(0xFF8A909C),
+    stepTrack = Color(0xFF2C3037),
 )
 
 /**
