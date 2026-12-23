@@ -465,10 +465,11 @@ class OverlayService : LifecycleService() {
 
     private fun openTask(item: TaskWithWebViews) {
         if (!OverlayPermission.isGranted(this)) return
-        // 같은 형태로 떠 있는 다른 작업의 창은 새 것으로 바꾼다.
-        val open = webViewWindows.mapValues { (_, views) -> views.mapValues { it.value.display } }
-        windowsReplacedBy(open, item.webViews.map { it.display }.toSet())
-            .forEach { (taskId, webViewId) -> closeWebView(taskId, webViewId) }
+        // 웹뷰 작업은 한 번에 하나만 띄운다. 떠 있던 다른 작업은 새 것으로 바꾼다.
+        webViewWindows.keys.toList().forEach { taskId ->
+            closeTask(taskId)
+            runningTaskIds.update { it - taskId }
+        }
         val windows = mutableMapOf<Long, WebViewWindows>()
         webViewWindows[item.task.id] = windows
         item.webViews.sortedBy { it.position }.forEach { webView ->
@@ -610,7 +611,7 @@ class OverlayService : LifecycleService() {
                 grabber?.update(grabberRect())
             },
         ) { MoaTabTheme { SheetGrabber() } }
-        return WebViewWindows(OverlayDisplay.BOTTOM_SHEET, panel, listOf(grabber))
+        return WebViewWindows(panel, listOf(grabber))
     }
 
     /**
@@ -858,7 +859,7 @@ class OverlayService : LifecycleService() {
         }
         resizer = resize
         setExpanded(true)
-        return WebViewWindows(OverlayDisplay.DRAWER, panel, listOf(handle, resize.window))
+        return WebViewWindows(panel, listOf(handle, resize.window))
     }
 
     /** 팝업: 저장한 위치·크기의 떠 있는 창. 머리줄을 끌어 옮기고 아래 모서리를 끌어 크기를 바꾼다. */
@@ -911,7 +912,7 @@ class OverlayService : LifecycleService() {
             resizer?.follow(current.within(area))
         }
         resizer = resize
-        return WebViewWindows(OverlayDisplay.POPUP, requireNotNull(window), listOf(resize.window))
+        return WebViewWindows(requireNotNull(window), listOf(resize.window))
     }
 
     /** 창 밖 크기 조절 손잡이 창. [follow] 로 본체 창을 따라 옮긴다. */
@@ -978,7 +979,6 @@ class OverlayService : LifecycleService() {
 
     /** 웹뷰 하나의 창 묶음: 본체 패널과 곁에 붙는 장식(핸들·손잡이). */
     private class WebViewWindows(
-        val display: OverlayDisplay,
         private val panel: OverlayWindow,
         private val extras: List<OverlayWindow>,
     ) {
