@@ -1,5 +1,7 @@
 package com.moatab.app.overlay
 
+import android.view.Choreographer
+import android.graphics.Color
 import android.view.inputmethod.InputMethodManager
 import android.view.WindowInsets
 import android.os.Build
@@ -80,6 +82,9 @@ internal class OverlayWindow(
         apply()
     }
 
+    /** 이 창을 누를 때마다 부른다. */
+    var onPressed: (() -> Unit)? = null
+
     /** 이 창을 만지고 손을 뗄 때마다 부른다. */
     var onTouched: (() -> Unit)? = null
 
@@ -97,27 +102,70 @@ internal class OverlayWindow(
         return other.bounds()?.let { Rect.intersects(mine, it) } ?: false
     }
 
+    /** 앞에 대신 보이는 임시 창과, 거기 담은 그림. */
+    private var ghost: ImageView? = null
+    private var picture: Bitmap? = null
+
+    /** 임시 창을 새로 쓸 때마다 올린다. 먼저 잡아 둔 지우기가 뒤에 쓰는 것을 지우지 않게 한다. */
+    private var ghostUse = 0
+
+    /** 지금 모습을 그대로 담은 임시 창을 맨 위에 띄운다. 이미 있으면 그대로 쓴다. */
+    private fun showGhost() {
+        ghostUse++
+        if (ghost != null || bounds() == null) return
+        runCatching {
+            val image = ImageView(view.context)
+            drawInto(image)
+            windowManager.addView(image, ghostParams())
+            ghost = image
+        }
+    }
+
+    /** 임시 창의 그림과 자리를 지금 창에 맞춘다. */
+    private fun refreshGhost() {
+        val image = ghost ?: return
+        image.visibility = view.visibility
+        if (view.visibility != View.VISIBLE || view.width == 0 || view.height == 0) return
+        runCatching {
+            drawInto(image)
+            val now = image.layoutParams as WindowManager.LayoutParams
+            if (now.x != params.x || now.y != params.y || now.width != params.width || now.height != params.height) {
+                windowManager.updateViewLayout(image, ghostParams())
+            }
+        }
+    }
+
+    private fun drawInto(image: ImageView) {
+        var bitmap = picture
+        if (bitmap == null || bitmap.width != view.width || bitmap.height != view.height) {
+            bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            picture = bitmap
+            image.setImageBitmap(bitmap)
+        }
+        bitmap.eraseColor(Color.TRANSPARENT)
+        view.draw(Canvas(bitmap))
+        image.invalidate()
+    }
+
     /**
-     * 지금 모습을 그대로 담은 임시 창을 맨 위에 띄운다. 창을 옮겨 붙이는 동안 빈 곳이 비치지 않게 메운다.
-     * 그릴 수 없으면 null.
+     * 임시 창은 포커스를 받지 않는다. 터치를 안 받게 하면 Android 12+ 가 흐리게 그리므로 그대로 둔다.
+     * 누르고 있던 손짓은 임시 창이 덮어도 원래 창이 계속 받는다.
      */
-    private fun ghost(): View? {
-        if (bounds() == null) return null
-        return runCatching {
-            val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(picture))
-            val image = ImageView(view.context).apply { setImageBitmap(picture) }
-            // 임시 창은 포커스를 받지 않는다. 터치를 안 받게 하면 Android 12+ 가 흐리게 그리므로 그대로 둔다.
-            val passive = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-            windowManager.addView(
-                image,
-                WindowManager.LayoutParams().apply {
-                    copyFrom(params)
-                    flags = flags or passive
-                },
-            )
-            image
-        }.getOrNull()
+    private fun ghostParams() = WindowManager.LayoutParams().also {
+        it.copyFrom(params)
+        it.flags = it.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        it.alpha = 1f
+    }
+
+    private fun hideGhost() {
+        val image = ghost ?: return
+        ghost = null
+        picture = null
+        try {
+            windowManager.removeViewImmediate(image)
+        } catch (_: IllegalArgumentException) {
+            // 이미 지워진 창이다.
+        }
     }
 
     /** 나타나고 사라지는 효과를 끈다. 다시 붙이기 전에 불러야 떼는 것도 바로 된다. */
@@ -157,14 +205,6 @@ internal class OverlayWindow(
             web.requestFocus()
             keyboard.restartInput(web)
             web.postDelayed({ keyboard.showSoftInput(web, 0) }, REFOCUS_MS)
-        }
-    }
-
-    private fun removeGhost(ghost: View) {
-        try {
-            windowManager.removeViewImmediate(ghost)
-        } catch (_: IllegalArgumentException) {
-            // 이미 지워진 창이다.
         }
     }
 
@@ -225,6 +265,8 @@ internal class OverlayWindow(
 
     fun remove() {
         live -= this
+        following -= this
+        hideGhost()
         try {
             windowManager.removeViewImmediate(view)
         } catch (_: IllegalArgumentException) {
@@ -244,18 +286,55 @@ internal class OverlayWindow(
             live.forEach { it.applyVisibility() }
         }
 
+        /** 누르고 있는 동안 임시 창이 따라가야 하는 창들. */
+        private val following = mutableSetOf<OverlayWindow>()
+
+        private val followFrame = object : Choreographer.FrameCallback {
+            override fun doFrame(frameTimeNanos: Long) {
+                following.forEach { it.refreshGhost() }
+                if (following.isNotEmpty()) Choreographer.getInstance().postFrameCallback(this)
+            }
+        }
+
         /**
-         * [windows] 를 적힌 순서대로 다른 창들 위로 올린다(뒤에 적은 것이 더 위). 창을 다시 붙이지만 안의 화면(웹 페이지)은 그대로다.
+         * [windows] 를 적힌 순서대로 앞에 보이게 한다(뒤에 적은 것이 더 위). 누르고 있는 창은 옮겨 붙일 수 없어
+         * 임시 창으로 대신 보이고, 손을 떼면 [raise] 나 [settle] 을 부른다.
+         */
+        fun lift(windows: List<OverlayWindow>) {
+            windows.forEach {
+                it.stopAnimating()
+                it.showGhost()
+            }
+            val idle = following.isEmpty()
+            following += windows
+            if (idle) Choreographer.getInstance().postFrameCallback(followFrame)
+        }
+
+        /** 올릴 필요가 없었던 창들의 임시 창을 지운다. */
+        fun settle(windows: List<OverlayWindow>) {
+            following -= windows.toSet()
+            windows.forEach { it.hideGhost() }
+        }
+
+        /**
+         * [windows] 를 적힌 순서대로 다른 창들 위로 올린다. 창을 다시 붙이지만 안의 화면(웹 페이지)은 그대로다.
          * 깜빡이지 않게 옮기는 동안은 같은 그림의 임시 창이 자리를 지킨다.
          */
         fun raise(windows: List<OverlayWindow>) {
-            windows.forEach { it.stopAnimating() }
-            val ghosts = windows.mapNotNull { window -> window.ghost()?.let { window to it } }
+            following -= windows.toSet()
+            windows.forEach {
+                it.stopAnimating()
+                it.showGhost()
+                it.refreshGhost()
+            }
+            val uses = windows.map { it to it.ghostUse }
             val main = Handler(Looper.getMainLooper())
             // 임시 창이 화면에 그려진 뒤에 옮기고, 옮긴 창이 그려진 뒤에 임시 창을 지운다.
             main.postDelayed({
                 windows.filter { it in live }.forEach { it.reattach() }
-                main.postDelayed({ ghosts.forEach { (window, ghost) -> window.removeGhost(ghost) } }, REDRAW_MS + OVERLAP_MS)
+                main.postDelayed({
+                    uses.forEach { (window, use) -> if (window.ghostUse == use) window.hideGhost() }
+                }, REDRAW_MS + OVERLAP_MS)
             }, RAISE_DRAW_MS)
         }
 
@@ -305,7 +384,11 @@ internal fun Context.addOverlayWindow(
     }
     val inner = if (windowDrag != null) DraggableFrame(this, windowDrag).apply { addView(content) } else content
     var window: OverlayWindow? = null
-    val view = TouchReportFrame(this) { window?.onTouched?.invoke() }.apply { addView(inner) }
+    val view = TouchReportFrame(
+        this,
+        onPress = { window?.onPressed?.invoke() },
+        onRelease = { window?.onTouched?.invoke() },
+    ).apply { addView(inner) }
     // 창의 맨 위 뷰에 달아야 Compose가 소유자를 찾는다.
     owner.attachTo(view)
     content.setParentCompositionContext(owner.recomposer)
@@ -317,11 +400,16 @@ internal fun Context.addOverlayWindow(
     }
 }
 
-/** 창 안에서 손을 뗀 것을 알려 준다. 터치는 그대로 안으로 보낸다. */
+/** 창 안을 누르고 뗀 것을 알려 준다. 터치는 그대로 안으로 보낸다. */
 @SuppressLint("ViewConstructor")
-private class TouchReportFrame(context: Context, private val onRelease: () -> Unit) : FrameLayout(context) {
+private class TouchReportFrame(
+    context: Context,
+    private val onPress: () -> Unit,
+    private val onRelease: () -> Unit,
+) : FrameLayout(context) {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val handled = super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) onPress()
         // 누르는 중에 창을 옮겨 붙이면 그 터치가 끊기므로 손을 뗀 다음에 알린다.
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) post { onRelease() }
         return handled

@@ -525,7 +525,10 @@ class OverlayService : LifecycleService() {
         item.webViews.sortedWith(compareBy({ it.layer }, { it.position })).forEach { webView ->
             val window = showWebViewWindow(item.task.id, webView)
             windows[webView.id] = window
-            window.onTouched { bringForward(item.task.id, webView.id) }
+            window.onTouched(
+                press = { liftForward(item.task.id, webView.id) },
+                release = { bringForward(item.task.id, webView.id) },
+            )
             frontWebViewId = webView.id
         }
         // 켜진 버튼을 다시 눌러 끌 수 있게 퀵 바는 새로 뜬 창에 가리지 않는다.
@@ -535,17 +538,27 @@ class OverlayService : LifecycleService() {
     /** 가장 앞에 있는 웹 창. */
     private var frontWebViewId: Long? = null
 
+    /** 누른 웹 창을 손을 떼기 전에 먼저 앞에 보이게 한다. */
+    private fun liftForward(taskId: Long, webViewId: Long) {
+        val windows = webViewWindows[taskId] ?: return
+        val window = windows[webViewId] ?: return
+        if (windows.size < 2 || frontWebViewId == webViewId) return
+        // 퀵 바는 올린 창과 겹칠 때만 다시 올리면 된다.
+        OverlayWindow.lift(window.all + listOfNotNull(quickBar?.takeIf(window::overlaps)))
+    }
+
     /** 만진 웹 창을 다른 웹 창들 앞으로 올린다. 퀵 바는 늘 그 위에 둔다. */
     private fun bringForward(taskId: Long, webViewId: Long) {
         val windows = webViewWindows[taskId] ?: return
         val window = windows[webViewId] ?: return
         if (windows.size < 2 || frontWebViewId == webViewId) return
         // 가리는 창이 없으면 옮길 것도 없다.
-        if (windows.none { (id, other) -> id != webViewId && window.overlaps(other) }) return
+        if (windows.none { (id, other) -> id != webViewId && window.overlaps(other) }) {
+            OverlayWindow.settle(window.all + listOfNotNull(quickBar))
+            return
+        }
         frontWebViewId = webViewId
-        // 퀵 바는 올린 창과 겹칠 때만 다시 올리면 된다.
-        val bar = quickBar?.takeIf(window::overlaps)
-        OverlayWindow.raise(window.all + listOfNotNull(bar))
+        OverlayWindow.raise(window.all + listOfNotNull(quickBar?.takeIf(window::overlaps)))
     }
 
     private fun closeTask(taskId: Long) {
@@ -1358,9 +1371,11 @@ class OverlayService : LifecycleService() {
         private val extras: List<OverlayWindow>,
         private val onRemove: () -> Unit = {},
     ) {
-        fun onTouched(action: () -> Unit) {
-            panel.onTouched = action
-            extras.forEach { it.onTouched = action }
+        fun onTouched(press: () -> Unit, release: () -> Unit) {
+            all.forEach {
+                it.onPressed = press
+                it.onTouched = release
+            }
         }
 
         init {
