@@ -251,8 +251,9 @@ internal fun SettingsContent(
 
         SectionTitle(R.string.settings_section_about)
         SettingsGroup {
-            SettingsRow(R.string.settings_theme_title, null, first = true) {
-                ThemeDropdown(theme, onThemeChange)
+            var themeMenuOpen by remember { mutableStateOf(false) }
+            SettingsRow(R.string.settings_theme_title, null, first = true, onClick = { themeMenuOpen = true }) {
+                ThemeDropdown(theme, onThemeChange, open = themeMenuOpen, onDismiss = { themeMenuOpen = false })
             }
             SettingsRow(R.string.settings_version_title, null) {
                 Text(text = versionName, style = type(13, 18, FontWeight.Normal), color = colors.onSurfaceVariant)
@@ -490,19 +491,15 @@ private fun PermissionChip(granted: Boolean) {
 }
 
 @Composable
-private fun ThemeDropdown(theme: ThemeMode, onChange: (ThemeMode) -> Unit) {
+private fun ThemeDropdown(theme: ThemeMode, onChange: (ThemeMode) -> Unit, open: Boolean, onDismiss: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    var open by remember { mutableStateOf(false) }
     fun label(mode: ThemeMode) = when (mode) {
         ThemeMode.SYSTEM -> R.string.settings_theme_system
         ThemeMode.LIGHT -> R.string.settings_theme_light
         ThemeMode.DARK -> R.string.settings_theme_dark
     }
     Box {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = true },
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(label(theme)),
                 style = type(13, 18, FontWeight.Normal),
@@ -516,12 +513,12 @@ private fun ThemeDropdown(theme: ThemeMode, onChange: (ThemeMode) -> Unit) {
                 modifier = Modifier.size(20.dp),
             )
         }
-        AppDropdownMenu(expanded = open, onDismiss = { open = false }) {
+        AppDropdownMenu(expanded = open, onDismiss = onDismiss) {
             ThemeMode.entries.forEach { mode ->
                 MenuRow(
                     label = stringResource(label(mode)),
                     onClick = {
-                        open = false
+                        onDismiss()
                         onChange(mode)
                     },
                 )
