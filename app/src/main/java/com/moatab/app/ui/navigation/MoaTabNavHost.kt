@@ -1,6 +1,7 @@
 package com.moatab.app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -11,7 +12,9 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.moatab.app.ui.common.LocalPremium
 import com.moatab.app.ui.main.MainScreen
+import com.moatab.app.ui.premium.PremiumScreen
 import com.moatab.app.ui.onboarding.OnboardingRoute
 import com.moatab.app.ui.settings.LicensesScreen
 import com.moatab.app.ui.taskcreate.TaskCreateRoute
@@ -25,11 +28,14 @@ fun MoaTabNavHost(appViewModel: AppViewModel = hiltViewModel()) {
         onboardingDone?.let { done -> if (done) Main else Onboarding }
     }
 
-    start?.let { MoaTabNavDisplay(it) }
+    val premium by appViewModel.premium.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalPremium provides premium) {
+        start?.let { MoaTabNavDisplay(it, appViewModel) }
+    }
 }
 
 @Composable
-private fun MoaTabNavDisplay(start: NavKey) {
+private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
     val backStack = rememberNavBackStack(start)
 
     NavDisplay(
@@ -42,12 +48,19 @@ private fun MoaTabNavDisplay(start: NavKey) {
         entryProvider = entryProvider {
             entry<Main> {
                 MainScreen(
-                    onCreateTask = { backStack.add(TaskCreate) },
+                    onCreateTask = {
+                        appViewModel.createTask(
+                            onAllowed = { backStack.add(TaskCreate) },
+                            onBlocked = { backStack.add(Premium) },
+                        )
+                    },
+                    onOpenPremium = { backStack.add(Premium) },
                     onOpenLicenses = { backStack.add(Licenses) },
                     onEditTask = { backStack.add(TaskEdit(it)) },
                 )
             }
             entry<Licenses> { LicensesScreen(onBack = { backStack.removeLastOrNull() }) }
+            entry<Premium> { PremiumScreen(onBack = { backStack.removeLastOrNull() }) }
             entry<TaskCreate> { TaskCreateRoute(onClose = { backStack.removeLastOrNull() }) }
             entry<TaskEdit> { key ->
                 TaskCreateRoute(onClose = { backStack.removeLastOrNull() }, editTaskId = key.taskId)

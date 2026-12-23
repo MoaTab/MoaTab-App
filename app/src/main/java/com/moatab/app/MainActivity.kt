@@ -17,7 +17,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.moatab.app.billing.PremiumRepository
 import com.moatab.app.data.settings.SettingsRepository
+import kotlinx.coroutines.launch
 import com.moatab.app.data.settings.ThemeMode
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -25,6 +28,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var premium: PremiumRepository
 
     /** 오버레이에서 화면 분할을 실행하려다 서비스가 꺼져 있어 안내를 띄워야 하는지. */
     private var showSplitGuide by mutableStateOf(false)
@@ -54,6 +58,12 @@ class MainActivity : ComponentActivity() {
                 if (showSplitGuide) SplitAccessibilityGuide(onDismiss = { showSplitGuide = false })
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 다른 기기에서 샀거나 환불된 것을 화면에 돌아올 때마다 다시 확인한다.
+        lifecycleScope.launch { premium.refresh() }
     }
 
     override fun onNewIntent(intent: Intent) {

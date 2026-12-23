@@ -83,6 +83,7 @@ dependencies {
 
     implementation(libs.androidx.browser)
     implementation(libs.androidx.webkit)
+    implementation(libs.billing.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.aboutlibraries.compose.m3)

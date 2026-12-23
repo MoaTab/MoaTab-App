@@ -59,6 +59,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.ui.common.LocalPremium
 import com.moatab.app.ui.common.MenuRow
 import com.moatab.app.ui.common.AppDropdownMenu
 import com.moatab.app.ui.theme.Radii
@@ -81,6 +82,7 @@ private fun type(size: Int, line: Int, weight: FontWeight) =
 @Composable
 fun SettingsScreen(
     onOpenLicenses: () -> Unit,
+    onOpenPremium: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -116,6 +118,7 @@ fun SettingsScreen(
         onRequestPermission = requestPermission,
         onResetOverlay = viewModel::resetOverlayDefaults,
         onOpenLicenses = onOpenLicenses,
+        onOpenPremium = onOpenPremium,
         modifier = modifier,
     )
 }
@@ -138,6 +141,7 @@ internal fun SettingsContent(
     onRequestPermission: (AppPermission) -> Unit,
     onResetOverlay: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenPremium: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showSplitGuide by remember { mutableStateOf(false) }
@@ -164,6 +168,23 @@ internal fun SettingsContent(
             color = colors.onSurface,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
+
+        val premium = LocalPremium.current
+        Box(Modifier.padding(top = 20.dp)) {
+            SettingsGroup {
+                SettingsRow(R.string.premium_title, R.string.premium_settings_desc, first = true, onClick = onOpenPremium) {
+                    if (premium) {
+                        Text(
+                            stringResource(R.string.premium_settings_on),
+                            style = type(13, 18, FontWeight.Normal),
+                            color = colors.onSurfaceVariant,
+                        )
+                    } else {
+                        Chevron()
+                    }
+                }
+            }
+        }
 
         SectionTitle(R.string.settings_section_overlay)
         SettingsGroup {

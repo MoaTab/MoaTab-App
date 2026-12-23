@@ -63,7 +63,7 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.KEEP_MEDIA] = value }
     }
 
-    /** 데스크톱 웹 모드로 불러오기. 저장만 하고 실제 동작은 아직 없다. */
+    /** 데스크톱 웹 모드로 불러오기. */
     val desktopMode: Flow<Boolean> = dataStore.data.map { it[Keys.DESKTOP_MODE] ?: false }
 
     suspend fun setDesktopMode(value: Boolean) {
@@ -82,6 +82,20 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setQuickBarTransparency(value: Float) {
         dataStore.edit { it[Keys.QUICK_BAR_TRANSPARENCY] = value }
+    }
+
+    /** Play 에서 마지막으로 확인한 프리미엄 구매 여부. */
+    val premiumPurchased: Flow<Boolean> = dataStore.data.map { it[Keys.PREMIUM_PURCHASED] ?: false }
+
+    suspend fun setPremiumPurchased(value: Boolean) {
+        dataStore.edit { it[Keys.PREMIUM_PURCHASED] = value }
+    }
+
+    /** 개발용 빌드에서 결제 없이 프리미엄을 켜 본 값. */
+    val premiumTest: Flow<Boolean> = dataStore.data.map { it[Keys.PREMIUM_TEST] ?: false }
+
+    suspend fun setPremiumTest(value: Boolean) {
+        dataStore.edit { it[Keys.PREMIUM_TEST] = value }
     }
 
     /** 새 작업을 저장한 횟수를 하나 올리고 그 값을 돌려준다. 전면 광고 간격을 세는 데 쓴다. */
@@ -110,6 +124,8 @@ class SettingsRepository @Inject constructor(
     }
 
     private object Keys {
+        val PREMIUM_PURCHASED = booleanPreferencesKey("premium_purchased")
+        val PREMIUM_TEST = booleanPreferencesKey("premium_test")
         val NEW_TASK_SAVES = intPreferencesKey("new_task_saves")
         val OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
         val OVERLAY_STARTED_AT = longPreferencesKey("overlay_started_at")

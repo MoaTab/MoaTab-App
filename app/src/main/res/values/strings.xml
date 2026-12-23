@@ -268,4 +268,16 @@
     <string name="overlay_drawer_open">드로어 펼치기</string>
     <string name="overlay_drawer_close">드로어 접기</string>
     <string name="overlay_webview_resize">크기 조절</string>
+    <string name="premium_title">프리미엄</string>
+    <string name="premium_settings_desc">작업 무제한, 광고 없이 쓰기</string>
+    <string name="premium_settings_on">사용 중</string>
+    <string name="premium_free_limit">무료는 작업 %1$d개까지예요</string>
+    <string name="premium_owned">프리미엄을 쓰고 있어요</string>
+    <string name="premium_benefit_tasks">작업을 개수 제한 없이 등록</string>
+    <string name="premium_benefit_ads">앱 안의 광고 없애기</string>
+    <string name="premium_buy">%1$s에 한 번만 구매</string>
+    <string name="premium_unavailable">지금은 구매할 수 없어요</string>
+    <string name="premium_restore">구매 복원</string>
+    <string name="premium_restoring">구매 내역을 다시 확인해요</string>
+    <string name="premium_test">개발용: 결제 없이 프리미엄 켜 보기</string>
 </resources>

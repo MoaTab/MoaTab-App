@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,14 +34,18 @@ import com.moatab.app.R
 import com.moatab.app.ui.theme.MoaTabTheme
 
 /**
- * 광고 타일 자리를 보여 줄지. 아직 광고 SDK 가 없어 개발용 빌드에서만 예시를 보여 주고
+ * 광고 타일 자리를 보여 줄지. 프리미엄이면 보이지 않는다. 아직 광고 SDK 가 없어 개발용 빌드에서만 예시를 보여 주고
  * 배포용 빌드에서는 자리와 간격을 함께 없앤다.
  */
 @Composable
 internal fun showsAdTile(): Boolean {
     val context = LocalContext.current
-    return remember { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
+    val debug = remember { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 }
+    return debug && !LocalPremium.current
 }
+
+/** 프리미엄을 산 사용자인지. 앱 화면 전체의 광고를 감추는 데 쓴다. */
+internal val LocalPremium = compositionLocalOf { false }
 
 /**
  * 목록 타일 모양의 네이티브 광고(88dp). 지금은 예시 글자만 채운다.
