@@ -1,5 +1,7 @@
 package com.moatab.app.overlay
 
+import android.os.Looper
+import android.os.Handler
 import android.os.SystemClock
 import kotlin.math.hypot
 import com.moatab.app.MainActivity
@@ -1467,10 +1469,20 @@ class OverlayService : LifecycleService() {
         private val extras: List<OverlayWindow>,
         private val onRemove: () -> Unit = {},
     ) {
+        private val handler = Handler(Looper.getMainLooper())
+
         fun onTouched(press: () -> Unit, release: () -> Unit) {
-            all.forEach {
-                it.onPressed = press
-                it.onTouched = release
+            all.forEach { window ->
+                window.onPressed = if (window === panel) {
+                    press
+                } else {
+                    {
+                        press()
+                        // 손잡이를 누르면 본체는 바깥 터치로 알고 초점을 놓으므로, 그 뒤에 다시 준다.
+                        handler.post { panel.takeFocus() }
+                    }
+                }
+                window.onTouched = release
             }
         }
 

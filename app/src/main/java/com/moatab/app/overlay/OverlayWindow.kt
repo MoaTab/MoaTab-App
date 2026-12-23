@@ -29,8 +29,16 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.ComposeView
 import com.moatab.app.R
+
+/** 지금 그리는 창에 초점이 있는지. */
+internal val LocalOverlayFocused = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 /** 다른 앱 위에 떠 있는 Compose 창 하나. 지울 때는 [remove]. */
 internal class OverlayWindow(
@@ -267,6 +275,13 @@ internal class OverlayWindow(
      * 누른 창이 포커스를 갖게 한다. 화면 분할처럼, 다른 곳을 누르면 포커스를 내놓아 뒤로 가기와 글쇠가
      * 그쪽으로 간다. 포커스를 가진 동안의 뒤로 가기는 웹 페이지에서 한 단계 뒤로 간다.
      */
+    /** 이 창이 지금 입력을 받는지. 화면이 읽어 강조 테두리를 그린다. */
+    var focused by mutableStateOf(false)
+        private set
+
+    /** 창 곁의 손잡이를 누른 것처럼, 밖에서 이 창에 초점을 준다. */
+    fun takeFocus() = setFocusable(true)
+
     fun followFocus() {
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         frame.onFocus = ::setFocusable
@@ -287,6 +302,7 @@ internal class OverlayWindow(
     }
 
     private fun setFocusable(focusable: Boolean) {
+        focused = focusable
         val flags = if (focusable) {
             params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
         } else {
@@ -593,14 +609,16 @@ internal fun Context.addOverlayWindow(
 ): OverlayWindow {
     val windowManager = getSystemService(WindowManager::class.java)
     val owner = OverlayViewOwner()
+    var window: OverlayWindow? = null
     val content = ComposeView(this).apply {
         // 순서를 바꾸느라 잠시 떼어도 화면(웹 페이지)을 버리지 않는다. 아래의 재구성기와 함께여야 한다.
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-        setContent(body)
+        setContent {
+            CompositionLocalProvider(LocalOverlayFocused provides { window?.focused == true }, content = body)
+        }
         if (onVerticalDrag != null) setOnTouchListener(VerticalDragListener(onVerticalDrag))
     }
     val inner = if (windowDrag != null) DraggableFrame(this, windowDrag).apply { addView(content) } else content
-    var window: OverlayWindow? = null
     val view = TouchReportFrame(
         this,
         onPress = { window?.onPressed?.invoke() },

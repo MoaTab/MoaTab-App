@@ -135,6 +135,8 @@ internal fun WebViewPanel(
         OverlayDisplay.POPUP -> RoundedCornerShape(topStart = Radii.sheet, topEnd = Radii.sheet)
     }
 
+    val focused = LocalOverlayFocused.current()
+
     Box(
         modifier
             .fillMaxSize()
@@ -145,7 +147,9 @@ internal fun WebViewPanel(
                 openLeft = display == OverlayDisplay.BOTTOM_SHEET || (display == OverlayDisplay.DRAWER && !drawerOnRight),
                 openRight = display == OverlayDisplay.BOTTOM_SHEET || (display == OverlayDisplay.DRAWER && drawerOnRight),
                 openBottom = display == OverlayDisplay.BOTTOM_SHEET,
-            ),
+            )
+            // 초점이 있는 창은 강조색으로 두른다. 내용 위에 그려진다.
+            .then(if (focused) Modifier.border(2.dp, OverlayColors.railActive, shape) else Modifier),
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
