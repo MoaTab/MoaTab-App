@@ -55,7 +55,9 @@ import com.moatab.app.ui.tasks.displayUrl
 import com.moatab.app.ui.theme.OverlayColors
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.web.MIN_PAGE_WIDTH_DP
+import com.moatab.app.web.DESKTOP_PAGE_WIDTH_DP
 import com.moatab.app.web.ScaledPageLayout
+import com.moatab.app.web.desktopUserAgent
 
 /** 화면 비율(0..1)로 저장된 창 배치를 픽셀로 바꾼 값. */
 internal data class WindowRect(val x: Int, val y: Int, val width: Int, val height: Int)
@@ -117,6 +119,8 @@ internal fun WebViewPanel(
     modifier: Modifier = Modifier,
     /** 드로어가 오른쪽 가장자리에 붙었는지. 모서리 곡률과 크기 조절 모서리가 거울상이 된다. */
     drawerOnRight: Boolean = false,
+    /** PC 버전 페이지로 불러올지. */
+    desktop: Boolean = false,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -195,13 +199,28 @@ internal fun WebViewPanel(
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         webViewClient = WebViewClient()
-                        loadUrl(url)
+                        // PC 배치는 글자가 작아지므로 두 손가락으로 확대할 수 있게 한다.
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
                         webView = this
                     }
-                    // 창이 좁아도 페이지는 휴대폰 너비로 그려서 줄여 보여준다.
-                    ScaledPageLayout(context).apply {
-                        pageWidthPx = (MIN_PAGE_WIDTH_DP * resources.displayMetrics.density).toInt()
-                        addView(view)
+                    // 창이 좁아도 페이지는 휴대폰이나 PC 너비로 그려서 줄여 보여준다. 주소는 update 에서 연다.
+                    ScaledPageLayout(context).apply { addView(view) }
+                },
+                update = { layout ->
+                    val view = layout.getChildAt(0) as WebView
+                    val width = if (desktop) DESKTOP_PAGE_WIDTH_DP else MIN_PAGE_WIDTH_DP
+                    layout.pageWidthPx = (width * layout.resources.displayMetrics.density).toInt()
+                    // 처음 열 때와 설정이 바뀔 때만 다시 불러온다.
+                    if (view.tag != desktop) {
+                        val first = view.tag == null
+                        view.tag = desktop
+                        view.settings.useWideViewPort = desktop
+                        view.settings.loadWithOverviewMode = desktop
+                        // null 은 기본 값으로 되돌린다.
+                        view.settings.userAgentString = null
+                        if (desktop) view.settings.userAgentString = desktopUserAgent(view.settings.userAgentString)
+                        if (first) view.loadUrl(url) else view.reload()
                     }
                 },
                 onRelease = {

@@ -7,6 +7,7 @@ import com.moatab.app.data.settings.DEFAULT_BAR_TRANSPARENCY
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlin.math.abs
 import android.app.Notification
@@ -89,6 +90,7 @@ class OverlayService : LifecycleService() {
 
     /** 설정에서 고른 퀵 바의 크기 배율과 투명도. */
     private val barScale = MutableStateFlow(1f)
+    private val desktopMode = mutableStateOf(false)
     private val barTransparency = MutableStateFlow(DEFAULT_BAR_TRANSPARENCY)
     private val barSide = MutableStateFlow(QuickBarSide.RIGHT)
 
@@ -116,6 +118,7 @@ class OverlayService : LifecycleService() {
                 placeQuickBar()
             }
         }
+        lifecycleScope.launch { settings.desktopMode.collect { desktopMode.value = it } }
         lifecycleScope.launch { settings.quickBarScale.collect { barScale.value = it } }
         lifecycleScope.launch { settings.quickBarTransparency.collect { barTransparency.value = it } }
         lifecycleScope.launch {
@@ -734,6 +737,7 @@ class OverlayService : LifecycleService() {
                     onOpenInBrowser = { openInBrowser(webView.url) },
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
+                    desktop = desktopMode.value,
                     onMove = null,
                 )
             }
@@ -989,6 +993,7 @@ class OverlayService : LifecycleService() {
                     onOpenInBrowser = { openInBrowser(webView.url) },
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
+                    desktop = desktopMode.value,
                     onMove = null,
                 )
             }
@@ -1194,6 +1199,7 @@ class OverlayService : LifecycleService() {
                     onOpenInBrowser = { openInBrowser(webView.url) },
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
+                    desktop = desktopMode.value,
                     onMove = { _, _ ->
                         // 창이 함께 움직여 창 안에서 잰 거리는 흔들린다. 누른 곳부터 화면에서 잰다.
                         val touched = window
