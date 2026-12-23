@@ -1,13 +1,13 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.overlay.PopupMorph
+import com.moatab.app.overlay.foldProgress
+import com.moatab.app.overlay.FOLD_TRAVEL_DP
 import com.moatab.app.overlay.FOLD_FLING_DP
 import com.moatab.app.overlay.FoldTracker
 import android.os.SystemClock
 import com.moatab.app.overlay.PopupIconSize
-import com.moatab.app.overlay.foldScale
-import com.moatab.app.overlay.foldAlpha
 import kotlinx.coroutines.launch
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -1045,6 +1045,8 @@ private fun PlacementCanvas(
             if (!was && over > reach) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         val fling = with(density) { FOLD_FLING_DP.dp.toPx() }
+        val travel = with(density) { FOLD_TRAVEL_DP.dp.toPx() }
+        val iconPx = with(density) { PopupIconSize.toPx() }
         // 고른 창을 맨 위에 그린다. 순서를 바꾸면 웹뷰가 다시 만들어지므로 zIndex 로 올린다.
         views.forEachIndexed { index, view ->
           key(index) {
@@ -1057,6 +1059,8 @@ private fun PlacementCanvas(
             // 최소 크기를 넘어 끈 거리(px)와, 접히고 펴지는 정도(1 = 접힘).
             var over by remember { mutableFloatStateOf(0f) }
             var morph by remember { mutableFloatStateOf(0f) }
+            // 지금 접힌 정도: 끄는 중에는 손가락을, 놓은 뒤에는 스프링을 따른다.
+            fun folding() = maxOf(morph, foldProgress(over, travel))
             fun springBack() {
                 val from = over
                 scope.launch { animate(from, 0f, animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) { v, _ -> over = v } }
@@ -1066,22 +1070,12 @@ private fun PlacementCanvas(
                     springBack()
                 } else {
                     val start = dragStart
-                    val from = over
-                    val width = start.width * canvasW
-                    val height = start.height * canvasH
+                    val from = foldProgress(over, travel)
+                    morph = from
+                    over = 0f
                     scope.launch {
-                        val distance = when (view.display) {
-                            OverlayDisplay.BOTTOM_SHEET -> height - from
-                            OverlayDisplay.DRAWER -> width - from
-                            OverlayDisplay.POPUP -> maxOf(width, height)
-                        }.coerceAtLeast(1f)
                         val spec = spring<Float>(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.001f)
-                        animate(0f, 1f, initialVelocity = tracker.velocity / distance, animationSpec = spec) { t, _ ->
-                            when (view.display) {
-                                OverlayDisplay.BOTTOM_SHEET -> over = from + (currentPlacement.height * canvasH - from) * t
-                                OverlayDisplay.DRAWER -> over = from + (currentPlacement.width * canvasW - from) * t
-                                OverlayDisplay.POPUP -> Unit
-                            }
+                        animate(from, 1f, initialVelocity = tracker.velocity / travel, animationSpec = spec) { t, _ ->
                             morph = t.coerceIn(0f, 1f)
                         }
                         // 펼치면 줄이기 전의 크기로 돌아온다.
@@ -1137,30 +1131,27 @@ private fun PlacementCanvas(
                         }
                     },
             ) {
-                // 끌기를 받는 상자는 그대로 두고 그림만 손가락을 따라 움직인다.
-                Box(
-                    Modifier.fillMaxSize().graphicsLayer {
-                        alpha = foldAlpha(over, reach) * (1f - morph).coerceIn(0f, 1f)
-                        when (view.display) {
-                            OverlayDisplay.BOTTOM_SHEET -> translationY = over + morph * size.height * (if (over > 0f) 0f else 1f)
-                            OverlayDisplay.DRAWER -> translationX = (if (flip) 1f else -1f) * (over + morph * size.width * (if (over > 0f) 0f else 1f))
-                            OverlayDisplay.POPUP -> {
-                                val scale = foldScale(over, maxOf(size.width, size.height)) * (1f - 0.8f * morph)
-                                transformOrigin = TransformOrigin(0f, 0f)
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = (1f - scale) * size.width / 2f * morph
-                                translationY = (1f - scale) * size.height / 2f * morph
-                            }
-                        }
-                    },
-                ) {
+                // 끌기를 받는 상자는 그대로 두고 그림만 손가락을 따라 바뀐다.
+                val body = @Composable {
                     WindowBody(
                         view = view,
                         selected = isSelected,
                         onRight = flip,
                         windowWidth = screenWidth * placement.width,
                     )
+                }
+                if (view.display == OverlayDisplay.POPUP) {
+                    PopupMorph(view.url, progress = ::folding, modifier = Modifier.fillMaxSize()) { body() }
+                } else {
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            if (view.display == OverlayDisplay.BOTTOM_SHEET) {
+                                translationY = folding() * size.height
+                            } else {
+                                translationX = (if (flip) 1f else -1f) * folding() * size.width
+                            }
+                        },
+                    ) { body() }
                 }
                 if (isSelected && view.display == OverlayDisplay.BOTTOM_SHEET) {
                     // 시트는 아래에 붙어 있어 위쪽 막대를 끌어 높이를 바꾼다. 끌 수 있는 영역은 막대보다 넓다.
@@ -1243,13 +1234,13 @@ private fun PlacementCanvas(
                                 .graphicsLayer {
                                     val width = placement.width * canvasW
                                     val height = placement.height * canvasH
+                                    val p = folding()
                                     when (view.display) {
                                         OverlayDisplay.POPUP -> {
-                                            val scale = foldScale(over, maxOf(width, height))
-                                            translationX = -(1f - scale) * width
-                                            translationY = -(1f - scale) * height
+                                            translationX = -(width - iconPx) * p
+                                            translationY = -(height - iconPx) * p
                                         }
-                                        else -> translationX = (if (flip) 1f else -1f) * over
+                                        else -> translationX = (if (flip) 1f else -1f) * width * p
                                     }
                                     alpha = 1f - morph
                                 },

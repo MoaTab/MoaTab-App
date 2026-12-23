@@ -26,7 +26,7 @@ internal val PopupIconMargin = 8.dp
 
 /** 접힌 팝업: 주소의 첫 글자를 담은 원. 누르면 [onClick]. */
 @Composable
-internal fun PopupIcon(url: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PopupIcon(url: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.overlay_unfold)
     val letter = url.substringAfter("://").removePrefix("www.").take(1).uppercase()
     Box(
@@ -35,8 +35,12 @@ internal fun PopupIcon(url: String, onClick: () -> Unit, modifier: Modifier = Mo
             .size(PopupIconSize)
             .background(Color(0xF0141619), CircleShape)
             .border(1.dp, Color(0x29FFFFFF), CircleShape)
-            .semantics { contentDescription = label }
-            .clickable(interactionSource = null, indication = null, onClick = onClick),
+            .then(
+                if (onClick == null) Modifier
+                else Modifier
+                    .semantics { contentDescription = label }
+                    .clickable(interactionSource = null, indication = null, onClick = onClick),
+            ),
     ) {
         Box(
             contentAlignment = Alignment.Center,
