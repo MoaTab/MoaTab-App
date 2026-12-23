@@ -90,7 +90,7 @@ private val TileLetter = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Sem
 
 /** 위: ← 또는 ✕ 와 '작업 만들기 · N/4', 그 아래 4칸 진행 막대(채워진 칸 = 지금 단계까지). */
 @Composable
-internal fun Header(step: Int, onBack: () -> Unit) {
+internal fun Header(step: Int, onBack: () -> Unit, editing: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Column(modifier = Modifier.statusBarsPadding()) {
         Row(
@@ -114,7 +114,11 @@ internal fun Header(step: Int, onBack: () -> Unit) {
                 )
             }
             Text(
-                text = stringResource(R.string.task_create_header, step, STEP_COUNT),
+                text = stringResource(
+                    if (editing) R.string.task_edit_header else R.string.task_create_header,
+                    step,
+                    STEP_COUNT,
+                ),
                 style = HeaderLabel,
                 color = colors.onSurfaceVariant,
             )

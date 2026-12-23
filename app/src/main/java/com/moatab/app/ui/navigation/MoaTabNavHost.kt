@@ -44,10 +44,14 @@ private fun MoaTabNavDisplay(start: NavKey) {
                 MainScreen(
                     onCreateTask = { backStack.add(TaskCreate) },
                     onOpenLicenses = { backStack.add(Licenses) },
+                    onEditTask = { backStack.add(TaskEdit(it)) },
                 )
             }
             entry<Licenses> { LicensesScreen(onBack = { backStack.removeLastOrNull() }) }
             entry<TaskCreate> { TaskCreateRoute(onClose = { backStack.removeLastOrNull() }) }
+            entry<TaskEdit> { key ->
+                TaskCreateRoute(onClose = { backStack.removeLastOrNull() }, editTaskId = key.taskId)
+            }
             entry<Onboarding> {
                 OnboardingRoute(
                     onFinished = {

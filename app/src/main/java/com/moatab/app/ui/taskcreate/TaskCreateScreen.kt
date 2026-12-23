@@ -71,6 +71,7 @@ internal const val STEP_COUNT = 4
 @Composable
 fun TaskCreateRoute(
     onClose: () -> Unit,
+    editTaskId: Long? = null,
     viewModel: TaskCreateViewModel = hiltViewModel(),
 ) {
     val draft by viewModel.draft.collectAsStateWithLifecycle()
@@ -81,6 +82,11 @@ fun TaskCreateRoute(
 
     // 기본 브라우저에서 '이 화면 선택'을 누르면 고른 주소가 온다.
     LaunchedEffect(viewModel) { WebPicker.picks.collect { viewModel.addWebView(it.url, it.title) } }
+    if (editTaskId != null) {
+        LaunchedEffect(editTaskId) { viewModel.edit(editTaskId, onMissing = onClose) }
+        // 저장된 값을 읽기 전에는 빈 마법사를 보여 주지 않는다.
+        if (draft.editingId == null) return
+    }
     val context = LocalContext.current
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -157,14 +163,14 @@ fun TaskCreateScreen(
     // 웹 배치 단계는 판이 화면 전체를 쓰고 상하단 바가 그 위에 뜬다.
     if (draft.step == 3 && draft.type != TaskType.SPLIT) {
         WebPlacementStep(draft, onPlacementChange, onResetPlacement, onNextFromLayout, onBack) {
-            Header(step = draft.step, onBack = onBack)
+            Header(step = draft.step, onBack = onBack, editing = draft.editingId != null)
         }
         return
     }
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { Header(step = draft.step, onBack = onBack) },
+        topBar = { Header(step = draft.step, onBack = onBack, editing = draft.editingId != null) },
     ) { padding ->
         Box(
             modifier = Modifier

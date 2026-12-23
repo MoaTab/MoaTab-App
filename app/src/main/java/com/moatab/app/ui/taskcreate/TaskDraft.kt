@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
@@ -78,6 +79,8 @@ data class TaskDraft(
     val iconKind: IconKind = IconKind.COLOR,
     val iconGlyph: TaskGlyph? = null,
     val saving: Boolean = false,
+    /** 고치는 중인 작업의 id. null 이면 새로 만든다. */
+    val editingId: Long? = null,
     /** 화면 분할: 위·아래 앱, 지금 고르는 칸, 위쪽 앱이 차지하는 비율. */
     val splitTop: InstalledApp? = null,
     val splitBottom: InstalledApp? = null,
@@ -240,3 +243,27 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
         }
     return task to views
 }
+
+/** 저장된 작업을 고칠 수 있게 마법사의 값으로 되돌린다. 배치 단계(3)에서 시작한다. */
+fun TaskWithWebViews.toDraft(): TaskDraft = TaskDraft(
+    step = 3,
+    editingId = task.id,
+    type = task.type,
+    webViews = webViews.sortedBy { it.position }.map { view ->
+        val longSide = if (view.display == OverlayDisplay.BOTTOM_SHEET) view.height else view.width
+        WebViewDraft(
+            url = view.url,
+            display = view.display,
+            size = longSide.coerceIn(WebViewDraft.MIN_SIZE, WebViewDraft.MAX_SIZE),
+            placement = Placement(view.x, view.y, view.width, view.height),
+        )
+    },
+    title = task.title,
+    iconColor = task.iconColor,
+    iconImageFile = task.iconImageFile,
+    iconKind = task.iconKind,
+    iconGlyph = TaskGlyph.entries.firstOrNull { it.key == task.iconGlyph },
+    splitTop = task.splitTopPackage?.let { InstalledApp(it, task.splitTopLabel.orEmpty()) },
+    splitBottom = task.splitBottomPackage?.let { InstalledApp(it, task.splitBottomLabel.orEmpty()) },
+    splitRatio = task.splitRatio ?: DEFAULT_SPLIT_RATIO,
+)

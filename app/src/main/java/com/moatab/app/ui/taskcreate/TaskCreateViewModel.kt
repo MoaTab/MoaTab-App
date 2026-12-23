@@ -1,5 +1,7 @@
 package com.moatab.app.ui.taskcreate
 
+import kotlinx.coroutines.flow.first
+import com.moatab.app.data.local.TaskEntity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.graphics.Bitmap
@@ -44,6 +46,25 @@ class TaskCreateViewModel @Inject constructor(
     private val _draft = MutableStateFlow(TaskDraft())
     val draft: StateFlow<TaskDraft> = _draft.asStateFlow()
 
+    /** 고치는 작업의 원래 값. 새로 만들 때는 null. */
+    private var original: TaskEntity? = null
+    private var loadingId: Long? = null
+
+    /** 저장된 작업을 불러와 고치기 시작한다. 작업이 없으면 [onMissing]. */
+    fun edit(taskId: Long, onMissing: () -> Unit) {
+        if (loadingId == taskId) return
+        loadingId = taskId
+        viewModelScope.launch {
+            val item = repository.observeTasks().first().firstOrNull { it.task.id == taskId }
+            if (item == null) {
+                onMissing()
+                return@launch
+            }
+            original = item.task
+            _draft.value = item.toDraft()
+        }
+    }
+
     /** 1단계: 유형을 고른다(카드를 누르면 표시만 바뀌고, '다음'을 눌러야 넘어간다). */
     fun selectType(type: TaskType) = _draft.update { it.copy(type = type) }
 
@@ -69,7 +90,7 @@ class TaskCreateViewModel @Inject constructor(
         if (top == null || bottom == null) return@update draft
         val title = draft.title.ifBlank { "${top.label} · ${bottom.label}".take(TITLE_MAX_LENGTH).trimEnd() }
         // 화면 분할의 기본 아이콘은 청록 바탕의 두 칸 그림(목록 디자인과 같다).
-        val default = draft.iconKind == IconKind.COLOR && draft.iconGlyph == null && draft.iconColor == 0
+        val default = draft.editingId == null && draft.iconKind == IconKind.COLOR && draft.iconGlyph == null && draft.iconColor == 0
         draft.copy(
             title = title,
             step = 3,
@@ -143,7 +164,7 @@ class TaskCreateViewModel @Inject constructor(
             val name = iconStore.saveFromUri(uri) ?: return@launch
             val previous = _draft.value.iconImageFile
             _draft.update { it.copy(iconImageFile = name, iconKind = IconKind.IMAGE) }
-            iconStore.delete(previous)
+            deleteUnsaved(previous)
         }
     }
 
@@ -151,16 +172,21 @@ class TaskCreateViewModel @Inject constructor(
     fun clearIconImage() {
         val previous = _draft.value.iconImageFile
         _draft.update { it.copy(iconImageFile = null, iconKind = IconKind.COLOR) }
-        iconStore.delete(previous)
+        deleteUnsaved(previous)
     }
 
     /** 저장하지 않고 나가면 올려 둔 이미지 파일을 지운다. */
     override fun onCleared() {
-        if (!savedIcon) iconStore.delete(_draft.value.iconImageFile)
+        if (!savedIcon) deleteUnsaved(_draft.value.iconImageFile)
         super.onCleared()
     }
 
     private var savedIcon = false
+
+    /** 이미지 파일을 지운다. 고치는 작업이 아직 쓰고 있는 것은 저장할 때까지 둔다. */
+    private fun deleteUnsaved(name: String?) {
+        if (name != original?.iconImageFile) iconStore.delete(name)
+    }
 
     /** 한 단계 뒤로. 첫 단계면 false 를 돌려줘서 마법사를 닫게 한다. */
     fun back(): Boolean {
@@ -179,9 +205,19 @@ class TaskCreateViewModel @Inject constructor(
         _draft.update { it.copy(saving = true) }
         viewModelScope.launch {
             val (task, views) = current.toEntities(now = System.currentTimeMillis())
-            repository.save(task, views)
+            val before = original
+            if (before == null) {
+                repository.save(task, views)
+            } else {
+                // 목록에서의 자리(만든 때·퀵 작업·그룹)는 그대로 둔다.
+                repository.update(
+                    task.copy(id = before.id, createdAt = before.createdAt, quickSlot = before.quickSlot, groupId = before.groupId),
+                    views,
+                )
+                if (before.iconImageFile != task.iconImageFile) iconStore.delete(before.iconImageFile)
+            }
             // 이미지를 올렸다가 다른 아이콘을 골랐다면 안 쓰는 파일은 지운다.
-            if (task.iconImageFile == null) iconStore.delete(current.iconImageFile)
+            if (task.iconImageFile == null) deleteUnsaved(current.iconImageFile)
             savedIcon = true
             onSaved()
         }

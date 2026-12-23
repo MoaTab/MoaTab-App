@@ -158,7 +158,6 @@
     <string name="task_action_quick_remove">홈 퀵 작업 해제</string>
     <string name="task_action_quick_full">퀵 작업이 가득 찼어요</string>
     <string name="task_action_edit">작업 수정</string>
-    <string name="task_edit_title">작업 수정</string>
     <string name="task_edit_save">저장</string>
     <string name="task_action_delete">작업 삭제</string>
     <string name="task_delete_title">“%1$s” 작업을 지울까요?</string>
@@ -184,6 +183,7 @@
     <string name="task_desc_display_drawer">드로어</string>
     <string name="task_desc_display_popup">팝업</string>
     <string name="task_create_header">작업 만들기 · %1$d/%2$d</string>
+    <string name="task_edit_header">작업 수정 · %1$d/%2$d</string>
     <string name="task_create_type_title">어떤 작업을 만들까요?</string>
     <string name="task_create_type_subtitle">만들 작업의 유형을 선택해 주세요</string>
     <string name="task_create_type_webview_body">유튜브 쇼츠나 웹 화면을 다른 앱 위에 띄워요</string>

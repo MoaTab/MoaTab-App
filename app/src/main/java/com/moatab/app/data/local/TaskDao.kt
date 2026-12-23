@@ -1,5 +1,6 @@
 package com.moatab.app.data.local
 
+import androidx.room.Update
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
@@ -34,16 +35,26 @@ abstract class TaskDao {
         return id
     }
 
+    @Update
+    protected abstract suspend fun updateTask(task: TaskEntity)
+
+    @Query("DELETE FROM task_webviews WHERE taskId = :taskId")
+    protected abstract suspend fun deleteWebViews(taskId: Long)
+
+    /** 고친 작업을 덮어쓴다. 웹뷰는 지우고 새 목록으로 다시 넣는다. */
+    @Transaction
+    open suspend fun update(task: TaskEntity, webViews: List<TaskWebViewEntity>) {
+        updateTask(task)
+        deleteWebViews(task.id)
+        if (webViews.isNotEmpty()) insertWebViews(webViews.map { it.copy(taskId = task.id) })
+    }
+
     /** 퀵 작업 슬롯 번호를 정하거나(null 이면 해제) 바꾼다. */
     @Query("UPDATE task_webviews SET x = :x, y = :y WHERE id = :webViewId")
     abstract suspend fun setWebViewPosition(webViewId: Long, x: Float, y: Float)
 
     @Query("UPDATE tasks SET quickSlot = :slot WHERE id = :taskId")
     abstract suspend fun setQuickSlot(taskId: Long, slot: Int?)
-
-    /** 이름과 아이콘 색을 바꾼다. */
-    @Query("UPDATE tasks SET title = :title, iconColor = :iconColor WHERE id = :taskId")
-    abstract suspend fun updateNameAndColor(taskId: Long, title: String, iconColor: Int)
 
     /** 작업을 그룹에 넣는다(null 이면 미분류). */
     @Query("UPDATE tasks SET groupId = :groupId WHERE id = :taskId")

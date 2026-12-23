@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskType
 import org.junit.Assert.assertEquals
@@ -170,5 +171,23 @@ class WebViewDraftTest {
         val three = TaskDraft(webViews = List(3) { WebViewDraft(url = "example.com") })
         org.junit.Assert.assertFalse(three.canAddWebView)
         org.junit.Assert.assertTrue(TaskDraft().canAddWebView)
+    }
+
+    @Test
+    fun toDraft_keepsSavedValuesForEditing() {
+        val (task, views) = TaskDraft(
+            type = TaskType.WEBVIEW,
+            title = "검색",
+            webViews = listOf(
+                WebViewDraft(url = "https://google.com", display = OverlayDisplay.DRAWER, placement = Placement(0f, 0.2f, 0.5f, 0.6f)),
+            ),
+        ).toEntities(now = 1L)
+
+        val draft = TaskWithWebViews(task.copy(id = 7), views).toDraft()
+
+        assertEquals(3, draft.step)
+        assertEquals(7L, draft.editingId)
+        assertEquals("검색", draft.title)
+        assertEquals(views, draft.toEntities(now = 2L).second)
     }
 }

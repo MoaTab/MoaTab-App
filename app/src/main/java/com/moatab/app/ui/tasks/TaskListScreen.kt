@@ -1,5 +1,7 @@
 package com.moatab.app.ui.tasks
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,7 +38,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -62,7 +62,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.activity.compose.BackHandler
 import com.moatab.app.permission.rememberPermissionRequester
 import com.moatab.app.permission.AppPermission
@@ -80,11 +79,8 @@ import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.ui.home.QUICK_MAX
-import com.moatab.app.ui.taskcreate.ColorSwatch
-import com.moatab.app.ui.taskcreate.TITLE_MAX_LENGTH
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Spacing
-import com.moatab.app.ui.theme.TaskIconColors
 
 // 캔버스 "작업 목록" 디자인(390x844)의 글자 수치를 그대로 옮긴 스타일.
 private val ScreenTitle = TextStyle(fontSize = 26.sp, letterSpacing = TightSpacing, lineHeight = 32.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
@@ -95,7 +91,8 @@ private val GroupName = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Semi
 private val GroupCount = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal)
 
 @Composable
-fun TaskListRoute(onCreateTask: () -> Unit, viewModel: TaskListViewModel = hiltViewModel()) {
+fun TaskListRoute(onCreateTask: () -> Unit,
+    onEditTask: (Long) -> Unit, viewModel: TaskListViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val requestPermission = rememberPermissionRequester()
@@ -113,7 +110,7 @@ fun TaskListRoute(onCreateTask: () -> Unit, viewModel: TaskListViewModel = hiltV
         },
         onToggleQuick = viewModel::toggleQuick,
         onDelete = viewModel::delete,
-        onEdit = viewModel::edit,
+        onEdit = { onEditTask(it.task.id) },
         onCreateGroup = viewModel::createGroup,
         onRenameGroup = viewModel::renameGroup,
         onDeleteGroup = viewModel::deleteGroup,
@@ -136,7 +133,7 @@ fun TaskListScreen(
     onRun: (TaskWithWebViews) -> Unit = {},
     onToggleQuick: (TaskWithWebViews) -> Unit = {},
     onDelete: (TaskWithWebViews) -> Unit = {},
-    onEdit: (TaskWithWebViews, String, Int) -> Unit = { _, _, _ -> },
+    onEdit: (TaskWithWebViews) -> Unit = {},
     onCreateGroup: (String) -> Unit = {},
     onRenameGroup: (TaskGroupEntity, String) -> Unit = { _, _ -> },
     onDeleteGroup: (TaskGroupEntity) -> Unit = {},
@@ -411,14 +408,13 @@ internal fun TaskActions(
     onRun: (TaskWithWebViews) -> Unit,
     onToggleQuick: (TaskWithWebViews) -> Unit,
     onDelete: (TaskWithWebViews) -> Unit,
-    onEdit: (TaskWithWebViews, String, Int) -> Unit,
-    onMoveTask: (TaskWithWebViews, Long?) -> Unit,
+    onEdit: (TaskWithWebViews) -> Unit,
+    /** null 이면 메뉴에 '그룹 옮기기'를 두지 않는다(홈). */
+    onMoveTask: ((TaskWithWebViews, Long?) -> Unit)?,
 ) {
     var confirmDeleteId by remember { mutableStateOf<Long?>(null) }
-    var editId by remember { mutableStateOf<Long?>(null) }
     var movingId by remember { mutableStateOf<Long?>(null) }
     val selected = tasks.firstOrNull { it.task.id == selectedId }
-    val toEdit = tasks.firstOrNull { it.task.id == editId }
     val toDelete = tasks.firstOrNull { it.task.id == confirmDeleteId }
     val moving = tasks.firstOrNull { it.task.id == movingId }
 
@@ -435,13 +431,15 @@ internal fun TaskActions(
                 onToggleQuick(selected)
                 onDismiss()
             },
-            onMove = {
-                movingId = selected.task.id
-                onDismiss()
+            onMove = onMoveTask?.let {
+                {
+                    movingId = selected.task.id
+                    onDismiss()
+                }
             },
             onEdit = {
-                editId = selected.task.id
                 onDismiss()
+                onEdit(selected)
             },
             onDelete = {
                 confirmDeleteId = selected.task.id
@@ -455,20 +453,10 @@ internal fun TaskActions(
             groups = groups,
             currentGroupId = moving.task.groupId,
             onPick = {
-                onMoveTask(moving, it)
+                onMoveTask?.invoke(moving, it)
                 movingId = null
             },
             onDismiss = { movingId = null },
-        )
-    }
-    if (toEdit != null) {
-        TaskEditDialog(
-            item = toEdit,
-            onSave = { title, color ->
-                onEdit(toEdit, title, color)
-                editId = null
-            },
-            onDismiss = { editId = null },
         )
     }
     if (toDelete != null) {
@@ -500,7 +488,7 @@ private fun TaskMenu(
     quickFull: Boolean,
     onRun: () -> Unit,
     onToggleQuick: () -> Unit,
-    onMove: () -> Unit,
+    onMove: (() -> Unit)?,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
@@ -547,7 +535,9 @@ private fun TaskMenu(
                 enabled = isQuick || !quickFull,
             )
             MenuRow(stringResource(R.string.task_action_edit), onEdit, icon = R.drawable.ic_pencil_line)
-            MenuRow(stringResource(R.string.task_action_move), onMove, icon = R.drawable.ic_folder_add)
+            if (onMove != null) {
+                MenuRow(stringResource(R.string.task_action_move), onMove, icon = R.drawable.ic_folder_add)
+            }
             MenuRow(stringResource(R.string.task_action_delete), onDelete, icon = R.drawable.ic_trash_line, destructive = true)
         }
     }
@@ -659,45 +649,6 @@ private fun GroupNameDialog(
     )
 }
 
-/** 이름과 아이콘 색을 고치는 대화상자. 배치·주소·앱은 지우고 다시 만들어서 바꾼다. */
-@Composable
-private fun TaskEditDialog(item: TaskWithWebViews, onSave: (String, Int) -> Unit, onDismiss: () -> Unit) {
-    var title by remember { mutableStateOf(item.task.title) }
-    var color by remember { mutableIntStateOf(item.task.iconColor) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.task_edit_title)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it.take(TITLE_MAX_LENGTH) },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.task_create_name_label)) },
-                    supportingText = { Text("${title.length}/$TITLE_MAX_LENGTH") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text(
-                    text = stringResource(R.string.task_create_icon_color),
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(top = Spacing.s3, bottom = Spacing.s2),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                    repeat(TaskIconColors.COUNT) { index ->
-                        ColorSwatch(index = index, selected = index == color, onClick = { color = index }, size = 28.dp)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(title, color) }, enabled = title.isNotBlank()) {
-                Text(stringResource(R.string.task_edit_save))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.task_delete_cancel)) } },
-    )
-}
-
 @Composable
 private fun ActionRow(label: String, hint: String?, enabled: Boolean, onClick: () -> Unit, destructive: Boolean = false) {
     val colors = MaterialTheme.colorScheme
@@ -756,6 +707,7 @@ private fun EmptyState(hasAnyTask: Boolean) {
         }
     }
 }
+
 
 
 /** 작업 설명은 입력받지 않고 자동으로 만든다. 웹뷰: URL · 표시 형태, 화면 분할: 위 앱 · 아래 앱. */

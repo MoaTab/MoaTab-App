@@ -24,8 +24,7 @@ class TaskRepository @Inject constructor(
 
     suspend fun setQuickSlot(taskId: Long, slot: Int?) = dao.setQuickSlot(taskId, slot)
 
-    suspend fun updateNameAndColor(taskId: Long, title: String, iconColor: Int) =
-        dao.updateNameAndColor(taskId, title, iconColor)
+    suspend fun update(task: TaskEntity, webViews: List<TaskWebViewEntity>) = dao.update(task, webViews)
 
     suspend fun setGroup(taskId: Long, groupId: Long?) = dao.setGroup(taskId, groupId)
 

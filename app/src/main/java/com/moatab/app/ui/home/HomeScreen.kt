@@ -2,7 +2,6 @@ package com.moatab.app.ui.home
 
 import com.moatab.app.ui.tasks.TaskListViewModel
 import com.moatab.app.ui.tasks.TaskActions
-import com.moatab.app.data.local.TaskGroupEntity
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -111,7 +110,7 @@ private val HeaderHeight = 88.dp
 private val PowerRim = 236.dp
 
 @Composable
-fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
+fun HomeRoute(onEditTask: (Long) -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val enabled by viewModel.overlayEnabled.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
@@ -121,7 +120,6 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
     val requestPermission = rememberPermissionRequester()
     // 작업의 더보기 메뉴는 작업 목록 탭과 같은 동작을 쓴다.
     val tasksViewModel: TaskListViewModel = hiltViewModel()
-    val tasksState by tasksViewModel.uiState.collectAsStateWithLifecycle()
 
     // 설정 화면에서 돌아오면 권한 상태를 다시 읽어 배너를 갱신한다.
     LifecycleResumeEffect(Unit) {
@@ -154,10 +152,8 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
                 OverlayService.run(context, item.task.id)
             }
         },
-        taskGroups = tasksState.groups,
         onDeleteTask = tasksViewModel::delete,
-        onEditTask = tasksViewModel::edit,
-        onMoveTask = tasksViewModel::moveTask,
+        onEditTask = { onEditTask(it.task.id) },
         startedAtMillis = startedAt,
         quickBarSide = side,
     )
@@ -178,10 +174,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onRemoveQuickTask: (Long) -> Unit = {},
     onRunQuickTask: (TaskWithWebViews) -> Unit = {},
-    taskGroups: List<TaskGroupEntity> = emptyList(),
     onDeleteTask: (TaskWithWebViews) -> Unit = {},
-    onEditTask: (TaskWithWebViews, String, Int) -> Unit = { _, _, _ -> },
-    onMoveTask: (TaskWithWebViews, Long?) -> Unit = { _, _ -> },
+    onEditTask: (TaskWithWebViews) -> Unit = {},
     startedAtMillis: Long? = null,
     quickBarSide: QuickBarSide = QuickBarSide.RIGHT,
 ) {
@@ -294,7 +288,7 @@ fun HomeScreen(
 
         TaskActions(
             tasks = quick.all,
-            groups = taskGroups,
+            groups = emptyList(),
             selectedId = selectedId,
             anchor = selectedId?.let { moreBounds[it] } ?: Rect.Zero,
             quickFull = !quick.canAdd,
@@ -305,7 +299,7 @@ fun HomeScreen(
             },
             onDelete = onDeleteTask,
             onEdit = onEditTask,
-            onMoveTask = onMoveTask,
+            onMoveTask = null,
         )
 
         if (showPicker) {
