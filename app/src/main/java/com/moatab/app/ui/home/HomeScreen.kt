@@ -1,5 +1,7 @@
 package com.moatab.app.ui.home
 
+import com.moatab.app.ui.common.showsAdTile
+import com.moatab.app.ui.common.AdTile
 import com.moatab.app.ui.tasks.TaskListViewModel
 import com.moatab.app.ui.tasks.TaskActions
 import androidx.compose.ui.layout.boundsInWindow
@@ -238,7 +240,14 @@ fun HomeScreen(
                     onRun = onRunQuickTask,
                     onRemove = { onRemoveQuickTask(it.task.id) },
                 )
-                Spacer(Modifier.height(28.dp))
+                // 광고는 작업이 있을 때만, 퀵 작업과 작업 목록 사이에 하나.
+                if (quick.all.isNotEmpty() && showsAdTile()) {
+                    Spacer(Modifier.height(16.dp))
+                    AdTile(Modifier.padding(horizontal = 20.dp))
+                    Spacer(Modifier.height(24.dp))
+                } else {
+                    Spacer(Modifier.height(28.dp))
+                }
                 TaskListSection(
                     tasks = quick.all,
                     onMore = { selectedId = it },

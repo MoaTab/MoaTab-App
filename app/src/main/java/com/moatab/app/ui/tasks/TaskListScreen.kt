@@ -1,5 +1,8 @@
 package com.moatab.app.ui.tasks
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.moatab.app.ui.common.showsAdTile
+import com.moatab.app.ui.common.AdTile
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -183,15 +185,21 @@ fun TaskListScreen(
             if (state.tasks.isEmpty() && state.groups.isEmpty()) {
                 EmptyState(hasAnyTask = state.hasAnyTask)
             } else {
+                // 광고는 첫 번째 그룹이 끝난 뒤에 하나. 그룹이 하나뿐이면 그 아래에 둔다.
+                val adShown = state.tasks.isNotEmpty() && showsAdTile()
                 LazyColumn(
                     contentPadding = PaddingValues(top = 15.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    items(state.sections, key = { it.group?.id ?: -1L }) { section ->
+                    itemsIndexed(state.sections, key = { _, it -> it.group?.id ?: -1L }) { index, section ->
                         val group = section.group
                         val collapsed = if (group != null) group.collapsed else uncategorizedCollapsed
                         val name = group?.name ?: stringResource(R.string.task_group_uncategorized)
                         Column {
+                            // 위 24 = 구역 간격 16 + 8, 아래 8.
+                            if (adShown && index == 1) {
+                                AdTile(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp))
+                            }
                             SectionHeader(
                                 name = name,
                                 count = section.tasks.size,
@@ -217,6 +225,9 @@ fun TaskListScreen(
                                         )
                                     }
                                 }
+                            }
+                            if (adShown && index == 0 && state.sections.size == 1) {
+                                AdTile(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp))
                             }
                         }
                     }
