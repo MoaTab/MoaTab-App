@@ -29,6 +29,12 @@ internal class OverlayWindow(
         }
     }
 
+    /** 창을 반투명하게 하거나 되돌린다. */
+    fun setDimmed(dimmed: Boolean) {
+        params.alpha = if (dimmed) 0.5f else 1f
+        apply()
+    }
+
     /** 짧은 진동 한 번. */
     fun tick() {
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)

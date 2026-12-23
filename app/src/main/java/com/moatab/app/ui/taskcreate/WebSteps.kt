@@ -77,6 +77,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
@@ -484,12 +485,6 @@ private fun BrowserFrame(
                 }
                 .padding(start = spec.barStart, end = spec.barEnd),
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_link_line),
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(14.dp),
-            )
             Text(
                 text = url,
                 style = spec.urlStyle,
@@ -547,51 +542,32 @@ private fun PagePreview(url: String, windowWidth: Dp) {
     }
 }
 
-/** 드로어 안쪽 변에 붙는 18x52dp 손잡이. */
+/** 드로어 바깥쪽 옆의 세로 막대기(5x40dp). 실행할 때의 손잡이와 같은 모양이다. */
 @Composable
-private fun EdgeHandle(modifier: Modifier = Modifier, onRight: Boolean = false) {
-    val colors = MaterialTheme.colorScheme
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(width = 18.dp, height = 52.dp)
-            .background(
-                colors.surfaceVariant,
-                if (onRight) {
-                    RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)
-                } else {
-                    RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)
-                },
-            ),
-    ) {
-        Icon(
-            painter = painterResource(if (onRight) R.drawable.ic_chevron_right else R.drawable.ic_chevron_left),
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
-        )
-    }
+private fun EdgeHandle(color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.size(width = 5.dp, height = 40.dp).background(color, RoundedCornerShape(3.dp)))
 }
 
-/** 크기 조절 표시: 14dp ㄱ자, 선 2dp, 모서리 6dp. */
+/**
+ * 크기 조절 표시: 막대기를 창 모서리에 맞춰 굽힌 모양. 44x44dp 안에서 창 모서리는 (16,16)이다.
+ * [flip] 이면 왼쪽 아래 모서리.
+ */
 @Composable
 private fun CornerMark(color: Color, modifier: Modifier = Modifier, flip: Boolean = false) {
     Box(
         modifier = modifier
-            .size(14.dp)
+            .size(44.dp)
             .scale(scaleX = if (flip) -1f else 1f, scaleY = 1f)
             .drawBehind {
-                val w = 2.dp.toPx()
-                val r = 6.dp.toPx() - w / 2
-                val x = size.width - w / 2
-                val y = size.height - w / 2
+                fun px(value: Float) = value.dp.toPx()
+                val k = 10f * 0.5523f
                 val path = Path().apply {
-                    moveTo(x, 0f)
-                    lineTo(x, y - r)
-                    arcTo(Rect(x - 2 * r, y - 2 * r, x, y), 0f, 90f, false)
-                    lineTo(0f, y)
+                    moveTo(px(25.5f), px(3.5f))
+                    lineTo(px(25.5f), px(15.5f))
+                    cubicTo(px(25.5f), px(15.5f + k), px(15.5f + k), px(25.5f), px(15.5f), px(25.5f))
+                    lineTo(px(3.5f), px(25.5f))
                 }
-                drawPath(path, color, style = Stroke(w))
+                drawPath(path, color, style = Stroke(px(5f), cap = StrokeCap.Round))
             },
     )
 }
@@ -636,10 +612,10 @@ private fun DisplayPreview(view: WebViewDraft, maxWidth: Dp, maxHeight: Dp) {
             )
         }
         if (display == OverlayDisplay.DRAWER) {
-            EdgeHandle(Modifier.align(Alignment.CenterEnd).offset(x = 18.dp))
+            EdgeHandle(colors.onSurfaceVariant, Modifier.align(Alignment.CenterEnd).offset(x = 12.dp))
         }
         if (display != OverlayDisplay.BOTTOM_SHEET) {
-            CornerMark(colors.onSurfaceVariant, Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 16.dp))
+            CornerMark(colors.onSurfaceVariant, Modifier.align(Alignment.BottomEnd).offset(x = 28.dp, y = 28.dp))
         }
         }
     }
@@ -1120,10 +1096,10 @@ private fun PlacementCanvas(
                                 }
                             },
                     ) {
-                        val dx = if (insideX) (-10).dp else 9.dp
+                        val dx = if (insideX) (-13).dp else 6.dp
                         CornerMark(
                             colors.primary,
-                            Modifier.offset(x = if (flip) -dx else dx, y = if (insideY) (-10).dp else 9.dp),
+                            Modifier.offset(x = if (flip) -dx else dx, y = if (insideY) (-13).dp else 6.dp),
                             flip = flip,
                         )
                     }
@@ -1163,17 +1139,17 @@ private fun WindowBody(view: WebViewDraft, selected: Boolean, onRight: Boolean, 
         }
         if (view.display == OverlayDisplay.DRAWER) {
             EdgeHandle(
+                if (selected) accent else colors.onSurfaceVariant,
                 Modifier
                     .align(if (onRight) Alignment.CenterStart else Alignment.CenterEnd)
-                    .offset(x = if (onRight) (-18).dp else 18.dp),
-                onRight = onRight,
+                    .offset(x = if (onRight) (-12).dp else 12.dp),
             )
             if (!selected) {
                 CornerMark(
                     colors.onSurfaceVariant,
                     Modifier
                         .align(if (onRight) Alignment.BottomStart else Alignment.BottomEnd)
-                        .offset(x = if (onRight) (-16).dp else 16.dp, y = 16.dp),
+                        .offset(x = if (onRight) (-28).dp else 28.dp, y = 28.dp),
                     flip = onRight,
                 )
             }

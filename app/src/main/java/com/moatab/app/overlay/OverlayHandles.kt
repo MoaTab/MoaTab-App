@@ -1,5 +1,8 @@
 package com.moatab.app.overlay
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -45,29 +48,42 @@ internal val GrabberTouchWidth = 120.dp
 internal val GrabberTouchHeight = 40.dp
 
 @Composable
-internal fun SheetGrabber() {
-    Box(Modifier.fillMaxSize().padding(bottom = GrabberGap), contentAlignment = Alignment.BottomCenter) {
-        Box(
-            Modifier
-                .size(GrabberWidth, GrabberHeight)
-                .drawBehind {
-                    // 밝은 화면 위에서도 보이게 하는 그림자(0 1px 3px, 검정 50%).
-                    val step = 1.dp.toPx()
-                    for (i in 3 downTo 1) {
-                        val out = i * step * 0.75f
-                        drawRoundRect(
-                            Color.Black.copy(alpha = 0.14f),
-                            topLeft = Offset(-out, -out + step),
-                            size = Size(size.width + 2 * out, size.height + 2 * out),
-                            cornerRadius = CornerRadius(3.dp.toPx() + out),
-                        )
-                    }
+internal fun SheetGrabber(onFold: () -> Unit) {
+    val fold = stringResource(R.string.overlay_fold)
+    Box(
+        Modifier
+            .fillMaxSize()
+            // 화면 읽기에서는 끌지 않고도 숨길 수 있게 한다.
+            .semantics {
+                contentDescription = fold
+                onClick(label = fold) {
+                    onFold()
+                    true
                 }
-                .clip(RoundedCornerShape(3.dp))
-                .background(Color.White.copy(alpha = 0.75f)),
-        )
+            }
+            .padding(bottom = GrabberGap),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Box(Modifier.size(GrabberWidth, GrabberHeight).handleBar())
     }
 }
+
+/** 창을 잡거나 여는 흰 막대기(흰색 75%, 모서리 3dp). 밝은 화면 위에서도 보이게 그림자(0 1px 3px, 검정 50%)를 둔다. */
+internal fun Modifier.handleBar(): Modifier = this
+    .drawBehind {
+        val step = 1.dp.toPx()
+        for (i in 3 downTo 1) {
+            val out = i * step * 0.75f
+            drawRoundRect(
+                Color.Black.copy(alpha = 0.14f),
+                topLeft = Offset(-out, -out + step),
+                size = Size(size.width + 2 * out, size.height + 2 * out),
+                cornerRadius = CornerRadius(3.dp.toPx() + out),
+            )
+        }
+    }
+    .clip(RoundedCornerShape(3.dp))
+    .background(Color.White.copy(alpha = 0.75f))
 
 /**
  * 화면 가장자리에 붙는 탭 모양. 안쪽 두 모서리만 [radius] 로 둥글다.
@@ -134,52 +150,29 @@ internal val HandleOpenWidth = 24.dp
 internal val HandleLiftedSize = 56.dp
 
 /**
- * 엣지 드로어 손잡이. 접힌 상태는 어두운 탭(테두리 1dp, 화면 가장자리 변 없음),
- * 펼친 상태는 패널과 같은 색의 테두리 없는 탭이고 화살표 방향이 바뀐다.
- * 안쪽 모서리 반경은 42dp 이고 탭 너비까지만 적용된다.
+ * 엣지 드로어 손잡이: 세로 막대기(5x40dp). 접혔을 때는 화면 끝에서, 펼쳤을 때는 드로어 바깥쪽 옆에서
+ * 7dp 떨어진다. 누르는 영역은 창 전체다. 떼어 끄는 동안([pull])에는 손가락 밑인 가운데로 온다.
  */
 @Composable
 internal fun DrawerHandle(progress: Float, onRight: Boolean, pull: Float, onClick: () -> Unit) {
-    // 접힌 손잡이를 떼면 퀵 바 손잡이처럼 끄는 만큼 원으로 바뀐다. 늦춤 없이 손가락을 따른다.
     val lift = if (progress == 0f) pull else 0f
-    val shape = if (lift == 0f) EdgeTabShape(42.dp, onRight) else LiftedTabShape(lift, onRight)
-    val width = if (progress == 0f) {
-        lerp(HandleClosedWidth, HandleLiftedSize, lift)
-    } else {
-        lerp(HandleClosedWidth, HandleOpenWidth, progress)
-    }
-    val expanded = progress > 0.5f
+    val label = stringResource(if (progress > 0.5f) R.string.overlay_drawer_close else R.string.overlay_drawer_open)
+    val inset = lerp(HandleBarInset, (HandleLiftedSize - GrabberHeight) / 2, lift)
     Box(
-        modifier = Modifier.fillMaxSize(),
-        // 패널(또는 화면 가장자리)에 붙은 쪽을 기준으로 폭이 줄고 는다.
+        modifier = Modifier
+            .fillMaxSize()
+            .semantics { contentDescription = label }
+            .clickable(interactionSource = null, indication = null, onClick = onClick),
         contentAlignment = if (onRight) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Box(
-            modifier = Modifier
-                .width(width)
-                .height(lerp(HandleHeight, HandleLiftedSize, lift))
-                .clip(shape)
-                .background(OverlayColors.glass)
-                // 열릴수록 테두리가 옅어진다.
-                .openBorder(
-                    shape,
-                    OverlayColors.glassBorder.copy(alpha = OverlayColors.glassBorder.alpha * (1f - progress)),
-                    1.dp,
-                    openLeft = !onRight && lift == 0f,
-                    openRight = onRight && lift == 0f,
-                )
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            // 화살표는 열리는 만큼 돌아 접는 쪽을 가리킨다.
-            Icon(
-                painterResource(if (onRight) R.drawable.ic_chevron_left else R.drawable.ic_chevron_right),
-                contentDescription = stringResource(
-                    if (expanded) R.string.overlay_drawer_close else R.string.overlay_drawer_open,
-                ),
-                tint = Color.White.copy(alpha = 0.6f),
-                modifier = Modifier.size(18.dp).rotate(180f * progress),
-            )
-        }
+            Modifier
+                .padding(start = if (onRight) 0.dp else inset, end = if (onRight) inset else 0.dp)
+                .size(GrabberHeight, GrabberWidth)
+                .handleBar(),
+        )
     }
 }
+
+/** 막대기가 화면 끝이나 창에서 떨어진 거리. */
+internal val HandleBarInset = 7.dp

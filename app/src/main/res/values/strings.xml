@@ -244,6 +244,10 @@
     <string name="overlay_webview_open_browser">브라우저에서 열기</string>
     <string name="overlay_webview_copy_link">링크 복사</string>
     <string name="overlay_link_copied">링크를 복사했어요</string>
+    <string name="overlay_fold">숨기기</string>
+    <string name="overlay_unfold">펼치기</string>
+    <string name="overlay_fold_sheet">놓으면 아래로 숨겨져요</string>
+    <string name="overlay_fold_drawer">놓으면 옆으로 숨겨져요</string>
     <string name="overlay_remove">여기에 놓으면 오버레이 끄기</string>
     <string name="overlay_removed">오버레이를 껐어요. 앱에서 다시 켤 수 있어요</string>
     <string name="overlay_quickbar_collapse">퀵 작업 바 접기</string>

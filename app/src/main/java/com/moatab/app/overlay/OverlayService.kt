@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import androidx.compose.animation.core.tween
 import kotlin.math.hypot
 import com.moatab.app.MainActivity
 import com.moatab.app.data.settings.DEFAULT_BAR_TRANSPARENCY
@@ -569,6 +570,72 @@ class OverlayService : LifecycleService() {
     private fun panelParams(rect: WindowRect) = overlayParams(rect, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
 
     /** 바텀시트: 가로 전체, 아래에 붙음, 위쪽 12dp 둥근 모서리. 위에 흰색 드래그 핸들이 뜬다. 뒤 앱을 어둡게 하지 않고 함께 쓸 수 있다. */
+    /**
+     * 최소 크기를 넘어 더 줄이는 동안의 '숨기기 준비' 상태. 준비되면 창을 흐리게 하고
+     * [message] 안내를 창 가운데에 띄운다.
+     */
+    private inner class FoldArm(private val panel: OverlayWindow, private val message: Int) {
+        private var hint: OverlayWindow? = null
+        var armed = false
+            private set
+
+        fun update(value: Boolean, rect: WindowRect) {
+            if (value == armed) return
+            armed = value
+            panel.setDimmed(value)
+            if (value) {
+                panel.tick()
+                show(rect)
+            } else {
+                hide()
+            }
+        }
+
+        /** 손을 뗐다. 숨겨야 하면 true. */
+        fun release(): Boolean {
+            val fold = armed
+            armed = false
+            panel.setDimmed(false)
+            hide()
+            return fold
+        }
+
+        fun hide() {
+            hint?.remove()
+            hint = null
+        }
+
+        private fun show(rect: WindowRect) {
+            val screenW = screenAndUsableArea().first.width
+            val half = (16 * resources.displayMetrics.density).toInt()
+            val params = overlayParams(
+                WindowRect(0, 0, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                x = rect.x + rect.width / 2 - screenW / 2
+                y = rect.y + rect.height / 2 - half
+            }
+            val text = getString(message)
+            hint = addOverlayWindow(params) { MoaTabTheme { FoldHint(text) } }
+        }
+    }
+
+    /** 숨긴 바텀시트의 손잡이들. 내비게이션 바로 위에 8dp 간격으로 가운데에 놓는다. */
+    private val sheetTabs = mutableListOf<OverlayWindow>()
+
+    private fun placeSheetTabs() {
+        val area = screenAndUsableArea().second
+        val density = resources.displayMetrics.density
+        val width = (SheetTabWidth.value * density).toInt()
+        val height = (SheetTabHeight.value * density).toInt()
+        val step = width + (8 * density).toInt()
+        val left = area.x + (area.width - (step * sheetTabs.size - (step - width))) / 2
+        sheetTabs.forEachIndexed { index, tab ->
+            tab.update(WindowRect(left + step * index, area.y + area.height - height, width, height))
+        }
+    }
+
     private fun showSheet(
         taskId: Long,
         webView: TaskWebViewEntity,
@@ -582,11 +649,15 @@ class OverlayService : LifecycleService() {
         val height = saved.height.coerceAtMost((area.height - gh).coerceAtLeast(1))
         var rect = WindowRect(0, area.height - height, area.width, height).within(area)
         val bottom = rect.y + rect.height
+        // 0 = 펼침, 1 = 아래로 숨음.
+        val hidden = MutableStateFlow(0f)
         val panel = addOverlayWindow(
             panelParams(rect),
         ) {
             MoaTabTheme {
+                val down by hidden.collectAsState()
                 WebViewPanel(
+                    modifier = Modifier.graphicsLayer { translationY = down * size.height },
                     url = webView.url,
                     display = OverlayDisplay.BOTTOM_SHEET,
                     onOpenInBrowser = { openInBrowser(webView.url) },
@@ -601,17 +672,83 @@ class OverlayService : LifecycleService() {
         val minTop = area.y + gh
         val maxTop = (bottom - (MIN_WINDOW_DP * density).toInt()).coerceAtLeast(minTop)
         var grabber: OverlayWindow? = null
+        var tab: OverlayWindow? = null
+        var slide: Job? = null
+        val fold = FoldArm(panel, R.string.overlay_fold_sheet)
+
+        fun slideTo(target: Float, onDone: () -> Unit) {
+            slide?.cancel()
+            slide = lifecycleScope.launch(AndroidUiDispatcher.Main) {
+                animate(hidden.value, target, animationSpec = tween(FOLD_MILLIS)) { value, _ -> hidden.value = value }
+                onDone()
+            }
+        }
+
+        fun foldSheet() {
+            val handle = tab ?: return
+            grabber?.setVisible(false)
+            slideTo(1f) {
+                panel.setVisible(false)
+                handle.setVisible(true)
+                sheetTabs += handle
+                placeSheetTabs()
+            }
+        }
+
+        fun unfoldSheet() {
+            val handle = tab ?: return
+            handle.setVisible(false)
+            sheetTabs -= handle
+            placeSheetTabs()
+            panel.setVisible(true)
+            slideTo(0f) { grabber?.setVisible(true) }
+        }
+
         val start = grabberRect()
         grabber = addOverlayWindow(
             decorParams(gw, gh, start.x, start.y),
-            onVerticalDrag = { dy ->
-                val top = (rect.y + dy).coerceIn(minTop, maxTop)
-                rect = rect.copy(y = top, height = bottom - top)
-                panel.update(rect)
-                grabber?.update(grabberRect())
+            windowDrag = object : WindowDragListener {
+                private var startRect = rect
+
+                override fun onStart() {
+                    startRect = rect
+                }
+
+                override fun onDrag(dx: Int, dy: Int) {
+                    val wanted = startRect.y + dy
+                    val top = wanted.coerceIn(minTop, maxTop)
+                    rect = rect.copy(y = top, height = bottom - top)
+                    panel.update(rect)
+                    grabber?.update(grabberRect())
+                    fold.update(wanted > maxTop + FOLD_REACH_DP * density, rect)
+                }
+
+                override fun onEnd(rawX: Float) {
+                    if (!fold.release()) return
+                    // 펼치면 줄이기 전의 크기로 돌아온다.
+                    rect = startRect
+                    panel.update(rect)
+                    grabber?.update(grabberRect())
+                    foldSheet()
+                }
             },
-        ) { MoaTabTheme { SheetGrabber() } }
-        return WebViewWindows(panel, listOf(grabber))
+        ) { MoaTabTheme { SheetGrabber(onFold = ::foldSheet) } }
+        tab = addOverlayWindow(
+            decorParams((SheetTabWidth.value * density).toInt(), (SheetTabHeight.value * density).toInt(), 0, 0),
+            // 위로 밀어도 열린다.
+            windowDrag = object : WindowDragListener {
+                override fun canStart(dx: Float, dy: Float) = dy < 0
+                override fun onStart() = unfoldSheet()
+                override fun onDrag(dx: Int, dy: Int) = Unit
+                override fun onEnd(rawX: Float) = Unit
+            },
+        ) { MoaTabTheme { SheetTab(onExpand = ::unfoldSheet) } }
+        tab.setVisible(false)
+        return WebViewWindows(panel, listOf(grabber, tab)) {
+            slide?.cancel()
+            fold.hide()
+            if (sheetTabs.remove(tab)) placeSheetTabs()
+        }
     }
 
     /**
@@ -842,12 +979,23 @@ class OverlayService : LifecycleService() {
         }
         handle.update(handleRect(0f))
         var start = rect
+        val fold = FoldArm(panel, R.string.overlay_fold_drawer)
         val resize = addResizeWindow(
             flip = { onRight },
             rect = rect,
             screenW = screenW,
             screenH = screenH,
             onStart = { start = rect },
+            onEnd = {
+                if (fold.release()) {
+                    // 옆으로 숨긴다. 펼치면 줄이기 전의 크기로 돌아온다.
+                    rect = start
+                    panel.update(rect)
+                    resizer?.follow(rect)
+                    closedTop = centeredHandleTop()
+                    setExpanded(false)
+                }
+            },
         ) { dx, dy ->
             // 안쪽 모서리를 끌어 너비와 높이를 따로 바꾼다. 오른쪽 드로어는 왼쪽으로 끌면 넓어진다.
             val width = (start.width + if (onRight) -dx else dx).coerceIn(minW, maxW)
@@ -856,10 +1004,13 @@ class OverlayService : LifecycleService() {
             panel.update(rect)
             handle.update(handleRect(progress.value))
             resizer?.follow(rect)
+            val reach = FOLD_REACH_DP * density
+            val wantedW = start.width + if (onRight) -dx else dx
+            fold.update(wantedW < minW - reach || start.height + dy < minH - reach, rect)
         }
         resizer = resize
         setExpanded(true)
-        return WebViewWindows(panel, listOf(handle, resize.window))
+        return WebViewWindows(panel, listOf(handle, resize.window)) { fold.hide() }
     }
 
     /** 팝업: 저장한 위치·크기의 떠 있는 창. 머리줄을 끌어 옮기고 아래 모서리를 끌어 크기를 바꾼다. */
@@ -920,7 +1071,7 @@ class OverlayService : LifecycleService() {
 
     /**
      * [rect] 창의 아래 안쪽 모서리 바깥에 손잡이를 띄운다. [flip] 이면 왼쪽 아래(오른쪽 드로어).
-     * 표시는 모서리에서 [RESIZE_OUTSIDE_DP] 바깥에 놓이고, 터치 영역은 화면 밖으로 나가지 않게 안으로 당긴다.
+     * 표시는 모서리 바깥에 놓이고, 터치 영역은 화면 밖으로 나가지 않게 안으로 당긴다.
      */
     private fun addResizeWindow(
         flip: () -> Boolean,
@@ -928,25 +1079,24 @@ class OverlayService : LifecycleService() {
         screenW: Int,
         screenH: Int,
         onStart: () -> Unit,
+        onEnd: () -> Unit = {},
         onDrag: (dx: Int, dy: Int) -> Unit,
     ): ResizeWindow {
         val density = resources.displayMetrics.density
-        val size = (RESIZE_TOUCH_DP * density).toInt()
-        val mark = (RESIZE_MARK_DP * density).toInt()
-        val outside = (RESIZE_OUTSIDE_DP * density).toInt()
+        val size = (RESIZE_BOX_DP * density).toInt()
+        val corner = (RESIZE_CORNER_DP * density).toInt()
         val markOffset = MutableStateFlow(IntOffset.Zero)
         val flipped = MutableStateFlow(flip())
 
-        /** 손잡이 창의 자리를 구하고, 창 안에서 표시가 놓일 만큼을 [markOffset] 에 둔다. */
+        /** 손잡이 창의 자리를 구하고, 화면 안으로 당긴 만큼을 [markOffset] 에 둔다. */
         fun place(body: WindowRect): WindowRect {
             val left = flip()
             flipped.value = left
-            // 표시의 안쪽 위 모서리. 여기서 바깥·아래로 14dp.
-            val markX = if (left) body.x - outside + mark else body.x + body.width + outside - mark
-            val markY = body.y + body.height + outside - mark
-            val x = if (left) (markX - size).coerceAtLeast(0) else markX.coerceAtMost(screenW - size)
-            val y = markY.coerceAtMost(screenH - size)
-            markOffset.value = IntOffset(if (left) x + size - markX else markX - x, markY - y)
+            val wantedX = if (left) body.x - (size - corner) else body.x + body.width - corner
+            val wantedY = body.y + body.height - corner
+            val x = wantedX.coerceIn(0, (screenW - size).coerceAtLeast(0))
+            val y = wantedY.coerceAtMost(screenH - size)
+            markOffset.value = IntOffset(wantedX - x, wantedY - y)
             return WindowRect(x, y, size, size)
         }
 
@@ -956,7 +1106,7 @@ class OverlayService : LifecycleService() {
             windowDrag = object : WindowDragListener {
                 override fun onStart() = onStart()
                 override fun onDrag(dx: Int, dy: Int) = onDrag(dx, dy)
-                override fun onEnd(rawX: Float) = Unit
+                override fun onEnd(rawX: Float) = onEnd()
             },
         ) {
             MoaTabTheme {
@@ -981,8 +1131,10 @@ class OverlayService : LifecycleService() {
     private class WebViewWindows(
         private val panel: OverlayWindow,
         private val extras: List<OverlayWindow>,
+        private val onRemove: () -> Unit = {},
     ) {
         fun remove() {
+            onRemove()
             panel.remove()
             extras.forEach { it.remove() }
         }
@@ -1030,10 +1182,11 @@ class OverlayService : LifecycleService() {
         private const val EXTRA_RUN_TASK = "run_task"
         private const val MIN_WINDOW_DP = 160
 
+        /** 숨기고 펼치는 시간. */
+        private const val FOLD_MILLIS = 200
+
         /** 크기 조절: 터치 영역, 표시 크기, 표시가 창 모서리 밖으로 나가는 거리(디자인 8dp). */
-        private const val RESIZE_TOUCH_DP = 40
-        private const val RESIZE_MARK_DP = 14
-        private const val RESIZE_OUTSIDE_DP = 8
+        private const val RESIZE_OUTSIDE_DP = 12
 
         private const val PRIVATE_FLAG_NO_MOVE_ANIMATION = 0x40
         private const val SPLIT_STEP_DELAY_MS = 800L

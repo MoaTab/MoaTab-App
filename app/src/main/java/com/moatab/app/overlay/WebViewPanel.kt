@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import androidx.compose.ui.graphics.drawscope.translate
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -144,13 +145,6 @@ internal fun WebViewPanel(
                 Modifier.fillMaxWidth().height(40.dp).padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    painterResource(R.drawable.ic_link_line),
-                    contentDescription = null,
-                    tint = LinkIconColor,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(6.dp))
                 Text(
                     text = displayUrl(url),
                     color = OverlayColors.onGlassVariant,
@@ -250,53 +244,40 @@ internal fun WebViewPanel(
 }
 
 /** 머리줄 링크 아이콘 색. */
-private val LinkIconColor = Color(0xFF8E8E93)
 
 /**
- * 크기 조절 손잡이. 웹 화면의 조작을 막지 않도록 창 밖에 따로 띄우는 창의 내용이다.
- * 14dp 표시를 손잡이 창의 안쪽 위 모서리에서 ([offsetX], [offsetY]) px 떨어뜨려 끌기는 창의 [WindowDragListener] 가 맡는다.
+ * 크기 조절 손잡이: 드로어 막대기를 창 모서리에 맞춰 굽힌 모양(두께 5dp, 흰색 75%, 창에서 7dp 바깥).
+ * 44x44dp 그림 안에서 창 모서리는 (16,16)이다. [flip] 이면 왼쪽 아래 모서리라 좌우를 뒤집는다.
+ * [offsetX]·[offsetY] 는 창이 화면 안으로 당겨진 만큼 그림을 되돌리는 값(px).
  */
 @Composable
 internal fun ResizeHandle(flip: Boolean, offsetX: Int, offsetY: Int) {
     val label = stringResource(R.string.overlay_webview_resize)
-    Box(
-        Modifier.fillMaxSize().semantics { contentDescription = label },
-        contentAlignment = if (flip) Alignment.TopEnd else Alignment.TopStart,
+    Canvas(
+        Modifier
+            .fillMaxSize()
+            .semantics { contentDescription = label }
+            .offset { IntOffset(offsetX, offsetY) },
     ) {
-        ResizeCorner(flip, Modifier.offset { IntOffset(if (flip) -offsetX else offsetX, offsetY) }.size(14.dp))
+        fun px(value: Float) = value.dp.toPx()
+        fun x(value: Float) = px(if (flip) RESIZE_BOX_DP - value else value)
+        // M25.5 3.5 V15.5 a10 10 0 0 1 -10 10 H3.5. 굽은 곳은 90도 원호와 같은 3차 곡선으로 그린다.
+        val k = 10f * 0.5523f
+        val path = Path().apply {
+            moveTo(x(25.5f), px(3.5f))
+            lineTo(x(25.5f), px(15.5f))
+            cubicTo(x(25.5f), px(15.5f + k), x(15.5f + k), px(25.5f), x(15.5f), px(25.5f))
+            lineTo(x(3.5f), px(25.5f))
+        }
+        val stroke = Stroke(px(5f), cap = StrokeCap.Round)
+        translate(top = px(1f)) { drawPath(path, Color.Black.copy(alpha = 0.35f), style = Stroke(px(7f), cap = StrokeCap.Round)) }
+        drawPath(path, Color.White.copy(alpha = 0.75f), style = stroke)
     }
 }
 
-/** 크기 조절 모서리: 흰색 70% 2dp 선의 ㄱ자(바깥 모서리 6dp 둥글게). [flip] 이면 왼쪽 아래 모서리. */
-@Composable
-private fun ResizeCorner(flip: Boolean, modifier: Modifier) {
-    Canvas(modifier) {
-        val w = 2.dp.toPx()
-        val r = 6.dp.toPx()
-        val half = w / 2
-        val path = Path().apply {
-            if (flip) {
-                moveTo(half, 0f)
-                lineTo(half, size.height - half - r)
-                arcTo(
-                    androidx.compose.ui.geometry.Rect(half, size.height - half - 2 * r, half + 2 * r, size.height - half),
-                    180f, -90f, false,
-                )
-                lineTo(size.width, size.height - half)
-            } else {
-                moveTo(size.width - half, 0f)
-                lineTo(size.width - half, size.height - half - r)
-                arcTo(
-                    androidx.compose.ui.geometry.Rect(size.width - half - 2 * r, size.height - half - 2 * r, size.width - half, size.height - half),
-                    0f, 90f, false,
-                )
-                lineTo(0f, size.height - half)
-            }
-        }
-        drawPath(path, Color.Black.copy(alpha = 0.4f), style = Stroke(w + 1.dp.toPx(), cap = StrokeCap.Round))
-        drawPath(path, Color.White.copy(alpha = 0.7f), style = Stroke(w, cap = StrokeCap.Round))
-    }
-}
+/** 크기 조절 손잡이 그림의 한 변(dp)과, 그 안에서 창 모서리의 위치. */
+internal const val RESIZE_BOX_DP = 44
+internal const val RESIZE_CORNER_DP = 16
 
 @Composable
 private fun HeaderIcon(onClick: () -> Unit, content: @Composable () -> Unit) {
