@@ -1,5 +1,7 @@
 package com.moatab.app.ui.settings
 
+import kotlin.math.roundToInt
+import androidx.compose.material3.Slider
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import android.widget.Toast
@@ -52,7 +54,6 @@ import com.moatab.app.ui.common.AppDropdownMenu
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.TightSpacing
 import com.moatab.app.ui.theme.CssLineHeight
-import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.ThemeMode
 import com.moatab.app.permission.AppPermission
 import com.moatab.app.permission.PermissionState
@@ -73,7 +74,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val side by viewModel.quickBarSide.collectAsStateWithLifecycle()
+    val scale by viewModel.quickBarScale.collectAsStateWithLifecycle()
+    val transparency by viewModel.quickBarTransparency.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val bootStart by viewModel.bootStart.collectAsStateWithLifecycle()
     val keepMedia by viewModel.keepMedia.collectAsStateWithLifecycle()
@@ -88,8 +90,10 @@ fun SettingsScreen(
     }
 
     SettingsContent(
-        side = side,
-        onSideChange = viewModel::setQuickBarSide,
+        scale = scale,
+        onScaleChange = viewModel::setQuickBarScale,
+        transparency = transparency,
+        onTransparencyChange = viewModel::setQuickBarTransparency,
         theme = theme,
         onThemeChange = viewModel::setThemeMode,
         bootStart = bootStart,
@@ -108,8 +112,10 @@ fun SettingsScreen(
 
 @Composable
 internal fun SettingsContent(
-    side: QuickBarSide,
-    onSideChange: (QuickBarSide) -> Unit,
+    scale: Float,
+    onScaleChange: (Float) -> Unit,
+    transparency: Float,
+    onTransparencyChange: (Float) -> Unit,
     theme: ThemeMode,
     onThemeChange: (ThemeMode) -> Unit,
     bootStart: Boolean,
@@ -149,9 +155,8 @@ internal fun SettingsContent(
 
         SectionTitle(R.string.settings_section_overlay)
         SettingsGroup {
-            SettingsRow(R.string.settings_rail_title, R.string.settings_rail_desc, first = true) {
-                SideSegment(side, onSideChange)
-            }
+            SliderRow(R.string.settings_bar_size_title, scale, 0.7f..1.3f, onScaleChange, first = true)
+            SliderRow(R.string.settings_bar_transparency_title, transparency, 0f..0.6f, onTransparencyChange)
             SettingsRow(
                 R.string.settings_overlay_reset_title,
                 R.string.settings_overlay_reset_desc,
@@ -331,35 +336,40 @@ private fun Chevron() {
     )
 }
 
-/** 왼쪽/오른쪽 분할 선택: 바깥 둥근 네모 패딩 3, 선택 칸은 밝은 면. */
+/** 제목과 지금 값(%), 그 아래 10% 단위 막대. 움직이는 대로 저장해 떠 있는 퀵 바에 바로 보인다. */
 @Composable
-private fun SideSegment(side: QuickBarSide, onChange: (QuickBarSide) -> Unit) {
+private fun SliderRow(
+    title: Int,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    first: Boolean = false,
+) {
     val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(Radii.card))
-            .background(colors.surfaceVariant)
-            .padding(3.dp),
-    ) {
-        listOf(QuickBarSide.LEFT to R.string.settings_side_left, QuickBarSide.RIGHT to R.string.settings_side_right)
-            .forEach { (value, label) ->
-                val selected = side == value
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .height(26.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(if (selected) MoaTabTheme.extraColors.segmentSelected else Color.Transparent)
-                        .clickable { onChange(value) }
-                        .padding(horizontal = 10.dp),
-                ) {
-                    Text(
-                        text = stringResource(label),
-                        style = type(12, 16, FontWeight.SemiBold),
-                        color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                    )
-                }
-            }
+    if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant))
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(title),
+                style = type(15, 22, FontWeight.SemiBold),
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${(value * 100).roundToInt()}%",
+                style = type(13, 18, FontWeight.Normal),
+                color = colors.onSurfaceVariant,
+            )
+        }
+        Slider(
+            value = value,
+            onValueChange = {
+                // 0.1 단위로 맞춰, 값이 바뀔 때만 저장한다.
+                val next = (it * 10).roundToInt() / 10f
+                if (next != value) onChange(next)
+            },
+            valueRange = range,
+        )
     }
 }
 

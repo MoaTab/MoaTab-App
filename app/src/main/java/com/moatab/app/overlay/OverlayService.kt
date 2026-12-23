@@ -1,5 +1,9 @@
 package com.moatab.app.overlay
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlin.math.abs
 import android.app.Notification
 import android.app.NotificationChannel
@@ -72,6 +76,10 @@ class OverlayService : LifecycleService() {
 
     /** 퀵 바의 목록이 넘쳐 안에서 넘길 수 있는지. */
     private var barScrollable = false
+
+    /** 설정에서 고른 퀵 바의 크기 배율과 투명도. */
+    private val barScale = MutableStateFlow(1f)
+    private val barTransparency = MutableStateFlow(0f)
     private val barSide = MutableStateFlow(QuickBarSide.RIGHT)
 
     private var quickBar: OverlayWindow? = null
@@ -98,6 +106,8 @@ class OverlayService : LifecycleService() {
                 placeQuickBar()
             }
         }
+        lifecycleScope.launch { settings.quickBarScale.collect { barScale.value = it } }
+        lifecycleScope.launch { settings.quickBarTransparency.collect { barTransparency.value = it } }
         lifecycleScope.launch {
             taskRepository.observeTasks().collect { all ->
                 quickTasks.value = all.filter { it.task.quickSlot != null }.sortedBy { it.task.quickSlot }
@@ -161,7 +171,13 @@ class OverlayService : LifecycleService() {
                 val isCollapsed by collapsed.collectAsState()
                 val side by barSide.collectAsState()
                 val lift by barLift.collectAsState()
+                val scale by barScale.collectAsState()
+                val transparency by barTransparency.collectAsState()
+                val density = LocalDensity.current
+                // 화면 밀도를 배율만큼 바꿔 바 전체(손잡이 포함)를 같은 비율로 키우고 줄인다.
+                CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
                 QuickBar(
+                    modifier = Modifier.alpha(1f - transparency),
                     side = side,
                     lift = lift,
                     tasks = tasks,
@@ -171,6 +187,7 @@ class OverlayService : LifecycleService() {
                     onToggleCollapsed = { collapsed.update { !it } },
                     onTaskClick = ::onQuickTaskClick,
                 )
+                }
             }
         }
     }
@@ -215,11 +232,13 @@ class OverlayService : LifecycleService() {
             val inward = startInward + if (barSide.value == QuickBarSide.RIGHT) -dx else dx
             // 접힌 손잡이는 떨어지는 만큼 원의 가운데가 손가락 밑으로 온다.
             val density = resources.displayMetrics.density
-            val handleW = HandleClosedWidth.value * density
-            val handleH = HandleHeight.value * density
+            // 접힌 손잡이는 설정한 배율만큼 크다.
+            val handleDensity = density * barScale.value
+            val handleW = HandleClosedWidth.value * handleDensity
+            val handleH = HandleHeight.value * handleDensity
                         val pull = if (collapsed.value) (inward / (LIFT_DISTANCE_DP * density)).coerceIn(0f, 1f) else 0f
             val fromEdge = if (barSide.value == QuickBarSide.RIGHT) handleW - grabX else grabX
-            val x = inward - ((HandleLiftedSize.value * density / 2f - fromEdge) * pull).roundToInt()
+            val x = inward - ((HandleLiftedSize.value * handleDensity / 2f - fromEdge) * pull).roundToInt()
             moveBarInward(x.coerceIn(0, (area.width - (quickBar?.width ?: 0)).coerceAtLeast(0)))
             y = clamp(startY + dy + ((grabY - handleH / 2f) * pull).roundToInt())
             barOffset = y.toFloat() / area.height

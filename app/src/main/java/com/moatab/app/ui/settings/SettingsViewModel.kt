@@ -20,8 +20,11 @@ class SettingsViewModel @Inject constructor(
     private val permissionRepository: PermissionRepository,
 ) : ViewModel() {
 
-    val quickBarSide: StateFlow<QuickBarSide> = settings.quickBarSide
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickBarSide.RIGHT)
+    val quickBarScale: StateFlow<Float> = settings.quickBarScale
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1f)
+
+    val quickBarTransparency: StateFlow<Float> = settings.quickBarTransparency
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0f)
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
@@ -39,8 +42,12 @@ class SettingsViewModel @Inject constructor(
 
     fun refreshPermissions() = permissionRepository.refresh()
 
-    fun setQuickBarSide(side: QuickBarSide) {
-        viewModelScope.launch { settings.setQuickBarSide(side) }
+    fun setQuickBarScale(value: Float) {
+        viewModelScope.launch { settings.setQuickBarScale(value) }
+    }
+
+    fun setQuickBarTransparency(value: Float) {
+        viewModelScope.launch { settings.setQuickBarTransparency(value) }
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -59,8 +66,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setDesktopMode(value) }
     }
 
-    /** 오버레이 기본값으로 되돌리기: 퀵 바 위치를 기본(오른쪽)으로. 창 크기는 저장하지 않으므로 해당 없음. */
+    /** 오버레이 기본값으로 되돌리기: 퀵 바의 위치(오른쪽 가운데)·크기·투명도. */
     fun resetOverlayDefaults() {
-        viewModelScope.launch { settings.setQuickBarSide(QuickBarSide.RIGHT) }
+        viewModelScope.launch {
+            settings.setQuickBarPosition(QuickBarSide.RIGHT, 0f)
+            settings.setQuickBarScale(1f)
+            settings.setQuickBarTransparency(0f)
+        }
     }
 }

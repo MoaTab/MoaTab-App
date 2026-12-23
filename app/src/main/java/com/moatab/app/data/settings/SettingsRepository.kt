@@ -69,6 +69,20 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.DESKTOP_MODE] = value }
     }
 
+    /** 퀵 작업 바의 크기 배율. 1 이 기본. */
+    val quickBarScale: Flow<Float> = dataStore.data.map { it[Keys.QUICK_BAR_SCALE] ?: 1f }
+
+    suspend fun setQuickBarScale(value: Float) {
+        dataStore.edit { it[Keys.QUICK_BAR_SCALE] = value }
+    }
+
+    /** 퀵 작업 바의 투명도. 0 이 기본(불투명). */
+    val quickBarTransparency: Flow<Float> = dataStore.data.map { it[Keys.QUICK_BAR_TRANSPARENCY] ?: 0f }
+
+    suspend fun setQuickBarTransparency(value: Float) {
+        dataStore.edit { it[Keys.QUICK_BAR_TRANSPARENCY] = value }
+    }
+
     suspend fun setOnboardingDone(done: Boolean) {
         dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
     }
@@ -94,6 +108,8 @@ class SettingsRepository @Inject constructor(
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val QUICK_BAR_SIDE = stringPreferencesKey("quick_bar_side")
         val QUICK_BAR_OFFSET = floatPreferencesKey("quick_bar_offset")
+        val QUICK_BAR_SCALE = floatPreferencesKey("quick_bar_scale")
+        val QUICK_BAR_TRANSPARENCY = floatPreferencesKey("quick_bar_transparency")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val BOOT_START = booleanPreferencesKey("boot_start")
         val KEEP_MEDIA = booleanPreferencesKey("keep_media")

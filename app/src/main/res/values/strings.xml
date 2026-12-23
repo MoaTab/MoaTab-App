@@ -70,8 +70,8 @@
     <string name="settings_section_status">권한 및 시스템 상태</string>
     <string name="settings_section_data">데이터 &amp; 백업</string>
     <string name="settings_section_about">앱 정보</string>
-    <string name="settings_rail_title">퀵 바 위치</string>
-    <string name="settings_rail_desc">화면 어느 쪽에 퀵 바를 띄울지</string>
+    <string name="settings_bar_size_title">퀵 바 크기</string>
+    <string name="settings_bar_transparency_title">퀵 바 투명도</string>
     <string name="settings_overlay_reset_title">오버레이 크기 및 투명도 초기화</string>
     <string name="settings_overlay_reset_desc">기본 렌더링 값으로 되돌리기</string>
     <string name="settings_overlay_reset_confirm">오버레이 설정을 기본값으로 되돌릴까요?</string>
