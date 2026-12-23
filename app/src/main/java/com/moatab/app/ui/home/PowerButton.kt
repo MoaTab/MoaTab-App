@@ -100,6 +100,8 @@ internal fun PowerButton(
     shadowScale: Float,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** 그림만 필요할 때 false. 누르기를 붙이지 않아 아래의 손짓을 가로막지 않는다. */
+    interactive: Boolean = true,
     content: @Composable BoxScope.(contentColor: Color) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -132,14 +134,21 @@ internal fun PowerButton(
             modifier = Modifier
                 .size(button)
                 .clip(CircleShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(),
-                    enabled = enabled,
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-                .semantics(mergeDescendants = true) { contentDescription = label },
+                .then(
+                    if (!interactive) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(),
+                                enabled = enabled,
+                                role = Role.Button,
+                                onClick = onClick,
+                            )
+                            .semantics(mergeDescendants = true) { contentDescription = label }
+                    },
+                ),
         ) {
             content(if (on) scheme.onPrimary else scheme.onSurfaceVariant)
         }

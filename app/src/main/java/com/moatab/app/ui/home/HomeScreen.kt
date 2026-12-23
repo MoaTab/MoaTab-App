@@ -1,5 +1,14 @@
 package com.moatab.app.ui.home
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.center
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -173,8 +182,21 @@ fun HomeScreen(
             }
         }
 
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(scrollState)) {
+        // 큰 버튼과 머리줄의 작은 버튼 사이를 스크롤 위치대로 잇는다(0 = 큰 버튼, 1 = 머리줄).
+        fun fraction() = (scrollState.value.toFloat() / snapPx).coerceIn(0f, 1f)
+        var screenOrigin by remember { mutableStateOf(Offset.Zero) }
+        // 스크롤하지 않았을 때 큰 버튼의 가운데.
+        var heroCenter by remember { mutableStateOf(Offset.Unspecified) }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { screenOrigin = it.positionInRoot() }
+                .verticalScroll(scrollState),
+        ) {
             HeroSection(
+                fraction = ::fraction,
+                onButtonPlaced = { center -> heroCenter = center - screenOrigin + Offset(0f, scrollState.value.toFloat()) },
                 overlayEnabled = overlayEnabled,
                 permissions = permissions,
                 onPowerClick = onPowerClick,
@@ -215,7 +237,34 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .alpha(((progress - 0.5f) * 2f).coerceIn(0f, 1f)),
             clickable = progress > 0.75f,
+            buttonAlpha = { if (fraction() >= 1f) 1f else 0f },
         )
+
+        // 옮겨 가는 동안에만 보이는 버튼 그림. 가면서 작아지고 글자는 먼저 사라진다.
+        if (heroCenter != Offset.Unspecified) {
+            BigPowerButton(
+                on = overlayEnabled,
+                onClick = onPowerClick,
+                interactive = false,
+                labelAlpha = { (1f - fraction() * 3f).coerceIn(0f, 1f) },
+                modifier = Modifier
+                    // 가운데가 화면 왼쪽 위(0, 0)에 오게 놓고, 아래에서 옮긴다.
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        layout(0, 0) { placeable.place(-placeable.width / 2, -placeable.height / 2) }
+                    }
+                    .graphicsLayer {
+                        val t = fraction()
+                        val eased = FastOutSlowInEasing.transform(t)
+                        alpha = if (t > 0f && t < 1f) 1f else 0f
+                        translationX = lerp(heroCenter.x, HeaderButtonX.toPx(), eased)
+                        translationY = lerp(heroCenter.y, HeaderButtonY.toPx(), t)
+                        val scale = lerp(1f, HEADER_BUTTON_SCALE, eased)
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            )
+        }
 
         if (showPicker) {
             QuickTaskPickerSheet(
@@ -239,8 +288,12 @@ private fun HeroSection(
     startedAtMillis: Long?,
     quickBarSide: QuickBarSide,
     onHintClick: () -> Unit,
+    fraction: () -> Float,
+    onButtonPlaced: (center: Offset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // 아래 글자들은 버튼보다 빨리 올라와 겹치므로 먼저 흐려진다.
+    val fadeOut = Modifier.graphicsLayer { alpha = (1f - fraction() * 3f).coerceIn(0f, 1f) }
     val colors = MaterialTheme.colorScheme
     Box(modifier = modifier) {
         Column(
@@ -261,7 +314,14 @@ private fun HeroSection(
             modifier = Modifier.align(Alignment.Center).offset(y = (-9).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            BigPowerButton(on = overlayEnabled, onClick = onPowerClick)
+            BigPowerButton(
+                on = overlayEnabled,
+                onClick = onPowerClick,
+                modifier = Modifier
+                    .onGloballyPositioned { onButtonPlaced(it.positionInRoot() + it.size.center.toOffset()) }
+                    // 스크롤이 시작되면 옮겨 가는 그림이 대신한다.
+                    .graphicsLayer { alpha = if (fraction() == 0f) 1f else 0f },
+            )
             // 버튼과 글자 사이 58dp 에서 테두리 폭 18dp 를 뺀다.
             Spacer(Modifier.height(40.dp))
             Text(
@@ -269,9 +329,10 @@ private fun HeroSection(
                 style = HeroTitle,
                 color = colors.onSurface,
                 textAlign = TextAlign.Center,
+                modifier = fadeOut,
             )
             Spacer(Modifier.height(6.dp))
-            Box(modifier = Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = fadeOut.height(20.dp), contentAlignment = Alignment.Center) {
                 if (overlayEnabled) {
                     if (startedAtMillis != null) {
                         val side = stringResource(
@@ -365,10 +426,23 @@ private fun PermissionBanner(permission: AppPermission, onClick: () -> Unit) {
     }
 }
 
+/** 머리줄 작은 버튼의 가운데와, 큰 버튼(200dp)에 대한 크기 비. */
+private val HeaderButtonX = 46.dp
+private val HeaderButtonY = 45.5.dp
+private const val HEADER_BUTTON_SCALE = 52f / 200f
+
 /** 큰 전원 버튼 200dp. 꺼짐은 튀어나온 회색, 켜짐은 눌린 주색. */
 @Composable
-private fun BigPowerButton(on: Boolean, onClick: () -> Unit) {
+private fun BigPowerButton(
+    on: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    interactive: Boolean = true,
+    labelAlpha: () -> Float = { 1f },
+) {
     PowerButton(
+        modifier = modifier,
+        interactive = interactive,
         on = on,
         label = stringResource(if (on) R.string.home_power_off else R.string.home_power_on),
         onClick = onClick,
@@ -389,7 +463,8 @@ private fun BigPowerButton(on: Boolean, onClick: () -> Unit) {
             color = contentColor,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 22.dp),
+                .padding(bottom = 22.dp)
+                .graphicsLayer { alpha = labelAlpha() },
         )
     }
 }
@@ -402,6 +477,7 @@ private fun PinnedHeader(
     onPowerClick: () -> Unit,
     modifier: Modifier = Modifier,
     clickable: Boolean = true,
+    buttonAlpha: () -> Float = { 1f },
 ) {
     val colors = MaterialTheme.colorScheme
     val label = stringResource(if (overlayEnabled) R.string.home_power_off else R.string.home_power_on)
@@ -415,7 +491,10 @@ private fun PinnedHeader(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // 52dp 버튼 둘레의 테두리 5dp 는 배치에서 뺀다.
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(52.dp)) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(52.dp).graphicsLayer { alpha = buttonAlpha() },
+            ) {
                 PowerButton(
                     on = overlayEnabled,
                     label = label,
