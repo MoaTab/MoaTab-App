@@ -63,6 +63,13 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.KEEP_MEDIA] = value }
     }
 
+    /** 웹 창의 광고 차단. 프리미엄에서만 적용되고 기본은 켜짐. */
+    val adBlock: Flow<Boolean> = dataStore.data.map { it[Keys.AD_BLOCK] ?: true }
+
+    suspend fun setAdBlock(value: Boolean) {
+        dataStore.edit { it[Keys.AD_BLOCK] = value }
+    }
+
     /** 데스크톱 웹 모드로 불러오기. */
     val desktopMode: Flow<Boolean> = dataStore.data.map { it[Keys.DESKTOP_MODE] ?: false }
 
@@ -124,6 +131,7 @@ class SettingsRepository @Inject constructor(
     }
 
     private object Keys {
+        val AD_BLOCK = booleanPreferencesKey("ad_block")
         val PREMIUM_PURCHASED = booleanPreferencesKey("premium_purchased")
         val PREMIUM_TEST = booleanPreferencesKey("premium_test")
         val NEW_TASK_SAVES = intPreferencesKey("new_task_saves")

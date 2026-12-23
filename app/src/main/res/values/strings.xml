@@ -296,4 +296,5 @@
     <string name="premium_row_quick">퀵 작업</string>
     <string name="premium_row_webviews">작업 하나의 웹뷰</string>
     <string name="task_web_subtitle_premium">웹뷰를 추가하고 표시 방식을 골라요</string>
+    <string name="licenses_easylist">웹 창 광고 목록: The EasyList authors (https://easylist.to/), CC BY-SA 3.0</string>
 </resources>

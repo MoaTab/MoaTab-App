@@ -55,6 +55,7 @@ import com.moatab.app.ui.tasks.displayUrl
 import com.moatab.app.ui.theme.OverlayColors
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.web.MIN_PAGE_WIDTH_DP
+import com.moatab.app.web.AdBlockClient
 import com.moatab.app.web.DESKTOP_PAGE_WIDTH_DP
 import com.moatab.app.web.ScaledPageLayout
 import com.moatab.app.web.desktopUserAgent
@@ -121,6 +122,8 @@ internal fun WebViewPanel(
     drawerOnRight: Boolean = false,
     /** PC 버전 페이지로 불러올지. */
     desktop: Boolean = false,
+    /** 광고 요청을 막을지. */
+    adBlock: Boolean = false,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -198,7 +201,6 @@ internal fun WebViewPanel(
                     val view = WebView(context).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        webViewClient = WebViewClient()
                         // PC 배치는 글자가 작아지므로 두 손가락으로 확대할 수 있게 한다.
                         settings.builtInZoomControls = true
                         settings.displayZoomControls = false
@@ -212,9 +214,11 @@ internal fun WebViewPanel(
                     val width = if (desktop) DESKTOP_PAGE_WIDTH_DP else MIN_PAGE_WIDTH_DP
                     layout.pageWidthPx = (width * layout.resources.displayMetrics.density).toInt()
                     // 처음 열 때와 설정이 바뀔 때만 다시 불러온다.
-                    if (view.tag != desktop) {
+                    val mode = desktop to adBlock
+                    if (view.tag != mode) {
                         val first = view.tag == null
-                        view.tag = desktop
+                        view.tag = mode
+                        view.webViewClient = if (adBlock) AdBlockClient(view.context) else WebViewClient()
                         view.settings.useWideViewPort = desktop
                         view.settings.loadWithOverviewMode = desktop
                         // null 은 기본 값으로 되돌린다.

@@ -47,6 +47,7 @@ import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.settings.QuickBarSide
+import com.moatab.app.billing.PremiumRepository
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.split.SplitScreenService
 import com.moatab.app.split.needsDividerDrag
@@ -74,6 +75,7 @@ class OverlayService : LifecycleService() {
     @Inject lateinit var taskRepository: TaskRepository
 
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var premiumRepository: PremiumRepository
 
     private val quickTasks = MutableStateFlow<List<TaskWithWebViews>>(emptyList())
     private val runningTaskIds = MutableStateFlow<Set<Long>>(emptySet())
@@ -91,6 +93,7 @@ class OverlayService : LifecycleService() {
     /** 설정에서 고른 퀵 바의 크기 배율과 투명도. */
     private val barScale = MutableStateFlow(1f)
     private val desktopMode = mutableStateOf(false)
+    private val adBlock = mutableStateOf(false)
     private val barTransparency = MutableStateFlow(DEFAULT_BAR_TRANSPARENCY)
     private val barSide = MutableStateFlow(QuickBarSide.RIGHT)
 
@@ -119,6 +122,9 @@ class OverlayService : LifecycleService() {
             }
         }
         lifecycleScope.launch { settings.desktopMode.collect { desktopMode.value = it } }
+        lifecycleScope.launch {
+            combine(premiumRepository.premium, settings.adBlock) { premium, on -> premium && on }.collect { adBlock.value = it }
+        }
         lifecycleScope.launch { settings.quickBarScale.collect { barScale.value = it } }
         lifecycleScope.launch { settings.quickBarTransparency.collect { barTransparency.value = it } }
         lifecycleScope.launch {
@@ -738,6 +744,7 @@ class OverlayService : LifecycleService() {
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
                     desktop = desktopMode.value,
+                    adBlock = adBlock.value,
                     onMove = null,
                 )
             }
@@ -994,6 +1001,7 @@ class OverlayService : LifecycleService() {
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
                     desktop = desktopMode.value,
+                    adBlock = adBlock.value,
                     onMove = null,
                 )
             }
@@ -1200,6 +1208,7 @@ class OverlayService : LifecycleService() {
                     onCopyLink = { copyLink(webView.url) },
                     onClose = { closeWebView(taskId, webView.id) },
                     desktop = desktopMode.value,
+                    adBlock = adBlock.value,
                     onMove = { _, _ ->
                         // 창이 함께 움직여 창 안에서 잰 거리는 흔들린다. 누른 곳부터 화면에서 잰다.
                         val touched = window

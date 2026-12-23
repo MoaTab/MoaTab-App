@@ -63,6 +63,15 @@ fun LicensesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         var opened by remember { mutableStateOf<String?>(null) }
 
         LazyColumn(modifier = Modifier.fillMaxSize()) {
+            item {
+                Text(
+                    text = stringResource(R.string.licenses_easylist),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
             items(groups, key = { it.first }) { (publisher, libs) ->
                 Column(
                     modifier = Modifier
