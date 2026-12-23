@@ -21,11 +21,21 @@ open class ScaledPageLayout(context: Context) : FrameLayout(context) {
             }
         }
 
+    /** 창 크기를 끌어 바꾸는 동안. 페이지를 매번 다시 배치하면 버벅이므로 크기를 그대로 두고 놓을 때 맞춘다. */
+    var holdPage: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                if (!value) requestLayout()
+            }
+        }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(width, height)
         val page: View = getChildAt(0) ?: return
+        if (holdPage && page.measuredWidth > 0) return
         val factor = if (pageWidthPx > width && width > 0) width.toFloat() / pageWidthPx else 1f
         page.pivotX = 0f
         page.pivotY = 0f

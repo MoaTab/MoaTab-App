@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import android.os.SystemClock
 import android.window.OnBackInvokedDispatcher
 import android.window.OnBackInvokedCallback
 import android.view.ViewGroup
@@ -144,6 +145,7 @@ internal class OverlayWindow(
     /** 앞에 대신 보이는 임시 창과, 거기 담은 그림. */
     private var ghost: ImageView? = null
     private var picture: Bitmap? = null
+    private var drawnAt = 0L
 
     /** 임시 창을 새로 쓸 때마다 올린다. 먼저 잡아 둔 지우기가 뒤에 쓰는 것을 지우지 않게 한다. */
     private var ghostUse = 0
@@ -153,7 +155,8 @@ internal class OverlayWindow(
         ghostUse++
         if (ghost != null || bounds() == null) return
         runCatching {
-            val image = ImageView(view.context)
+            // 크기가 바뀌는 동안 그림이 늘어나 보이지 않게 왼쪽 위에 그대로 둔다.
+            val image = ImageView(view.context).apply { scaleType = ImageView.ScaleType.MATRIX }
             drawInto(image)
             windowManager.addView(image, ghostParams())
             ghost = image
@@ -176,7 +179,11 @@ internal class OverlayWindow(
 
     private fun drawInto(image: ImageView) {
         var bitmap = picture
-        if (bitmap == null || bitmap.width != view.width || bitmap.height != view.height) {
+        val resized = bitmap == null || bitmap.width != view.width || bitmap.height != view.height
+        // 끌어 크기를 바꾸는 동안 매번 새로 그리면 버벅이므로 띄엄띄엄 그린다.
+        if (resized && bitmap != null && SystemClock.uptimeMillis() - drawnAt < RESIZE_DRAW_MS) return
+        drawnAt = SystemClock.uptimeMillis()
+        if (bitmap == null || resized) {
             bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             picture = bitmap
             image.setImageBitmap(bitmap)
@@ -382,6 +389,8 @@ internal class OverlayWindow(
 
         /** 다시 붙인 창이 보이게 한 뒤 임시 창을 지우기까지 겹쳐 두는 시간. */
         private const val OVERLAP_MS = 160L
+
+        private const val RESIZE_DRAW_MS = 120L
 
         /** 임시 창이 처음 그려지기까지 넉넉한 시간. */
         private const val RAISE_DRAW_MS = 64L

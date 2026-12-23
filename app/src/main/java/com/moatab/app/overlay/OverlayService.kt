@@ -4,6 +4,7 @@ import android.os.SystemClock
 import kotlin.math.hypot
 import com.moatab.app.MainActivity
 import com.moatab.app.data.settings.DEFAULT_BAR_TRANSPARENCY
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
@@ -720,12 +721,15 @@ class OverlayService : LifecycleService() {
         val bottom = rect.y + rect.height
         // 0 = 펼침, 1 = 아래로 숨음.
         val hidden = MutableStateFlow(0f)
+        val held = MutableStateFlow(false)
         val panel = addOverlayWindow(
             panelParams(rect),
         ) {
             MoaTabTheme {
                 val down by hidden.collectAsState()
+                val holding by held.collectAsState()
                 WebViewPanel(
+                    holdPage = holding,
                     modifier = Modifier.graphicsLayer { translationY = down * size.height },
                     url = webView.url,
                     display = OverlayDisplay.BOTTOM_SHEET,
@@ -743,6 +747,8 @@ class OverlayService : LifecycleService() {
         var grabber: OverlayWindow? = null
         var tab: OverlayWindow? = null
         var slide: Job? = null
+        // 크기를 끄는 동안은 손잡이를 감춰 두고 옮기지 않는다. 창 하나를 옮길 때마다 프레임이 늦어진다.
+        val grabberShade = MutableStateFlow(1f)
         val fold = FoldArm(panel)
 
         fun slideTo(target: Float, velocity: Float = 0f, onDone: () -> Unit = {}) {
@@ -786,6 +792,8 @@ class OverlayService : LifecycleService() {
                     slide?.cancel()
                     hidden.value = 0f
                     startRect = rect
+                    held.value = true
+                    grabberShade.value = 0f
                     fold.start()
                 }
 
@@ -798,12 +806,13 @@ class OverlayService : LifecycleService() {
                     val over = (wanted - maxTop).coerceAtLeast(0)
                     fold.update(over.toFloat())
                     hidden.value = fold.progress
-                    grabber?.update(grabberRect().let { it.copy(y = it.y + (rect.height * fold.progress).toInt()) })
                 }
 
                 override fun onEnd(rawX: Float) {
+                    held.value = false
                     if (!fold.release()) {
                         grabber?.update(grabberRect())
+                        grabberShade.value = 1f
                         slideTo(0f)
                         return
                     }
@@ -812,10 +821,16 @@ class OverlayService : LifecycleService() {
                         rect = startRect
                         panel.update(rect)
                         grabber?.update(grabberRect())
+                        grabberShade.value = 1f
                     }
                 }
             },
-        ) { MoaTabTheme { SheetGrabber(onFold = { foldSheet() }) } }
+        ) {
+            MoaTabTheme {
+                val alpha by grabberShade.collectAsState()
+                Box(Modifier.graphicsLayer { this.alpha = alpha }) { SheetGrabber(onFold = { foldSheet() }) }
+            }
+        }
         tab = addOverlayWindow(
             decorParams((SheetTabWidth.value * density).toInt(), (SheetTabHeight.value * density).toInt(), 0, 0),
             // 위로 밀어도 열린다.
@@ -875,6 +890,7 @@ class OverlayService : LifecycleService() {
         val maxH = (screenH - rect.y - gap).coerceAtLeast(minH)
         rect = rect.copy(height = rect.height.coerceIn(minH, maxH))
         val expanded = MutableStateFlow(true)
+        val held = MutableStateFlow(false)
         var panel: OverlayWindow? = null
         var handle: OverlayWindow? = null
         var resizer: ResizeWindow? = null
@@ -951,7 +967,9 @@ class OverlayService : LifecycleService() {
             MoaTabTheme {
                 val p by progress.collectAsState()
                 val right by side.collectAsState()
+                val holding by held.collectAsState()
                 WebViewPanel(
+                    holdPage = holding,
                     modifier = Modifier.graphicsLayer {
                         translationX = (if (right) 1f else -1f) * (1f - p) * size.width
                     },
@@ -1080,9 +1098,16 @@ class OverlayService : LifecycleService() {
             onStart = {
                 slide?.cancel()
                 start = rect
+                held.value = true
+                // 끄는 동안은 손잡이와 표시를 감춰 두고 옮기지 않는다. 창 하나를 옮길 때마다 프레임이 늦어진다.
+                handle.setVisible(false)
+                resizer?.fade?.invoke(0f)
                 fold.start()
             },
             onEnd = {
+                held.value = false
+                handle.update(handleRect(progress.value))
+                handle.setVisible(true)
                 if (fold.release()) {
                     // 옆으로 마저 숨긴다. 다 닫힌 뒤에 줄이기 전의 크기로 돌려 두어, 펼치면 그 크기로 열린다.
                     closedTop = start.y + (start.height - handleH) / 2
@@ -1090,10 +1115,12 @@ class OverlayService : LifecycleService() {
                         rect = start
                         panel?.update(rect)
                         resizer?.follow(rect)
+                        resizer?.fade?.invoke(1f)
                     }
-                } else if (progress.value < 1f) {
-                    setExpanded(true)
+                } else {
+                    if (progress.value < 1f) setExpanded(true)
                     resizer?.follow(rect)
+                    resizer?.fade?.invoke(1f)
                 }
             },
         ) { dx, dy ->
@@ -1108,9 +1135,6 @@ class OverlayService : LifecycleService() {
             val over = maxOf(minOf(minW, start.width) - wantedW, minOf(minH, start.height) - (start.height + dy), 0)
             fold.update(over.toFloat())
             progress.value = 1f - fold.progress
-            handle.update(handleRect(progress.value))
-            val pushed = (rect.width * fold.progress).toInt()
-            resizer?.follow(rect.copy(x = rect.x + if (onRight) pushed else -pushed))
         }
         resizer = resize
         setExpanded(!webView.folded)
@@ -1135,6 +1159,7 @@ class OverlayService : LifecycleService() {
         var resizer: ResizeWindow? = null
         // 접힌 정도(0..1).
         val morph = MutableStateFlow(0f)
+        val held = MutableStateFlow(false)
         val minW = (Sizes.floatingMinWidth.value * density).toInt()
         val minH = (Sizes.floatingMinHeight.value * density).toInt()
         window = addOverlayWindow(
@@ -1142,8 +1167,10 @@ class OverlayService : LifecycleService() {
         ) {
             MoaTabTheme {
                 val now by morph.collectAsState()
+                val holding by held.collectAsState()
                 PopupMorph(webView.url, progress = { now }) {
                 WebViewPanel(
+                    holdPage = holding,
                     url = webView.url,
                     display = OverlayDisplay.POPUP,
                     onOpenInBrowser = { openInBrowser(webView.url) },
@@ -1230,18 +1257,25 @@ class OverlayService : LifecycleService() {
                 motion?.cancel()
                 morph.value = 0f
                 start = current
+                held.value = true
+                // 끄는 동안은 표시를 감춰 두고 옮기지 않는다.
+                resizer?.fade?.invoke(0f)
                 fold.start()
             },
             onEnd = {
+                held.value = false
                 if (fold.release()) {
                     // 사라진 뒤에 줄이기 전의 크기로 돌려 두어, 펼치면 그 크기로 열린다.
                     foldPopup(velocity = fold.velocity) {
                         current = start
                         panel.update(current.within(area))
                         resizer?.follow(current.within(area))
+                        resizer?.fade?.invoke(1f)
                     }
                 } else {
-                    animateMorph(0f) { resizer?.follow(current.within(area)) }
+                    resizer?.follow(current.within(area))
+                    resizer?.fade?.invoke(1f)
+                    animateMorph(0f) {}
                 }
             },
         ) { dx, dy ->
@@ -1249,16 +1283,8 @@ class OverlayService : LifecycleService() {
             panel.update(current.within(area))
             // 최소 크기부터는 창이 손가락을 따라 아이콘으로 바뀐다.
             val over = maxOf(minOf(minW, start.width) - (start.width + dx), minOf(minH, start.height) - (start.height + dy), 0)
-            val shown = current.within(area)
             fold.update(over.toFloat())
-            val p = fold.progress
-            morph.value = p
-            resizer?.follow(
-                shown.copy(
-                    width = shown.width + ((iconSize - shown.width) * p).toInt(),
-                    height = shown.height + ((iconSize - shown.height) * p).toInt(),
-                ),
-            )
+            morph.value = fold.progress
         }
         resizer = resize
         // 아이콘은 끌어 옮기면 가까운 가장자리에 붙고, 아래 ✕ 에 놓으면 이 창만 닫힌다.
@@ -1302,7 +1328,12 @@ class OverlayService : LifecycleService() {
     }
 
     /** 창 밖 크기 조절 손잡이 창. [follow] 로 본체 창을 따라 옮긴다. */
-    private class ResizeWindow(val window: OverlayWindow, val follow: (WindowRect) -> Unit)
+    private class ResizeWindow(
+        val window: OverlayWindow,
+        val follow: (WindowRect) -> Unit,
+        /** 표시의 진하기(0..1). 끄는 중인 창은 감출 수 없어 투명하게만 한다. */
+        val fade: (Float) -> Unit,
+    )
 
     /**
      * [rect] 창의 아래 안쪽 모서리 바깥에 손잡이를 띄운다. [flip] 이면 왼쪽 아래(오른쪽 드로어).
@@ -1322,6 +1353,7 @@ class OverlayService : LifecycleService() {
         val corner = (RESIZE_CORNER_DP * density).toInt()
         val markOffset = MutableStateFlow(IntOffset.Zero)
         val flipped = MutableStateFlow(flip())
+        val shade = MutableStateFlow(1f)
 
         /** 손잡이 창의 자리를 구하고, 화면 안으로 당긴 만큼을 [markOffset] 에 둔다. */
         fun place(body: WindowRect): WindowRect {
@@ -1347,10 +1379,11 @@ class OverlayService : LifecycleService() {
             MoaTabTheme {
                 val offset by markOffset.collectAsState()
                 val left by flipped.collectAsState()
-                ResizeHandle(left, offset.x, offset.y)
+                val alpha by shade.collectAsState()
+                ResizeHandle(left, offset.x, offset.y, Modifier.graphicsLayer { this.alpha = alpha })
             }
         }
-        return ResizeWindow(window) { window.update(place(it)) }
+        return ResizeWindow(window, follow = { window.update(place(it)) }, fade = { shade.value = it })
     }
 
     /**
