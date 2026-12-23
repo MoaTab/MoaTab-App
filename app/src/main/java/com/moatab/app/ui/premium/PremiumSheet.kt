@@ -49,6 +49,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
 import com.moatab.app.billing.FREE_TASK_LIMIT
+import com.moatab.app.ui.home.QUICK_MAX
+import com.moatab.app.ui.taskcreate.MAX_WEBVIEWS
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Radii
 
@@ -176,6 +178,20 @@ private fun Offer(fromLimit: Boolean) {
         CompareRow(
             stringResource(R.string.premium_row_tasks),
             stringResource(R.string.premium_free_tasks, FREE_TASK_LIMIT),
+            stringResource(R.string.premium_unlimited),
+            line,
+        )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+        CompareRow(
+            stringResource(R.string.premium_row_quick),
+            stringResource(R.string.premium_free_tasks, QUICK_MAX),
+            stringResource(R.string.premium_unlimited),
+            line,
+        )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+        CompareRow(
+            stringResource(R.string.premium_row_webviews),
+            stringResource(R.string.premium_free_tasks, MAX_WEBVIEWS),
             stringResource(R.string.premium_unlimited),
             line,
         )

@@ -2,12 +2,13 @@ package com.moatab.app.ui.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moatab.app.billing.PremiumRepository
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.data.local.TaskGroupEntity
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.icon.TaskIconStore
-import com.moatab.app.ui.home.QUICK_MAX
+import com.moatab.app.ui.home.canAddQuick
 import com.moatab.app.ui.home.nextQuickSlot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,7 @@ data class TaskListUiState(
     /** 저장된 작업이 하나라도 있는지(필터와 무관). 빈 상태 문구를 고르는 데 쓴다. */
     val hasAnyTask: Boolean = false,
     /** 퀵 작업으로 쓰는 작업 수(전체 기준). 가득 찼으면 더 추가할 수 없다. */
-    val quickCount: Int = 0,
+    val quickFull: Boolean = false,
     /** 유형 탭에 보여 줄 작업 수(고른 탭과 무관). */
     val counts: Map<TaskFilter, Int> = emptyMap(),
 )
@@ -52,12 +53,13 @@ class TaskListViewModel @Inject constructor(
     private val repository: TaskRepository,
     private val iconStore: TaskIconStore,
     private val settings: SettingsRepository,
+    private val premiumRepository: PremiumRepository,
 ) : ViewModel() {
 
     private val filter = MutableStateFlow(TaskFilter.ALL)
 
     val uiState: StateFlow<TaskListUiState> =
-        combine(repository.observeTasks(), repository.observeGroups(), filter) { all, groups, selected ->
+        combine(repository.observeTasks(), repository.observeGroups(), filter, premiumRepository.premium) { all, groups, selected, premium ->
             val filtered = all.filter { selected.matches(it.task.type) }
             TaskListUiState(
                 filter = selected,
@@ -65,7 +67,7 @@ class TaskListViewModel @Inject constructor(
                 sections = buildSections(groups, filtered),
                 groups = groups,
                 hasAnyTask = all.isNotEmpty(),
-                quickCount = all.count { it.task.quickSlot != null },
+                quickFull = !canAddQuick(all.count { it.task.quickSlot != null }, premium),
                 counts = TaskFilter.entries.associateWith { f -> all.count { f.matches(it.task.type) } },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskListUiState())
@@ -88,7 +90,7 @@ class TaskListViewModel @Inject constructor(
                 repository.setQuickSlot(item.task.id, null)
             } else {
                 val used = repository.observeTasks().first().mapNotNull { it.task.quickSlot }
-                if (used.size >= QUICK_MAX) return@launch
+                if (!canAddQuick(used.size, premiumRepository.premium.first())) return@launch
                 repository.setQuickSlot(item.task.id, nextQuickSlot(used))
             }
         }

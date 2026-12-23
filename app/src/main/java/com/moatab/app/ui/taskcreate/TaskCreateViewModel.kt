@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.apps.InstalledAppsRepository
+import com.moatab.app.billing.PremiumRepository
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
@@ -33,6 +34,7 @@ class TaskCreateViewModel @Inject constructor(
     private val installedApps: InstalledAppsRepository,
     private val iconStore: TaskIconStore,
     private val settings: SettingsRepository,
+    premiumRepository: PremiumRepository,
 ) : ViewModel() {
 
     private val _apps = MutableStateFlow<List<InstalledApp>>(emptyList())
@@ -52,6 +54,10 @@ class TaskCreateViewModel @Inject constructor(
     private var original: TaskEntity? = null
     private var loadingId: Long? = null
 
+    init {
+        viewModelScope.launch { premiumRepository.premium.collect { value -> _draft.update { it.copy(premium = value) } } }
+    }
+
     /** 저장된 작업을 불러와 고치기 시작한다. 작업이 없으면 [onMissing]. */
     fun edit(taskId: Long, onMissing: () -> Unit) {
         if (loadingId == taskId) return
@@ -63,7 +69,7 @@ class TaskCreateViewModel @Inject constructor(
                 return@launch
             }
             original = item.task
-            _draft.value = item.toDraft()
+            _draft.value = item.toDraft().copy(premium = _draft.value.premium)
         }
     }
 

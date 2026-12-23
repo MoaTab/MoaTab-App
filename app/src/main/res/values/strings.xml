@@ -287,10 +287,13 @@
     <string name="premium_ads_yes">있음</string>
     <string name="premium_ads_no">없음</string>
     <string name="premium_web_ads">웹뷰로 여는 페이지의 광고는 그대로 나와요.</string>
-    <string name="premium_owned_body">작업 수 제한과 MoaTab 앱 안 광고가 없어요.</string>
+    <string name="premium_owned_body">작업, 퀵 작업, 웹뷰 개수 제한과 MoaTab 앱 안 광고가 없어요.</string>
     <string name="premium_loading">가격을 불러오는 중</string>
     <string name="premium_pending">결제 확인 중</string>
     <string name="premium_price_failed">가격을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</string>
     <string name="premium_nothing_to_restore">복원할 구매가 없어요</string>
     <string name="premium_create">작업 만들기</string>
+    <string name="premium_row_quick">퀵 작업</string>
+    <string name="premium_row_webviews">작업 하나의 웹뷰</string>
+    <string name="task_web_subtitle_premium">웹뷰를 원하는 만큼 추가하고 표시 방식을 골라요</string>
 </resources>

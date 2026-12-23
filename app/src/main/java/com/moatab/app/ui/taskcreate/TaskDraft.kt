@@ -66,6 +66,8 @@ fun TaskDraft.withSplitApp(slot: SplitSlot, app: InstalledApp): TaskDraft {
 
 /** 작업 만들기 마법사가 모으는 값. 마지막 단계에서 저장할 때만 DB 엔티티로 바꾼다. */
 data class TaskDraft(
+    /** 프리미엄이면 웹뷰 개수 제한이 없다. */
+    val premium: Boolean = false,
     val step: Int = 1,
     val type: TaskType? = null,
     val webViews: List<WebViewDraft> = emptyList(),
@@ -96,7 +98,7 @@ data class TaskDraft(
             return filled.isNotEmpty() && filled.all { normalizeUrl(it.url) != null }
         }
 
-    val canAddWebView: Boolean get() = webViews.size < MAX_WEBVIEWS
+    val canAddWebView: Boolean get() = premium || webViews.size < MAX_WEBVIEWS
 
     val canSave: Boolean get() = title.isNotBlank() && !saving
 

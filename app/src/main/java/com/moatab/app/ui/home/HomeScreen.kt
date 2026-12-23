@@ -596,7 +596,7 @@ private fun QuickSection(
     Column {
         SectionHeader(
             title = stringResource(R.string.home_quick_title),
-            count = "${quick.tasks.size}/$QUICK_MAX",
+            count = if (quick.premium) "${quick.tasks.size}" else "${quick.tasks.size}/$QUICK_MAX",
         )
         Spacer(Modifier.height(12.dp))
         QuickStrip(

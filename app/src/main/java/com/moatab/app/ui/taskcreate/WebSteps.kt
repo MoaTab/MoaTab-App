@@ -40,6 +40,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -193,7 +195,11 @@ internal fun WebSettingsStep(
         lastSize = views.size
     }
     Column(modifier = Modifier.fillMaxSize()) {
-        StepTitle(R.string.task_web_title, R.string.task_web_subtitle, bottom = 20.dp)
+        StepTitle(
+            R.string.task_web_title,
+            if (draft.premium) R.string.task_web_subtitle_premium else R.string.task_web_subtitle,
+            bottom = 20.dp,
+        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -916,7 +922,10 @@ internal fun WebPlacementStep(
                         .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp)
                         .height(44.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    ) {
                         views.forEachIndexed { index, view ->
                             WindowChip(
                                 label = view.label,

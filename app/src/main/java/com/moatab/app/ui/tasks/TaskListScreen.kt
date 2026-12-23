@@ -80,7 +80,6 @@ import com.moatab.app.data.local.TaskGroupEntity
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import com.moatab.app.data.local.TaskWithWebViews
-import com.moatab.app.ui.home.QUICK_MAX
 import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Spacing
 
@@ -247,7 +246,7 @@ fun TaskListScreen(
             groups = state.groups,
             selectedId = selectedId,
             anchor = selectedId?.let { moreBounds[it] } ?: Rect.Zero,
-            quickFull = state.quickCount >= QUICK_MAX,
+            quickFull = state.quickFull,
             onDismiss = { selectedId = null },
             onRun = onRun,
             onToggleQuick = onToggleQuick,
