@@ -1347,7 +1347,10 @@ class OverlayService : LifecycleService() {
     private fun decorParams(width: Int, height: Int, x: Int, y: Int) = overlayParams(
         WindowRect(x, y, width, height),
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-    )
+    ).apply {
+        // 본체는 직접 맞추고 다른 창은 그 자리에 두므로, 장식도 키보드에 밀리지 않는다.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) fitInsetsTypes = 0
+    }
 
     /** 웹뷰 하나의 창 묶음: 본체 패널과 곁에 붙는 장식(핸들·손잡이). */
     private class WebViewWindows(
@@ -1358,6 +1361,11 @@ class OverlayService : LifecycleService() {
         fun onTouched(action: () -> Unit) {
             panel.onTouched = action
             extras.forEach { it.onTouched = action }
+        }
+
+        init {
+            // 키보드에 맞춰 본체를 옮긴 동안은 따라가지 못하는 장식 창을 감춘다.
+            panel.fitKeyboard { lifted -> extras.forEach { it.setCovered(lifted) } }
         }
 
         /** 본체와 장식 창. 앞에 적은 것이 아래다. */

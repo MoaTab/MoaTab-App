@@ -1,5 +1,9 @@
 package com.moatab.app.overlay
 
+import android.view.inputmethod.InputMethodManager
+import android.view.WindowInsets
+import android.os.Build
+import android.webkit.WebView
 import android.widget.ImageView
 import android.os.Looper
 import android.os.Handler
@@ -24,17 +28,55 @@ internal class OverlayWindow(
     private val owner: OverlayViewOwner,
     private val params: WindowManager.LayoutParams,
 ) {
+    /** 키보드 때문에 옮기기 전의 (위쪽, 높이). 옮기지 않았으면 null. */
+    private var beforeKeyboard: Pair<Int, Int>? = null
+
+    /**
+     * 키보드가 가리는 만큼만 창을 줄여 키보드 위에 붙이고, 키보드가 내려가면 되돌린다.
+     * [onChanged] 는 옮기거나 되돌릴 때 부른다. Android 11 이상에서만 동작한다.
+     */
+    fun fitKeyboard(onChanged: (lifted: Boolean) -> Unit) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        // 시스템이 창을 밀지 않게 하고 직접 맞춘다.
+        params.fitInsetsTypes = 0
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        apply()
+        view.setOnApplyWindowInsetsListener { target, insets ->
+            val covered = insets.getInsets(WindowInsets.Type.ime()).bottom
+            val before = beforeKeyboard
+            if (!insets.isVisible(WindowInsets.Type.ime())) {
+                if (before != null) {
+                    beforeKeyboard = null
+                    params.y = before.first
+                    params.height = before.second
+                    apply()
+                    onChanged(false)
+                }
+            } else if (before == null && covered > 0 && target.hasWindowFocus()) {
+                // 글을 쓰는 창만 맞춘다. 다른 창은 그 자리에 두고 키보드 뒤에 남는다.
+                val at = IntArray(2)
+                target.getLocationOnScreen(at)
+                val areaTop = windowManager.currentWindowMetrics.windowInsets
+                    .getInsets(WindowInsets.Type.statusBars()).top
+                val (top, height) = keyboardFit(at[1], target.height, at[1] + target.height - covered, areaTop)
+                beforeKeyboard = params.y to params.height
+                params.y = top
+                params.height = height
+                apply()
+                onChanged(true)
+            }
+            target.onApplyWindowInsets(insets)
+        }
+    }
+
     /** 위치·크기를 바꾼다. */
     fun update(rect: WindowRect) {
+        beforeKeyboard = null
         params.x = rect.x
         params.y = rect.y
         params.width = rect.width
         params.height = rect.height
-        try {
-            windowManager.updateViewLayout(view, params)
-        } catch (_: IllegalArgumentException) {
-            // 이미 지워진 창이다.
-        }
+        apply()
     }
 
     /** 이 창을 만지고 손을 뗄 때마다 부른다. */
@@ -64,7 +106,15 @@ internal class OverlayWindow(
             val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(picture))
             val image = ImageView(view.context).apply { setImageBitmap(picture) }
-            windowManager.addView(image, WindowManager.LayoutParams().apply { copyFrom(params) })
+            // 임시 창은 포커스도 터치도 받지 않는다.
+            val passive = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            windowManager.addView(
+                image,
+                WindowManager.LayoutParams().apply {
+                    copyFrom(params)
+                    flags = flags or passive
+                },
+            )
             image
         }.getOrNull()
     }
@@ -75,6 +125,24 @@ internal class OverlayWindow(
             windowManager.addView(view, params)
         } catch (_: IllegalArgumentException) {
             // 이미 지워진 창이다.
+            return
+        }
+        view.postDelayed({ showKeyboardIfTyping() }, REFOCUS_MS)
+    }
+
+    /**
+     * 키보드는 맨 위의 창에만 뜬다. 뒤에 있던 창의 입력창을 누른 것이면 올라온 뒤에야 띄울 수 있다.
+     * 창을 옮겨 붙이며 끊긴 입력 연결은 포커스를 다시 줘서 잇는다.
+     */
+    private fun showKeyboardIfTyping() {
+        val web = view.findFocus() as? WebView ?: return
+        web.evaluateJavascript(EDITING_SCRIPT) { editing ->
+            if (editing != "true" || !view.hasWindowFocus()) return@evaluateJavascript
+            val keyboard = view.context.getSystemService(InputMethodManager::class.java)
+            web.clearFocus()
+            web.requestFocus()
+            keyboard.restartInput(web)
+            web.postDelayed({ keyboard.showSoftInput(web, 0) }, REFOCUS_MS)
         }
     }
 
@@ -114,8 +182,16 @@ internal class OverlayWindow(
         applyVisibility()
     }
 
+    /** 다른 이유로 잠깐 가린 창인지. [setVisible] 이 정한 값은 그대로 둔다. */
+    private var covered = false
+
+    fun setCovered(value: Boolean) {
+        covered = value
+        applyVisibility()
+    }
+
     private fun applyVisibility() {
-        val visible = shown && !allHidden
+        val visible = shown && !covered && !allHidden
         view.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
         params.flags = if (visible) {
             params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -170,6 +246,14 @@ internal class OverlayWindow(
 
         /** 창 하나가 처음 그려지기까지 넉넉한 시간. */
         private const val RAISE_DRAW_MS = 64L
+
+        /** 웹 페이지에서 글을 쓰는 칸에 커서가 있는지. */
+        private const val EDITING_SCRIPT = "(function(){var e=document.activeElement;return !!e&&" +
+            "(e.isContentEditable||e.tagName==='TEXTAREA'||(e.tagName==='INPUT'&&" +
+            "!/^(button|submit|checkbox|radio|range|file|image|reset|color)$/i.test(e.type)))})()"
+
+        /** 다시 붙인 창이 포커스를 받고 입력이 이어지기까지의 시간. */
+        private const val REFOCUS_MS = 250L
 
         fun track(window: OverlayWindow) {
             live += window
