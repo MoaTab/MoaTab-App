@@ -1,5 +1,8 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.overlay.FOLD_FLING_DP
+import com.moatab.app.overlay.FoldTracker
+import android.os.SystemClock
 import com.moatab.app.overlay.PopupIconSize
 import com.moatab.app.overlay.foldScale
 import com.moatab.app.overlay.foldAlpha
@@ -8,7 +11,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animate
@@ -17,12 +19,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import com.moatab.app.overlay.PopupIconMargin
 import com.moatab.app.overlay.PopupIcon
-import com.moatab.app.overlay.FoldHint
 import com.moatab.app.overlay.FOLD_REACH_DP
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.BiasAlignment
-import androidx.compose.foundation.layout.wrapContentSize
 import com.moatab.app.ui.theme.Sizes
 import androidx.compose.ui.unit.DpSize
 import android.annotation.SuppressLint
@@ -854,7 +854,6 @@ private fun PageButton(icon: Int, label: Int, enabled: Boolean, onClick: () -> U
 // ---- 3단계: 웹뷰 배치 ----
 
 private const val MIN_WINDOW = 0.22f
-private const val FOLD_ANIM_MS = 200
 
 /**
  * 웹 작업 3단계: 위 칩으로 웹뷰를 고르고, 화면을 본뜬 판 위에서 창을 끌어 옮기고 오른쪽 아래 모서리(시트는 위쪽 막대)를 끌어 키운다.
@@ -1036,16 +1035,16 @@ private fun PlacementCanvas(
         // 최소 크기 너머로 이만큼 더 끌면 숨기기 준비 상태가 된다(실행할 때와 같다).
         val reach = with(density) { FOLD_REACH_DP.dp.toPx() }
         val haptics = LocalHapticFeedback.current
-        var armed by remember { mutableStateOf(-1) }
+        val tracker = remember { FoldTracker() }
         var dragStart by remember { mutableStateOf(Placement(0f, 0f, 0f, 0f)) }
         var dragged by remember { mutableStateOf(Offset.Zero) }
         val scope = rememberCoroutineScope()
-        fun arm(index: Int, value: Boolean) {
-            val next = if (value) index else -1
-            if (next == armed) return
-            armed = next
-            if (value) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        fun follow(over: Float, atMs: Long) {
+            val was = tracker.over > reach
+            tracker.move(over, atMs)
+            if (!was && over > reach) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         }
+        val fling = with(density) { FOLD_FLING_DP.dp.toPx() }
         // 고른 창을 맨 위에 그린다. 순서를 바꾸면 웹뷰가 다시 만들어지므로 zIndex 로 올린다.
         views.forEachIndexed { index, view ->
           key(index) {
@@ -1060,25 +1059,30 @@ private fun PlacementCanvas(
             var morph by remember { mutableFloatStateOf(0f) }
             fun springBack() {
                 val from = over
-                scope.launch { animate(from, 0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { v, _ -> over = v } }
+                scope.launch { animate(from, 0f, animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) { v, _ -> over = v } }
             }
             val onRelease by rememberUpdatedState {
-                if (armed != index) {
+                if (!tracker.shouldFold(reach, fling, SystemClock.uptimeMillis())) {
                     springBack()
                 } else {
-                    armed = -1
                     val start = dragStart
                     val from = over
                     val width = start.width * canvasW
                     val height = start.height * canvasH
                     scope.launch {
-                        animate(0f, 1f, animationSpec = tween(FOLD_ANIM_MS)) { t, _ ->
+                        val distance = when (view.display) {
+                            OverlayDisplay.BOTTOM_SHEET -> height - from
+                            OverlayDisplay.DRAWER -> width - from
+                            OverlayDisplay.POPUP -> maxOf(width, height)
+                        }.coerceAtLeast(1f)
+                        val spec = spring<Float>(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.001f)
+                        animate(0f, 1f, initialVelocity = tracker.velocity / distance, animationSpec = spec) { t, _ ->
                             when (view.display) {
                                 OverlayDisplay.BOTTOM_SHEET -> over = from + (currentPlacement.height * canvasH - from) * t
                                 OverlayDisplay.DRAWER -> over = from + (currentPlacement.width * canvasW - from) * t
                                 OverlayDisplay.POPUP -> Unit
                             }
-                            morph = t
+                            morph = t.coerceIn(0f, 1f)
                         }
                         // 펼치면 줄이기 전의 크기로 돌아온다.
                         onChange(index, start)
@@ -1158,14 +1162,6 @@ private fun PlacementCanvas(
                         windowWidth = screenWidth * placement.width,
                     )
                 }
-                if (armed == index) {
-                    val hint = when (view.display) {
-                        OverlayDisplay.BOTTOM_SHEET -> R.string.overlay_fold_sheet
-                        OverlayDisplay.DRAWER -> R.string.overlay_fold_drawer
-                        OverlayDisplay.POPUP -> R.string.overlay_fold_popup
-                    }
-                    Box(Modifier.align(Alignment.Center).wrapContentSize(unbounded = true)) { FoldHint(stringResource(hint)) }
-                }
                 if (isSelected && view.display == OverlayDisplay.BOTTOM_SHEET) {
                     // 시트는 아래에 붙어 있어 위쪽 막대를 끌어 높이를 바꾼다. 끌 수 있는 영역은 막대보다 넓다.
                     Box(
@@ -1179,10 +1175,11 @@ private fun PlacementCanvas(
                                     onDragStart = {
                                         dragStart = currentPlacement
                                         dragged = Offset.Zero
+                                        tracker.reset()
+                                        tracker.move(0f, SystemClock.uptimeMillis())
                                     },
                                     onDragEnd = { onRelease() },
                                     onDragCancel = {
-                                        armed = -1
                                         springBack()
                                     },
                                 ) { change, drag ->
@@ -1194,7 +1191,7 @@ private fun PlacementCanvas(
                                     val ny = wanted.coerceIn(0f, top)
                                     onChange(index, dragStart.copy(y = ny, height = bottom - ny))
                                     over = ((wanted - top) * canvasH).coerceAtLeast(0f)
-                                    arm(index, over > reach)
+                                    follow(over, change.uptimeMillis)
                                 }
                             },
                     )
@@ -1215,10 +1212,11 @@ private fun PlacementCanvas(
                                     onDragStart = {
                                         dragStart = currentPlacement
                                         dragged = Offset.Zero
+                                        tracker.reset()
+                                        tracker.move(0f, SystemClock.uptimeMillis())
                                     },
                                     onDragEnd = { onRelease() },
                                     onDragCancel = {
-                                        armed = -1
                                         springBack()
                                     },
                                 ) { change, drag ->
@@ -1232,7 +1230,7 @@ private fun PlacementCanvas(
                                     val nh = wantedH.coerceIn(minHeight, 1f - p.y)
                                     onChange(index, p.copy(x = if (flip) right - nw else p.x, width = nw, height = nh))
                                     over = maxOf((MIN_WINDOW - wantedW) * canvasW, (minHeight - wantedH) * canvasH, 0f)
-                                    arm(index, over > reach)
+                                    follow(over, change.uptimeMillis)
                                 }
                             },
                     ) {
