@@ -1,5 +1,7 @@
 package com.moatab.app.split
 
+import android.content.pm.PackageManager
+import com.moatab.app.MainActivity
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Context
@@ -31,8 +33,21 @@ class SplitScreenService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        event?.packageName?.let { shownPackages.tryEmit(it.toString()) }
+        val shown = event?.packageName?.toString() ?: return
+        shownPackages.tryEmit(shown)
+        if (isAppScreen(shown, event.className?.toString())) {
+            lastApp = shown
+            appScreens.tryEmit(shown)
+        }
     }
+
+    /** 사용자가 '화면'으로 여기는 창인지. 키보드·시스템 창·우리 오버레이 창은 아니다. */
+    private fun isAppScreen(shown: String, className: String?): Boolean =
+        if (shown == packageName) {
+            className == MainActivity::class.java.name
+        } else {
+            shown == homePackage(this) || packageManager.getLaunchIntentForPackage(shown) != null
+        }
 
     override fun onInterrupt() = Unit
 
@@ -41,6 +56,17 @@ class SplitScreenService : AccessibilityService() {
         private var instance: SplitScreenService? = null
 
         private val shownPackages = MutableSharedFlow<String>(extraBufferCapacity = 16)
+
+        /** 앱이나 홈 화면이 앞에 뜰 때마다 그 패키지. */
+        val appScreens = MutableSharedFlow<String>(extraBufferCapacity = 16)
+
+        /** 마지막으로 앞에 있던 앱이나 홈. 서비스가 꺼져 있었으면 null. */
+        var lastApp: String? = null
+            private set
+
+        fun homePackage(context: Context): String? = context.packageManager
+            .resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
 
         /**
          * [launch] 로 연 [packageName] 의 창이 뜰 때까지 기다린다. 길어도 [timeoutMs] 까지만 기다리고,

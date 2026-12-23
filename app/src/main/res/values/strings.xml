@@ -116,13 +116,13 @@
     <string name="settings_quickbar_side">퀵 작업 바 위치</string>
     <string name="settings_quickbar_side_desc">오버레이 퀵 작업 바가 붙는 화면 가장자리예요.</string>
     <string name="split_service_label">MoaTab 화면 분할</string>
-    <string name="split_service_description">화면 분할 작업을 실행할 때 화면 분할을 켜고, 저장한 비율에 맞게 분할선을 끌어 옮겨요. 화면 내용은 읽지 않아요.</string>
+    <string name="split_service_description">화면 분할 작업을 실행할 때 화면 분할을 켜고, 저장한 비율에 맞게 분할선을 끌어 옮겨요. 띄운 분할이 끝났는지 알 수 있게 앞에 뜬 앱 이름만 확인하고, 화면 내용은 읽지 않아요.</string>
     <string name="settings_split_ratio_title">화면 분할 비율 적용</string>
     <string name="split_ratio_need_service">저장한 비율로 나누려면 설정의 “화면 분할 비율 적용”을 켜 주세요</string>
     <string name="settings_split_title">화면 분할 실행</string>
     <string name="split_guide_title">화면 분할을 켜 주세요</string>
     <string name="split_guide_done_title">화면 분할이 켜져 있어요</string>
-    <string name="split_guide_body">접근성의 “MoaTab 화면 분할”은 시스템의 화면 분할 기능을 대신 눌러 줘요. 화면 내용은 읽지 않아요.</string>
+    <string name="split_guide_body">접근성의 “MoaTab 화면 분할”은 시스템의 화면 분할 기능을 대신 눌러 줘요. 띄운 분할이 끝났는지 알 수 있게 앞에 뜬 앱 이름만 확인하고, 화면 내용은 읽지 않아요.</string>
     <string name="split_guide_step_open">아래의 “접근성 설정 열기”를 눌러요</string>
     <string name="split_guide_step_list_samsung">“설치된 앱”으로 들어가요</string>
     <string name="split_guide_step_list">“다운로드한 앱” 또는 “설치된 서비스”로 들어가요</string>

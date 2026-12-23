@@ -76,6 +76,12 @@ class OverlayService : LifecycleService() {
 
     private val quickTasks = MutableStateFlow<List<TaskWithWebViews>>(emptyList())
     private val runningTaskIds = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** 지금 띄워 둔 화면 분할 작업. 끝난 것을 알 수 있게 접근성 서비스가 켜져 있을 때만 표시한다. */
+    private val activeSplitId = MutableStateFlow<Long?>(null)
+
+    /** 분할을 띄우기 전에 보던 앱. 분할을 끄면 여기로 돌아간다. */
+    private var beforeSplit: String? = null
     private val collapsed = MutableStateFlow(false)
 
     /** 퀵 바의 목록이 넘쳐 안에서 넘길 수 있는지. */
@@ -118,6 +124,7 @@ class OverlayService : LifecycleService() {
                 // 지워진 작업이 실행 중으로 남지 않게 한다.
                 val existing = all.map { it.task.id }.toSet()
                 runningTaskIds.update { it.intersect(existing) }
+                activeSplitId.update { id -> id?.takeIf { it in existing } }
                 webViewWindows.keys.filter { it !in existing }.forEach(::closeTask)
             }
         }
@@ -173,6 +180,7 @@ class OverlayService : LifecycleService() {
             MoaTabTheme {
                 val tasks by quickTasks.collectAsState()
                 val running by runningTaskIds.collectAsState()
+                val split by activeSplitId.collectAsState()
                 val isCollapsed by collapsed.collectAsState()
                 val side by barSide.collectAsState()
                 val lift by barLift.collectAsState()
@@ -186,7 +194,7 @@ class OverlayService : LifecycleService() {
                     side = side,
                     lift = lift,
                     tasks = tasks,
-                    runningTaskIds = running,
+                    runningTaskIds = running + listOfNotNull(split),
                     collapsed = isCollapsed,
                     onScrollableChange = { barScrollable = it },
                     onToggleCollapsed = { collapsed.update { !it } },
@@ -352,11 +360,11 @@ class OverlayService : LifecycleService() {
 
     /**
      * 웹뷰 작업은 URL마다 오버레이 창을 띄우고, 이미 실행 중이면 창을 모두 닫는다.
-     * 화면 분할 작업은 누를 때마다 새로 실행한다([launchSplit]).
+     * 화면 분할 작업도 같아서, 띄워 둔 것을 다시 누르면 내린다([stopSplit]).
      */
     private fun onQuickTaskClick(item: TaskWithWebViews) {
         if (item.task.type == TaskType.SPLIT) {
-            launchSplit(item)
+            if (activeSplitId.value == item.task.id) stopSplit(item) else launchSplit(item)
             return
         }
         val id = item.task.id
@@ -369,7 +377,10 @@ class OverlayService : LifecycleService() {
     private fun runTask(taskId: Long) {
         lifecycleScope.launch {
             val item = taskRepository.observeTasks().first().firstOrNull { it.task.id == taskId } ?: return@launch
-            if (item.task.id !in runningTaskIds.value) onQuickTaskClick(item)
+            when {
+                item.task.type == TaskType.SPLIT -> launchSplit(item)
+                item.task.id !in runningTaskIds.value -> onQuickTaskClick(item)
+            }
         }
     }
 
@@ -393,6 +404,9 @@ class OverlayService : LifecycleService() {
             return
         }
         splitJob?.cancel()
+        // 분할에서 다른 분할로 바꾸면 처음 보던 앱을 그대로 둔다.
+        if (activeSplitId.value == null) beforeSplit = SplitScreenService.lastApp
+        activeSplitId.value = item.task.id.takeIf { SplitScreenService.isEnabled }
         splitJob = lifecycleScope.launch {
             val launched = if (SplitScreenService.isRequired) {
                 launchSplitWithToggle(top, bottom)
@@ -400,7 +414,36 @@ class OverlayService : LifecycleService() {
                 launchSplitAdjacent(top, bottom)
                 true
             }
-            if (launched) applySplitRatio(item.task.splitRatio)
+            if (!launched) {
+                activeSplitId.value = null
+                return@launch
+            }
+            applySplitRatio(item.task.splitRatio)
+            // 홈이나 다른 앱이 앞에 오면 분할은 끝난 것이다.
+            val pair = setOf(top.component?.packageName, bottom.component?.packageName)
+            SplitScreenService.appScreens.first { it !in pair }
+            activeSplitId.value = null
+        }
+    }
+
+    /**
+     * 띄워 둔 분할을 내리고 그 전에 보던 곳으로 돌아간다. 분할을 닫는 API 가 없어서,
+     * 홈으로 나가 두 앱을 내린 뒤 보던 앱을 다시 앞에 연다.
+     */
+    private fun stopSplit(item: TaskWithWebViews) {
+        splitJob?.cancel()
+        activeSplitId.value = null
+        val back = beforeSplit?.takeUnless {
+            it == SplitScreenService.homePackage(this) ||
+                it == item.task.splitTopPackage || it == item.task.splitBottomPackage
+        }
+        startActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        val intent = back?.let(::launchIntentFor) ?: return
+        splitJob = lifecycleScope.launch {
+            delay(SPLIT_HOME_DELAY_MS)
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
