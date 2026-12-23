@@ -200,6 +200,7 @@ fun HomeScreen(
                     onToggleQuick = { item ->
                         if (item.task.quickSlot != null) onRemoveQuickTask(item.task.id) else onPickQuickTask(item.task.id)
                     },
+                    quickFull = !quick.canAdd,
                 )
             }
         }
@@ -462,10 +463,10 @@ private fun QuickSection(quick: QuickState, onAddClick: () -> Unit) {
     Column {
         SectionHeader(
             title = stringResource(R.string.home_quick_title),
-            count = quick.tasks.size.toString(),
+            count = "${quick.tasks.size}/$QUICK_MAX",
         )
         Spacer(Modifier.height(12.dp))
-        QuickStrip(tasks = quick.tasks, onAddClick = onAddClick)
+        QuickStrip(tasks = quick.tasks, canAdd = quick.canAdd, onAddClick = onAddClick)
     }
 }
 
@@ -490,6 +491,7 @@ private fun SectionHeader(title: String, count: String) {
 @Composable
 private fun TaskListSection(
     tasks: List<TaskWithWebViews>,
+    quickFull: Boolean,
     onToggleQuick: (TaskWithWebViews) -> Unit,
 ) {
     Column {
@@ -513,6 +515,7 @@ private fun TaskListSection(
                                     if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
                                 ),
                                 icon = R.drawable.ic_glyph_star,
+                                enabled = isQuick || !quickFull,
                                 onClick = {
                                     menuOpen = false
                                     onToggleQuick(item)

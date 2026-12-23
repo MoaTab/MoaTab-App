@@ -143,6 +143,7 @@
     <string name="task_action_run">빠른 실행</string>
     <string name="task_action_quick_add">홈 퀵 작업 등록</string>
     <string name="task_action_quick_remove">홈 퀵 작업 해제</string>
+    <string name="task_action_quick_full">퀵 작업이 가득 찼어요</string>
     <string name="task_action_edit">작업 수정</string>
     <string name="task_edit_title">작업 수정</string>
     <string name="task_edit_save">저장</string>

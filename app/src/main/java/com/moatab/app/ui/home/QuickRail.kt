@@ -66,11 +66,12 @@ private val QuickLabelStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, li
 @Composable
 internal fun QuickStrip(
     tasks: List<TaskWithWebViews>,
+    canAdd: Boolean,
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // '추가'는 늘 맨 오른쪽 칸이라, 몇 개를 담았든 넘겨서 더할 수 있다.
-    val entries = tasks.map<TaskWithWebViews, QuickEntry> { QuickEntry.Item(it) } + QuickEntry.Add
+    val entries = tasks.map<TaskWithWebViews, QuickEntry> { QuickEntry.Item(it) } +
+        if (canAdd) listOf(QuickEntry.Add) else emptyList()
     val listState = rememberLazyListState()
     LazyRow(
         state = listState,
