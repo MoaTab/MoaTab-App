@@ -521,10 +521,27 @@ class OverlayService : LifecycleService() {
         }
         val windows = mutableMapOf<Long, WebViewWindows>()
         webViewWindows[item.task.id] = windows
-        item.webViews.sortedBy { it.position }.forEach { webView ->
-            windows[webView.id] = showWebViewWindow(item.task.id, webView)
+        // 만들 때 앞에 둔 창이 가장 나중에 떠서 위에 온다.
+        item.webViews.sortedWith(compareBy({ it.layer }, { it.position })).forEach { webView ->
+            val window = showWebViewWindow(item.task.id, webView)
+            windows[webView.id] = window
+            window.onTouched { bringForward(item.task.id, webView.id) }
+            frontWebViewId = webView.id
         }
         // 켜진 버튼을 다시 눌러 끌 수 있게 퀵 바는 새로 뜬 창에 가리지 않는다.
+        quickBar?.raise()
+    }
+
+    /** 가장 앞에 있는 웹 창. */
+    private var frontWebViewId: Long? = null
+
+    /** 만진 웹 창을 다른 웹 창들 앞으로 올린다. 퀵 바는 늘 그 위에 둔다. */
+    private fun bringForward(taskId: Long, webViewId: Long) {
+        val windows = webViewWindows[taskId] ?: return
+        val window = windows[webViewId] ?: return
+        if (windows.size < 2 || frontWebViewId == webViewId) return
+        frontWebViewId = webViewId
+        window.raise()
         quickBar?.raise()
     }
 
@@ -1335,6 +1352,16 @@ class OverlayService : LifecycleService() {
         private val extras: List<OverlayWindow>,
         private val onRemove: () -> Unit = {},
     ) {
+        fun onTouched(action: () -> Unit) {
+            panel.onTouched = action
+            extras.forEach { it.onTouched = action }
+        }
+
+        fun raise() {
+            panel.raise()
+            extras.forEach { it.raise() }
+        }
+
         fun remove() {
             onRemove()
             panel.remove()

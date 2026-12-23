@@ -125,6 +125,8 @@ data class WebViewDraft(
     val placement: Placement? = null,
     /** 3단계에서 최소 크기 너머로 줄여 숨겨 둔 창. */
     val folded: Boolean = false,
+    /** 창끼리 겹칠 때의 앞뒤. 클수록 앞. */
+    val layer: Int = 0,
 ) {
     /** 목록·칩에 보일 이름. */
     val label: String
@@ -137,6 +139,16 @@ data class WebViewDraft(
         const val MAX_SIZE = 0.9f
         const val DEFAULT_SIZE = 0.6f
     }
+}
+
+/** 가장 앞에 있는 창의 자리. 앞뒤 값이 같으면 뒤에 있는 것이 앞이다. 비었으면 0. */
+fun List<WebViewDraft>.frontIndex(): Int = indices.reversed().maxByOrNull { this[it].layer } ?: 0
+
+/** [index] 창을 가장 앞으로 올린 목록. */
+fun List<WebViewDraft>.broughtToFront(index: Int): List<WebViewDraft> {
+    if (index !in indices || index == frontIndex()) return this
+    val top = this[frontIndex()].layer + 1
+    return mapIndexed { i, view -> if (i == index) view.copy(layer = top) else view }
 }
 
 /** 화면 비율(0..1)로 나타낸 오버레이 창의 위치와 크기. */
@@ -242,6 +254,7 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
                 height = placement.height,
                 position = index,
                 folded = draft.folded,
+                layer = draft.layer,
             )
         }
     return task to views
@@ -260,6 +273,7 @@ fun TaskWithWebViews.toDraft(): TaskDraft = TaskDraft(
             size = longSide.coerceIn(WebViewDraft.MIN_SIZE, WebViewDraft.MAX_SIZE),
             placement = Placement(view.x, view.y, view.width, view.height),
             folded = view.folded,
+            layer = view.layer,
         )
     },
     title = task.title,

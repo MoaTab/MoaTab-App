@@ -144,6 +144,9 @@ class TaskCreateViewModel @Inject constructor(
 
     fun resetPlacement(index: Int) = updateWebView(index) { it.copy(placement = null, folded = false) }
 
+    /** 3단계: 고른 창을 앞으로. 실행할 때도 이 순서로 뜬다. */
+    fun bringToFront(index: Int) = _draft.update { it.copy(webViews = it.webViews.broughtToFront(index)) }
+
     fun setFolded(index: Int, folded: Boolean) = updateWebView(index) { it.copy(folded = folded) }
 
     fun nextStep() = _draft.update { it.copy(step = (it.step + 1).coerceAtMost(LAST_STEP)) }

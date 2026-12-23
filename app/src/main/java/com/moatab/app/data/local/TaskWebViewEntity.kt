@@ -34,6 +34,9 @@ data class TaskWebViewEntity(
     /** 만들 때 숨겨 둔 창인지. 실행하면 숨은 채로(팝업은 아이콘으로) 열린다. */
     @ColumnInfo(defaultValue = "0")
     val folded: Boolean = false,
+    /** 창끼리 겹칠 때의 앞뒤. 클수록 앞이고, 같으면 [position] 이 뒤인 창이 앞이다. */
+    @ColumnInfo(defaultValue = "0")
+    val layer: Int = 0,
 )
 
 /** 오버레이 표시 형태. */

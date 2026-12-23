@@ -1,5 +1,9 @@
 package com.moatab.app.overlay
 
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import android.widget.FrameLayout
 import android.view.HapticFeedbackConstants
 import android.content.Context
 import android.annotation.SuppressLint
@@ -29,7 +33,10 @@ internal class OverlayWindow(
         }
     }
 
-    /** 같은 종류의 다른 창들보다 위로 올린다. */
+    /** 이 창을 만지고 손을 뗄 때마다 부른다. */
+    var onTouched: (() -> Unit)? = null
+
+    /** 같은 종류의 다른 창들보다 위로 올린다. 창을 다시 붙이지만 안의 화면(웹 페이지)은 그대로다. */
     fun raise() {
         try {
             windowManager.removeViewImmediate(view)
@@ -120,6 +127,7 @@ internal class OverlayWindow(
  * [windowDrag] 를 주면 안의 버튼을 누를 수 있으면서 창을 끌 수도 있다.
  */
 @SuppressLint("ClickableViewAccessibility")
+@OptIn(InternalComposeUiApi::class)
 internal fun Context.addOverlayWindow(
     params: WindowManager.LayoutParams,
     onVerticalDrag: ((dy: Int) -> Unit)? = null,
@@ -129,15 +137,35 @@ internal fun Context.addOverlayWindow(
     val windowManager = getSystemService(WindowManager::class.java)
     val owner = OverlayViewOwner()
     val content = ComposeView(this).apply {
+        // 순서를 바꾸느라 잠시 떼어도 화면(웹 페이지)을 버리지 않는다. 아래의 재구성기와 함께여야 한다.
+        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent(body)
         if (onVerticalDrag != null) setOnTouchListener(VerticalDragListener(onVerticalDrag))
     }
-    val view = if (windowDrag != null) DraggableFrame(this, windowDrag).apply { addView(content) } else content
+    val inner = if (windowDrag != null) DraggableFrame(this, windowDrag).apply { addView(content) } else content
+    var window: OverlayWindow? = null
+    val view = TouchReportFrame(this) { window?.onTouched?.invoke() }.apply { addView(inner) }
     // 창의 맨 위 뷰에 달아야 Compose가 소유자를 찾는다.
     owner.attachTo(view)
+    // 기본 재구성기는 창이 떨어지면 멈춰 화면을 새로 만든다(웹 페이지를 다시 읽는다). 창을 지울 때까지 사는 것을 쓴다.
+    content.setParentCompositionContext(view.createLifecycleAwareWindowRecomposer(lifecycle = owner.lifecycle))
     owner.resume()
     windowManager.addView(view, params)
-    return OverlayWindow(windowManager, view, owner, params).also(OverlayWindow::track)
+    return OverlayWindow(windowManager, view, owner, params).also {
+        window = it
+        OverlayWindow.track(it)
+    }
+}
+
+/** 창 안에서 손을 뗀 것을 알려 준다. 터치는 그대로 안으로 보낸다. */
+@SuppressLint("ViewConstructor")
+private class TouchReportFrame(context: Context, private val onRelease: () -> Unit) : FrameLayout(context) {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val handled = super.dispatchTouchEvent(event)
+        // 누르는 중에 창을 옮겨 붙이면 그 터치가 끊기므로 손을 뗀 다음에 알린다.
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) post { onRelease() }
+        return handled
+    }
 }
 
 /** 손가락의 화면 좌표로 위아래 이동량을 알려 준다. */

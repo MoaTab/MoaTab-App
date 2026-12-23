@@ -865,13 +865,14 @@ internal fun WebPlacementStep(
     onPlacementChange: (Int, Placement) -> Unit,
     onReset: (Int) -> Unit,
     onFoldChange: (Int, Boolean) -> Unit,
+    onBringToFront: (Int) -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     header: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val views = draft.webViews
-    var selected by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableIntStateOf(views.frontIndex()) }
     val current = selected.coerceIn(0, (views.size - 1).coerceAtLeast(0))
     // 창을 만지는 동안과 창에 초점이 있는 동안에는 상하단 바를 치운다.
     // 창을 한 번 누르면 초점이 생기고(바에 가려 있던 손잡이를 잡을 수 있다), 빈 곳을 누르거나 뒤로 가면 풀린다.
@@ -889,7 +890,10 @@ internal fun WebPlacementStep(
         PlacementCanvas(
             views = views,
             selected = current,
-            onSelect = { selected = it },
+            onSelect = {
+                selected = it
+                onBringToFront(it)
+            },
             onPlacementChange = onPlacementChange,
             onFoldChange = onFoldChange,
             onTouchingChange = { touching = it },
@@ -917,7 +921,10 @@ internal fun WebPlacementStep(
                             WindowChip(
                                 label = view.label,
                                 selected = index == current,
-                                onClick = { selected = index },
+                                onClick = {
+                                    selected = index
+                                    onBringToFront(index)
+                                },
                             )
                         }
                     }
@@ -1100,7 +1107,7 @@ private fun PlacementCanvas(
                 )
             } else Box(
                 modifier = Modifier
-                    .zIndex(if (isSelected) 1f else 0f)
+                    .zIndex(view.layer.toFloat())
                     .offset { IntOffset((placement.x * canvasW).roundToInt(), (placement.y * canvasH).roundToInt()) }
                     .size(
                         width = with(density) { (placement.width * canvasW).toDp() },
