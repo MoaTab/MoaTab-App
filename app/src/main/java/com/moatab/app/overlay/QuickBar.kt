@@ -117,15 +117,17 @@ private fun ExpandedBar(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp - RailRing),
+            modifier = Modifier.padding(top = 12.dp - RailRing, bottom = 4.dp),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .heightIn(max = maxListHeight)
-                    .verticalScroll(scroll),
+                    .verticalScroll(scroll)
+                    // 넘기는 목록은 경계 밖을 자르므로, 실행 중 링이 나갈 자리를 안에 둔다.
+                    .padding(vertical = RailRing),
             ) {
                 tasks.forEach { item ->
                     QuickBarItem(
@@ -154,6 +156,9 @@ private fun ExpandedBar(
     }
 }
 
+/** 실행 중 링의 두께. 아이콘 원 바깥으로 이만큼 나간다. */
+private val RailRing = 2.dp
+
 @Composable
 private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -> Unit) {
     val tint = if (running) OverlayColors.railActive else OverlayColors.onGlass
@@ -171,7 +176,7 @@ private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -
                 .drawBehind {
                     // 실행 중 링: 44dp 원 바깥으로 2dp.
                     if (running) {
-                        val w = 2.dp.toPx()
+                        val w = RailRing.toPx()
                         drawCircle(OverlayColors.railActive, radius = size.minDimension / 2 + w / 2, style = Stroke(w))
                     }
                 }
