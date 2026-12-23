@@ -1,5 +1,11 @@
 package com.moatab.app.overlay
 
+import android.widget.ImageView
+import android.os.Looper
+import android.os.Handler
+import android.graphics.Rect
+import android.graphics.Canvas
+import android.graphics.Bitmap
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import android.widget.FrameLayout
 import android.view.HapticFeedbackConstants
@@ -34,11 +40,47 @@ internal class OverlayWindow(
     /** 이 창을 만지고 손을 뗄 때마다 부른다. */
     var onTouched: (() -> Unit)? = null
 
-    /** 같은 종류의 다른 창들보다 위로 올린다. 창을 다시 붙이지만 안의 화면(웹 페이지)은 그대로다. */
-    fun raise() {
+    /** 화면에서 차지하는 자리. 감춰져 있으면 null. */
+    private fun bounds(): Rect? {
+        if (view.visibility != View.VISIBLE || !view.isAttachedToWindow || view.width == 0 || view.height == 0) return null
+        val at = IntArray(2)
+        view.getLocationOnScreen(at)
+        return Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+    }
+
+    /** 두 창이 화면에서 겹치는지. */
+    fun overlaps(other: OverlayWindow): Boolean {
+        val mine = bounds() ?: return false
+        return other.bounds()?.let { Rect.intersects(mine, it) } ?: false
+    }
+
+    /**
+     * 지금 모습을 그대로 담은 임시 창을 맨 위에 띄운다. 창을 옮겨 붙이는 동안 빈 곳이 비치지 않게 메운다.
+     * 그릴 수 없으면 null.
+     */
+    private fun ghost(): View? {
+        if (bounds() == null) return null
+        return runCatching {
+            val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(picture))
+            val image = ImageView(view.context).apply { setImageBitmap(picture) }
+            windowManager.addView(image, WindowManager.LayoutParams().apply { copyFrom(params) })
+            image
+        }.getOrNull()
+    }
+
+    private fun reattach() {
         try {
             windowManager.removeViewImmediate(view)
             windowManager.addView(view, params)
+        } catch (_: IllegalArgumentException) {
+            // 이미 지워진 창이다.
+        }
+    }
+
+    private fun removeGhost(ghost: View) {
+        try {
+            windowManager.removeViewImmediate(ghost)
         } catch (_: IllegalArgumentException) {
             // 이미 지워진 창이다.
         }
@@ -111,6 +153,23 @@ internal class OverlayWindow(
             allHidden = hidden
             live.forEach { it.applyVisibility() }
         }
+
+        /**
+         * [windows] 를 적힌 순서대로 다른 창들 위로 올린다(뒤에 적은 것이 더 위). 창을 다시 붙이지만 안의 화면(웹 페이지)은 그대로다.
+         * 깜빡이지 않게 옮기는 동안은 같은 그림의 임시 창이 자리를 지킨다.
+         */
+        fun raise(windows: List<OverlayWindow>) {
+            val ghosts = windows.mapNotNull { window -> window.ghost()?.let { window to it } }
+            val main = Handler(Looper.getMainLooper())
+            // 임시 창이 화면에 그려진 뒤에 옮기고, 옮긴 창이 그려진 뒤에 임시 창을 지운다.
+            main.postDelayed({
+                windows.filter { it in live }.forEach { it.reattach() }
+                main.postDelayed({ ghosts.forEach { (window, ghost) -> window.removeGhost(ghost) } }, RAISE_DRAW_MS)
+            }, RAISE_DRAW_MS)
+        }
+
+        /** 창 하나가 처음 그려지기까지 넉넉한 시간. */
+        private const val RAISE_DRAW_MS = 64L
 
         fun track(window: OverlayWindow) {
             live += window

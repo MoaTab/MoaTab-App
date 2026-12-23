@@ -529,7 +529,7 @@ class OverlayService : LifecycleService() {
             frontWebViewId = webView.id
         }
         // 켜진 버튼을 다시 눌러 끌 수 있게 퀵 바는 새로 뜬 창에 가리지 않는다.
-        quickBar?.raise()
+        OverlayWindow.raise(listOfNotNull(quickBar))
     }
 
     /** 가장 앞에 있는 웹 창. */
@@ -540,9 +540,12 @@ class OverlayService : LifecycleService() {
         val windows = webViewWindows[taskId] ?: return
         val window = windows[webViewId] ?: return
         if (windows.size < 2 || frontWebViewId == webViewId) return
+        // 가리는 창이 없으면 옮길 것도 없다.
+        if (windows.none { (id, other) -> id != webViewId && window.overlaps(other) }) return
         frontWebViewId = webViewId
-        window.raise()
-        quickBar?.raise()
+        // 퀵 바는 올린 창과 겹칠 때만 다시 올리면 된다.
+        val bar = quickBar?.takeIf(window::overlaps)
+        OverlayWindow.raise(window.all + listOfNotNull(bar))
     }
 
     private fun closeTask(taskId: Long) {
@@ -1357,10 +1360,12 @@ class OverlayService : LifecycleService() {
             extras.forEach { it.onTouched = action }
         }
 
-        fun raise() {
-            panel.raise()
-            extras.forEach { it.raise() }
-        }
+        /** 본체와 장식 창. 앞에 적은 것이 아래다. */
+        val all: List<OverlayWindow> get() = listOf(panel) + extras
+
+        fun overlaps(window: OverlayWindow): Boolean = all.any { it.overlaps(window) }
+
+        fun overlaps(other: WebViewWindows): Boolean = other.all.any(::overlaps)
 
         fun remove() {
             onRemove()
