@@ -167,9 +167,9 @@ class WebViewDraftTest {
     }
 
     @org.junit.Test
-    fun canAddWebView_stopsAtThree() {
-        val three = TaskDraft(webViews = List(3) { WebViewDraft(url = "example.com") })
-        org.junit.Assert.assertFalse(three.canAddWebView)
+    fun canAddWebView_stopsAtTwo() {
+        val two = TaskDraft(webViews = List(2) { WebViewDraft(url = "example.com") })
+        org.junit.Assert.assertFalse(two.canAddWebView)
         org.junit.Assert.assertTrue(TaskDraft().canAddWebView)
     }
 

@@ -6,7 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** 웹뷰 작업의 URL 하나 = 오버레이 창 하나. 작업당 최대 3개. */
+/** 웹뷰 작업의 URL 하나 = 오버레이 창 하나. 작업당 최대 2개. */
 @Entity(
     tableName = "task_webviews",
     foreignKeys = [

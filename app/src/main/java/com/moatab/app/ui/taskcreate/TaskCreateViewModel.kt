@@ -107,7 +107,7 @@ class TaskCreateViewModel @Inject constructor(
     }
 
     // 2단계: 웹뷰 목록
-    /** '웹뷰 추가': 웹 화면을 고르는 브라우저를 연다. 3개가 차 있으면 열지 않는다. */
+    /** '웹뷰 추가': 웹 화면을 고르는 브라우저를 연다. 2개가 차 있으면 열지 않는다. */
     fun openWebPicker() = _draft.update { if (it.canAddWebView) it.copy(pickingWeb = true) else it }
 
     fun closeWebPicker() = _draft.update { it.copy(pickingWeb = false) }

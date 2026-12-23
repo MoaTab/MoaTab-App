@@ -12,7 +12,7 @@ import java.net.URI
 import java.net.URLEncoder
 
 /** 웹뷰 작업 하나에 넣을 수 있는 URL(= 오버레이 창) 수. */
-const val MAX_WEBVIEWS = 3
+const val MAX_WEBVIEWS = 2
 
 const val TITLE_MAX_LENGTH = 20
 

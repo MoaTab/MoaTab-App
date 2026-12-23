@@ -197,7 +197,7 @@
     <string name="task_create_type_split_body">타사 앱 2개를 화면 분할로 동시에 실행해요</string>
     <string name="task_create_coming_soon">곧 만들 거예요</string>
     <string name="task_create_url_title">웹 주소를 넣어 주세요</string>
-    <string name="task_create_url_subtitle">주소마다 오버레이 창이 하나씩 떠요. 최대 3개까지 넣을 수 있어요.</string>
+    <string name="task_create_url_subtitle">주소마다 오버레이 창이 하나씩 떠요. 최대 2개까지 넣을 수 있어요.</string>
     <string name="task_create_url_label">웹 주소 %1$d</string>
     <string name="task_create_url_placeholder">m.youtube.com/shorts</string>
     <string name="task_create_url_invalid">올바른 주소가 아니에요</string>
@@ -252,7 +252,7 @@
     <string name="overlay_quickbar_collapse">퀵 작업 바 접기</string>
     <string name="overlay_quickbar_expand">퀵 작업 바 펼치기</string>
     <string name="task_web_title">웹 화면을 설정해요</string>
-    <string name="task_web_subtitle">웹뷰를 최대 3개까지 추가하고 표시 방식을 골라요</string>
+    <string name="task_web_subtitle">웹뷰를 최대 2개까지 추가하고 표시 방식을 골라요</string>
     <string name="task_web_label">웹뷰</string>
     <string name="task_web_label_count">웹뷰 %1$d/%2$d</string>
     <string name="task_web_add">웹뷰 추가</string>
