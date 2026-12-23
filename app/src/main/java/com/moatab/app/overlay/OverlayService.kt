@@ -209,7 +209,7 @@ class OverlayService : LifecycleService() {
     private var removeTarget: OverlayWindow? = null
     private val removeArmed = MutableStateFlow(false)
 
-    private fun showRemoveTarget() {
+    private fun showRemoveTarget(label: Int = R.string.overlay_remove) {
         removeArmed.value = false
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -224,7 +224,7 @@ class OverlayService : LifecycleService() {
         removeTarget = addOverlayWindow(params) {
             MoaTabTheme {
                 val armed by removeArmed.collectAsState()
-                RemoveTarget(armed)
+                RemoveTarget(armed, label)
             }
         }
     }
@@ -242,6 +242,14 @@ class OverlayService : LifecycleService() {
             settings.setOverlayEnabled(false)
             stopSelf()
         }
+    }
+
+    private fun overRemoveTarget(rawX: Float, rawY: Float): Boolean {
+        val area = screenAndUsableArea().second
+        val density = resources.displayMetrics.density
+        val centerX = area.x + area.width / 2f
+        val centerY = area.y + area.height - (REMOVE_MARGIN_DP + REMOVE_WINDOW_DP / 2f) * density
+        return hypot(rawX - centerX, rawY - centerY) <= REMOVE_REACH_DP * density
     }
 
     private val quickBarDrag = object : WindowDragListener {
@@ -264,11 +272,7 @@ class OverlayService : LifecycleService() {
         override fun canStart(dx: Float, dy: Float) = !barScrollable || abs(dx) > abs(dy)
 
         override fun onPointer(rawX: Float, rawY: Float) {
-            val (_, area) = screenAndUsableArea()
-            val density = resources.displayMetrics.density
-            val centerX = area.x + area.width / 2f
-            val centerY = area.y + area.height - (REMOVE_MARGIN_DP + REMOVE_WINDOW_DP / 2f) * density
-            val armed = hypot(rawX - centerX, rawY - centerY) <= REMOVE_REACH_DP * density
+            val armed = overRemoveTarget(rawX, rawY)
             if (armed != removeArmed.value) {
                 removeArmed.value = armed
                 if (armed) quickBar?.tick()
@@ -744,6 +748,14 @@ class OverlayService : LifecycleService() {
             },
         ) { MoaTabTheme { SheetTab(onExpand = ::unfoldSheet) } }
         tab.setVisible(false)
+        if (webView.folded) {
+            hidden.value = 1f
+            panel.setVisible(false)
+            grabber.setVisible(false)
+            tab.setVisible(true)
+            sheetTabs += tab
+            placeSheetTabs()
+        }
         return WebViewWindows(panel, listOf(grabber, tab)) {
             slide?.cancel()
             fold.hide()
@@ -1006,10 +1018,14 @@ class OverlayService : LifecycleService() {
             resizer?.follow(rect)
             val reach = FOLD_REACH_DP * density
             val wantedW = start.width + if (onRight) -dx else dx
-            fold.update(wantedW < minW - reach || start.height + dy < minH - reach, rect)
+            // 저장한 창이 이미 최소보다 작을 수 있어 시작 크기에서도 잰다.
+            fold.update(
+                wantedW < minOf(minW, start.width) - reach || start.height + dy < minOf(minH, start.height) - reach,
+                rect,
+            )
         }
         resizer = resize
-        setExpanded(true)
+        setExpanded(!webView.folded)
         return WebViewWindows(panel, listOf(handle, resize.window)) { fold.hide() }
     }
 
@@ -1051,19 +1067,96 @@ class OverlayService : LifecycleService() {
         }
         val screen = screenAndUsableArea().first
         var start = current
+        val panel = requireNotNull(window)
+        val fold = FoldArm(panel, R.string.overlay_fold_popup)
+        val iconSize = (PopupIconSize.value * density).toInt()
+        val margin = (PopupIconMargin.value * density).toInt()
+        var icon: OverlayWindow? = null
+        var at = WindowRect(0, 0, iconSize, iconSize)
+
+        fun iconX(centerX: Int) =
+            if (centerX < screen.width / 2) area.x + margin else area.x + area.width - iconSize - margin
+
+        fun foldPopup() {
+            val handle = icon ?: return
+            panel.setVisible(false)
+            resizer?.window?.setVisible(false)
+            val shown = current.within(area)
+            at = at.copy(
+                x = iconX(shown.x + shown.width / 2),
+                y = (shown.y + (shown.height - iconSize) / 2).coerceIn(area.y, area.y + area.height - iconSize),
+            )
+            handle.update(at)
+            handle.setVisible(true)
+        }
+
+        fun unfoldPopup() {
+            icon?.setVisible(false)
+            panel.setVisible(true)
+            resizer?.window?.setVisible(true)
+        }
+
         val resize = addResizeWindow(
             flip = { false },
             rect = current.within(area),
             screenW = screen.width,
             screenH = screen.height,
             onStart = { start = current },
+            onEnd = {
+                if (fold.release()) {
+                    current = start
+                    panel.update(current.within(area))
+                    resizer?.follow(current.within(area))
+                    foldPopup()
+                }
+            },
         ) { dx, dy ->
             current = resized(start, dx, dy, minW, minH, roomW, roomH)
-            window?.update(current.within(area))
+            panel.update(current.within(area))
             resizer?.follow(current.within(area))
+            val reach = FOLD_REACH_DP * density
+            fold.update(
+                start.width + dx < minOf(minW, start.width) - reach || start.height + dy < minOf(minH, start.height) - reach,
+                current.within(area),
+            )
         }
         resizer = resize
-        return WebViewWindows(requireNotNull(window), listOf(resize.window))
+        // 아이콘은 끌어 옮기면 가까운 가장자리에 붙고, 아래 ✕ 에 놓으면 이 창만 닫힌다.
+        icon = addOverlayWindow(
+            decorParams(iconSize, iconSize, 0, 0),
+            windowDrag = object : WindowDragListener {
+                private var from = at
+
+                override fun onStart() {
+                    from = at
+                    showRemoveTarget(R.string.overlay_remove_webview)
+                }
+
+                override fun onPointer(rawX: Float, rawY: Float) {
+                    val armed = overRemoveTarget(rawX, rawY)
+                    if (armed != removeArmed.value) {
+                        removeArmed.value = armed
+                        if (armed) icon?.tick()
+                    }
+                }
+
+                override fun onDrag(dx: Int, dy: Int) {
+                    at = at.copy(x = from.x + dx, y = (from.y + dy).coerceIn(area.y, area.y + area.height - iconSize))
+                    icon?.update(at)
+                }
+
+                override fun onEnd(rawX: Float) {
+                    val close = removeArmed.value
+                    hideRemoveTarget()
+                    if (close) return closeWebView(taskId, webView.id)
+                    at = at.copy(x = iconX(rawX.toInt()))
+                    icon?.update(at)
+                }
+            },
+        ) { MoaTabTheme { PopupIcon(webView.url, onClick = ::unfoldPopup) } }
+        icon.setVisible(false)
+        if (webView.folded) foldPopup()
+        return WebViewWindows(panel, listOf(resize.window, icon)) { fold.hide() }
     }
 
     /** 창 밖 크기 조절 손잡이 창. [follow] 로 본체 창을 따라 옮긴다. */

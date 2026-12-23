@@ -29,7 +29,7 @@ internal const val REMOVE_REACH_DP = 72
 
 /** 퀵 바를 끄는 동안 화면 아래에 뜨는 ✕ 원. 손가락이 가까워지면([armed]) 커지고 붉어진다. */
 @Composable
-internal fun RemoveTarget(armed: Boolean) {
+internal fun RemoveTarget(armed: Boolean, label: Int = R.string.overlay_remove) {
     val colors = MaterialTheme.colorScheme
     val fill by animateColorAsState(if (armed) colors.error else colors.surfaceContainerHigh, label = "fill")
     val tint by animateColorAsState(if (armed) colors.onError else colors.onSurface, label = "tint")
@@ -48,7 +48,7 @@ internal fun RemoveTarget(armed: Boolean) {
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_close_line),
-                contentDescription = stringResource(R.string.overlay_remove),
+                contentDescription = stringResource(label),
                 tint = tint,
                 modifier = Modifier.size(28.dp),
             )

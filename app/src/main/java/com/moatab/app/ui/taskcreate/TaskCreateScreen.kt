@@ -120,6 +120,7 @@ fun TaskCreateRoute(
         onDisplayChange = viewModel::setDisplay,
         onPlacementChange = viewModel::setPlacement,
         onResetPlacement = viewModel::resetPlacement,
+        onFoldChange = viewModel::setFolded,
         onNextFromLayout = viewModel::nextStep,
         onTitleChange = viewModel::setTitle,
         onIconColorChange = viewModel::setIconColor,
@@ -159,6 +160,7 @@ fun TaskCreateScreen(
     onDisplayChange: (Int, OverlayDisplay) -> Unit,
     onPlacementChange: (Int, Placement) -> Unit,
     onResetPlacement: (Int) -> Unit,
+    onFoldChange: (Int, Boolean) -> Unit,
     onNextFromLayout: () -> Unit,
     onTitleChange: (String) -> Unit,
     onIconColorChange: (Int) -> Unit,
@@ -175,7 +177,7 @@ fun TaskCreateScreen(
     }
     // 웹 배치 단계는 판이 화면 전체를 쓰고 상하단 바가 그 위에 뜬다.
     if (draft.step == 3 && draft.type != TaskType.SPLIT) {
-        WebPlacementStep(draft, onPlacementChange, onResetPlacement, onNextFromLayout, onBack) {
+        WebPlacementStep(draft, onPlacementChange, onResetPlacement, onFoldChange, onNextFromLayout, onBack) {
             Header(step = draft.step, onBack = onBack, editing = draft.editingId != null)
         }
         return

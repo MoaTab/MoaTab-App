@@ -123,6 +123,8 @@ data class WebViewDraft(
     val title: String = "",
     /** 3단계에서 끌어 정한 위치·크기. null 이면 [display] 와 [size] 로 정한 기본 배치. */
     val placement: Placement? = null,
+    /** 3단계에서 최소 크기 너머로 줄여 숨겨 둔 창. */
+    val folded: Boolean = false,
 ) {
     /** 목록·칩에 보일 이름. */
     val label: String
@@ -239,6 +241,7 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
                 width = placement.width,
                 height = placement.height,
                 position = index,
+                folded = draft.folded,
             )
         }
     return task to views
@@ -256,6 +259,7 @@ fun TaskWithWebViews.toDraft(): TaskDraft = TaskDraft(
             display = view.display,
             size = longSide.coerceIn(WebViewDraft.MIN_SIZE, WebViewDraft.MAX_SIZE),
             placement = Placement(view.x, view.y, view.width, view.height),
+            folded = view.folded,
         )
     },
     title = task.title,

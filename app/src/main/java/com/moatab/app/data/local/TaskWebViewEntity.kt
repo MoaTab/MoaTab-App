@@ -1,5 +1,6 @@
 package com.moatab.app.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -30,6 +31,9 @@ data class TaskWebViewEntity(
     val height: Float,
     /** 작업 안에서의 순서. */
     val position: Int,
+    /** 만들 때 숨겨 둔 창인지. 실행하면 숨은 채로(팝업은 아이콘으로) 열린다. */
+    @ColumnInfo(defaultValue = "0")
+    val folded: Boolean = false,
 )
 
 /** 오버레이 표시 형태. */

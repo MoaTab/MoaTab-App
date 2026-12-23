@@ -1,5 +1,15 @@
 package com.moatab.app.ui.taskcreate
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.moatab.app.overlay.PopupIconMargin
+import com.moatab.app.overlay.PopupIcon
+import com.moatab.app.overlay.FoldHint
+import com.moatab.app.overlay.FOLD_REACH_DP
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.foundation.layout.wrapContentSize
 import com.moatab.app.ui.theme.Sizes
 import androidx.compose.ui.unit.DpSize
 import android.annotation.SuppressLint
@@ -841,6 +851,7 @@ internal fun WebPlacementStep(
     draft: TaskDraft,
     onPlacementChange: (Int, Placement) -> Unit,
     onReset: (Int) -> Unit,
+    onFoldChange: (Int, Boolean) -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     header: @Composable () -> Unit,
@@ -867,6 +878,7 @@ internal fun WebPlacementStep(
             selected = current,
             onSelect = { selected = it },
             onPlacementChange = onPlacementChange,
+            onFoldChange = onFoldChange,
             onTouchingChange = { touching = it },
             onFocusChange = { focused = it },
             modifier = Modifier.fillMaxSize().systemBarsPadding(),
@@ -990,6 +1002,7 @@ private fun PlacementCanvas(
     views: List<WebViewDraft>,
     selected: Int,
     onSelect: (Int) -> Unit,
+    onFoldChange: (Int, Boolean) -> Unit,
     onPlacementChange: (Int, Placement) -> Unit,
     onTouchingChange: (Boolean) -> Unit,
     onFocusChange: (Boolean) -> Unit,
@@ -1006,6 +1019,25 @@ private fun PlacementCanvas(
         val canvasH = with(density) { maxHeight.toPx() }
         // 세로 최소는 실행할 때의 창과 같은 높이. 내용은 스크롤되므로 납작하게 둘 수 있다.
         val minHeight = Sizes.floatingMinHeight.value / configuration.screenHeightDp
+        // 최소 크기 너머로 이만큼 더 끌면 숨기기 준비 상태가 된다(실행할 때와 같다).
+        val reach = with(density) { FOLD_REACH_DP.dp.toPx() }
+        val haptics = LocalHapticFeedback.current
+        var armed by remember { mutableStateOf(-1) }
+        var dragStart by remember { mutableStateOf(Placement(0f, 0f, 0f, 0f)) }
+        var dragged by remember { mutableStateOf(Offset.Zero) }
+        fun arm(index: Int, value: Boolean) {
+            val next = if (value) index else -1
+            if (next == armed) return
+            armed = next
+            if (value) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        fun release(index: Int) {
+            if (armed != index) return
+            armed = -1
+            // 펼치면 줄이기 전의 크기로 돌아온다.
+            onPlacementChange(index, dragStart)
+            onFoldChange(index, true)
+        }
         // 고른 창을 맨 위에 그린다. 순서를 바꾸면 웹뷰가 다시 만들어지므로 zIndex 로 올린다.
         views.forEachIndexed { index, view ->
           key(index) {
@@ -1015,7 +1047,17 @@ private fun PlacementCanvas(
             val currentView by rememberUpdatedState(view)
             val flip = view.display == OverlayDisplay.DRAWER && placement.onRight
             val onChange by rememberUpdatedState(onPlacementChange)
-            Box(
+            val onRelease by rememberUpdatedState(::release)
+            if (view.folded) {
+                FoldedMark(
+                    view = view,
+                    placement = placement,
+                    onUnfold = {
+                        onSelect(index)
+                        onFoldChange(index, false)
+                    },
+                )
+            } else Box(
                 modifier = Modifier
                     .zIndex(if (isSelected) 1f else 0f)
                     .offset { IntOffset((placement.x * canvasW).roundToInt(), (placement.y * canvasH).roundToInt()) }
@@ -1048,12 +1090,22 @@ private fun PlacementCanvas(
                         }
                     },
             ) {
-                WindowBody(
-                    view = view,
-                    selected = isSelected,
-                    onRight = flip,
-                    windowWidth = screenWidth * placement.width,
-                )
+                Box(Modifier.fillMaxSize().alpha(if (armed == index) 0.5f else 1f)) {
+                    WindowBody(
+                        view = view,
+                        selected = isSelected,
+                        onRight = flip,
+                        windowWidth = screenWidth * placement.width,
+                    )
+                }
+                if (armed == index) {
+                    val hint = when (view.display) {
+                        OverlayDisplay.BOTTOM_SHEET -> R.string.overlay_fold_sheet
+                        OverlayDisplay.DRAWER -> R.string.overlay_fold_drawer
+                        OverlayDisplay.POPUP -> R.string.overlay_fold_popup
+                    }
+                    Box(Modifier.align(Alignment.Center).wrapContentSize(unbounded = true)) { FoldHint(stringResource(hint)) }
+                }
                 if (isSelected && view.display == OverlayDisplay.BOTTOM_SHEET) {
                     // 시트는 아래에 붙어 있어 위쪽 막대를 끌어 높이를 바꾼다. 끌 수 있는 영역은 막대보다 넓다.
                     Box(
@@ -1063,12 +1115,22 @@ private fun PlacementCanvas(
                             .size(width = 120.dp, height = 36.dp)
                             .reportTouching { onTouching(it) }
                             .pointerInput(index) {
-                                detectDragGestures { change, drag ->
+                                detectDragGestures(
+                                    onDragStart = {
+                                        dragStart = currentPlacement
+                                        dragged = Offset.Zero
+                                    },
+                                    onDragEnd = { onRelease(index) },
+                                    onDragCancel = { armed = -1 },
+                                ) { change, drag ->
                                     change.consume()
-                                    val p = currentPlacement
-                                    val bottom = p.y + p.height
-                                    val ny = (p.y + drag.y / canvasH).coerceIn(0f, (bottom - minHeight).coerceAtLeast(0f))
-                                    onChange(index, p.copy(y = ny, height = bottom - ny))
+                                    dragged += drag
+                                    val bottom = dragStart.y + dragStart.height
+                                    val top = (bottom - minHeight).coerceAtLeast(0f)
+                                    val wanted = dragStart.y + dragged.y / canvasH
+                                    val ny = wanted.coerceIn(0f, top)
+                                    onChange(index, dragStart.copy(y = ny, height = bottom - ny))
+                                    arm(index, (wanted - top) * canvasH > reach)
                                 }
                             },
                     )
@@ -1085,17 +1147,24 @@ private fun PlacementCanvas(
                             .size(56.dp)
                             .reportTouching { onTouching(it) }
                             .pointerInput(index, flip) {
-                                detectDragGestures { change, drag ->
+                                detectDragGestures(
+                                    onDragStart = {
+                                        dragStart = currentPlacement
+                                        dragged = Offset.Zero
+                                    },
+                                    onDragEnd = { onRelease(index) },
+                                    onDragCancel = { armed = -1 },
+                                ) { change, drag ->
                                     change.consume()
-                                    val p = currentPlacement
+                                    dragged += drag
+                                    val p = dragStart
                                     val right = p.x + p.width
-                                    val nw = if (flip) {
-                                        (p.width - drag.x / canvasW).coerceIn(MIN_WINDOW, right)
-                                    } else {
-                                        (p.width + drag.x / canvasW).coerceIn(MIN_WINDOW, 1f - p.x)
-                                    }
-                                    val nh = (p.height + drag.y / canvasH).coerceIn(minHeight, 1f - p.y)
+                                    val wantedW = p.width + (if (flip) -dragged.x else dragged.x) / canvasW
+                                    val wantedH = p.height + dragged.y / canvasH
+                                    val nw = wantedW.coerceIn(MIN_WINDOW, if (flip) right else 1f - p.x)
+                                    val nh = wantedH.coerceIn(minHeight, 1f - p.y)
                                     onChange(index, p.copy(x = if (flip) right - nw else p.x, width = nw, height = nh))
+                                    arm(index, (MIN_WINDOW - wantedW) * canvasW > reach || (minHeight - wantedH) * canvasH > reach)
                                 }
                             },
                     ) {
@@ -1110,6 +1179,34 @@ private fun PlacementCanvas(
             }
           }
         }
+    }
+}
+
+/** 숨겨 둔 창: 바텀시트는 아래 막대, 드로어는 옆 막대, 팝업은 아이콘. 누르면 다시 펼친다. */
+@Composable
+private fun BoxScope.FoldedMark(view: WebViewDraft, placement: Placement, onUnfold: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val unfold = stringResource(R.string.overlay_unfold)
+    val vertical = (placement.y + placement.height / 2f) * 2f - 1f
+    val horizontal = if (placement.onRight) 1f else -1f
+    if (view.display == OverlayDisplay.POPUP) {
+        PopupIcon(view.url, onUnfold, Modifier.align(BiasAlignment(horizontal, vertical)).padding(PopupIconMargin))
+        return
+    }
+    val sheet = view.display == OverlayDisplay.BOTTOM_SHEET
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .align(if (sheet) Alignment.BottomCenter else BiasAlignment(horizontal, vertical))
+            .size(width = if (sheet) 84.dp else 28.dp, height = if (sheet) 28.dp else 84.dp)
+            .semantics { contentDescription = unfold }
+            .clickable(onClick = onUnfold),
+    ) {
+        Box(
+            Modifier
+                .size(width = if (sheet) 40.dp else 5.dp, height = if (sheet) 5.dp else 40.dp)
+                .background(colors.onSurfaceVariant, RoundedCornerShape(3.dp)),
+        )
     }
 }
 

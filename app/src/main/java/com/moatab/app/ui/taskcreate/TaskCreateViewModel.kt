@@ -137,12 +137,14 @@ class TaskCreateViewModel @Inject constructor(
 
     // 3단계: 배치
     /** 표시 방식을 바꾸면 끌어 정한 배치는 버리고 그 방식의 기본 배치로 돌아간다. */
-    fun setDisplay(index: Int, display: OverlayDisplay) = updateWebView(index) { it.copy(display = display, placement = null) }
+    fun setDisplay(index: Int, display: OverlayDisplay) = updateWebView(index) { it.copy(display = display, placement = null, folded = false) }
 
     /** 3단계: 웹뷰 창을 끌거나 키운 위치·크기(화면 비율). */
     fun setPlacement(index: Int, placement: Placement) = updateWebView(index) { it.copy(placement = placement) }
 
-    fun resetPlacement(index: Int) = updateWebView(index) { it.copy(placement = null) }
+    fun resetPlacement(index: Int) = updateWebView(index) { it.copy(placement = null, folded = false) }
+
+    fun setFolded(index: Int, folded: Boolean) = updateWebView(index) { it.copy(folded = folded) }
 
     fun nextStep() = _draft.update { it.copy(step = (it.step + 1).coerceAtMost(LAST_STEP)) }
 
