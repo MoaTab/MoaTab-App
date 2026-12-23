@@ -225,6 +225,7 @@ fun HomeScreen(
                 onPermissionAction = onPermissionAction,
                 startedAtMillis = startedAtMillis,
                 quickBarSide = quickBarSide,
+                showAd = quick.all.isNotEmpty() && showsAdTile(),
                 onHintClick = { scope.launch { scrollState.animateScrollTo(snapPx, tween(300)) } },
                 modifier = Modifier.fillMaxWidth().height(viewport),
             )
@@ -332,6 +333,7 @@ private fun HeroSection(
     onPermissionAction: (AppPermission) -> Unit,
     startedAtMillis: Long?,
     quickBarSide: QuickBarSide,
+    showAd: Boolean,
     onHintClick: () -> Unit,
     fraction: () -> Float,
     onButtonPlaced: (center: Offset) -> Unit,
@@ -348,6 +350,8 @@ private fun HeroSection(
                 .padding(start = 16.dp, end = 16.dp, top = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // 광고는 맨 위. 권한 알림은 그 아래 12dp 에 떠서 광고를 덮지 않는다.
+            if (showAd) AdTile(Modifier.padding(bottom = 4.dp))
             permissions.missing.forEach { permission ->
                 PermissionBanner(permission = permission, onClick = { onPermissionAction(permission) })
             }
