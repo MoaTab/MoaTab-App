@@ -252,7 +252,7 @@
     <string name="overlay_quickbar_collapse">퀵 작업 바 접기</string>
     <string name="overlay_quickbar_expand">퀵 작업 바 펼치기</string>
     <string name="task_web_title">웹 화면을 설정해요</string>
-    <string name="task_web_subtitle">웹뷰를 최대 2개까지 추가하고 표시 방식을 골라요</string>
+    <string name="task_web_subtitle">웹뷰를 2개까지 추가하고 표시 방식을 골라요</string>
     <string name="task_web_label">웹뷰</string>
     <string name="task_web_label_count">웹뷰 %1$d/%2$d</string>
     <string name="task_web_add">웹뷰 추가</string>
@@ -269,7 +269,7 @@
     <string name="overlay_drawer_close">드로어 접기</string>
     <string name="overlay_webview_resize">크기 조절</string>
     <string name="premium_title">프리미엄</string>
-    <string name="premium_settings_desc">작업 무제한, 광고 없이 쓰기</string>
+    <string name="premium_settings_desc">작업·퀵 작업·웹뷰 무제한, 광고 없음</string>
     <string name="premium_settings_on">사용 중</string>
     <string name="premium_owned">프리미엄을 쓰고 있어요</string>
     <string name="premium_buy">%1$s에 한 번만 구매</string>
@@ -287,7 +287,7 @@
     <string name="premium_ads_yes">있음</string>
     <string name="premium_ads_no">없음</string>
     <string name="premium_web_ads">웹뷰로 여는 페이지의 광고는 그대로 나와요.</string>
-    <string name="premium_owned_body">작업, 퀵 작업, 웹뷰 개수 제한과 MoaTab 앱 안 광고가 없어요.</string>
+    <string name="premium_owned_body">개수 제한과 MoaTab 앱 안 광고가 없어요.</string>
     <string name="premium_loading">가격을 불러오는 중</string>
     <string name="premium_pending">결제 확인 중</string>
     <string name="premium_price_failed">가격을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</string>
@@ -295,5 +295,5 @@
     <string name="premium_create">작업 만들기</string>
     <string name="premium_row_quick">퀵 작업</string>
     <string name="premium_row_webviews">작업 하나의 웹뷰</string>
-    <string name="task_web_subtitle_premium">웹뷰를 원하는 만큼 추가하고 표시 방식을 골라요</string>
+    <string name="task_web_subtitle_premium">웹뷰를 추가하고 표시 방식을 골라요</string>
 </resources>
