@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.data.settings.SettingsRepository
 import kotlinx.coroutines.flow.first
 import com.moatab.app.data.local.TaskEntity
 import androidx.lifecycle.ViewModel
@@ -31,6 +32,7 @@ class TaskCreateViewModel @Inject constructor(
     private val repository: TaskRepository,
     private val installedApps: InstalledAppsRepository,
     private val iconStore: TaskIconStore,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _apps = MutableStateFlow<List<InstalledApp>>(emptyList())
@@ -199,7 +201,8 @@ class TaskCreateViewModel @Inject constructor(
         return true
     }
 
-    fun save(onSaved: () -> Unit) {
+    /** [onSaved] 의 값은 저장한 뒤 전면 광고를 띄울 차례인지. 수정은 세지 않는다. */
+    fun save(onSaved: (showAd: Boolean) -> Unit) {
         val current = _draft.value
         if (!current.canSave) return
         _draft.update { it.copy(saving = true) }
@@ -219,7 +222,7 @@ class TaskCreateViewModel @Inject constructor(
             // 이미지를 올렸다가 다른 아이콘을 골랐다면 안 쓰는 파일은 지운다.
             if (task.iconImageFile == null) deleteUnsaved(current.iconImageFile)
             savedIcon = true
-            onSaved()
+            onSaved(before == null && showsAdAfterSave(settings.countNewTaskSave()))
         }
     }
 

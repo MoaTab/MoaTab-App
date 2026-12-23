@@ -9,6 +9,8 @@
     <string name="home_power_label_on">ON</string>
     <string name="home_power_label_off">OFF</string>
     <string name="ad_badge">광고</string>
+    <string name="ad_close">광고 닫기</string>
+    <string name="ad_interstitial_sample">전면 광고가 들어가요</string>
     <string name="ad_sample_advertiser">광고주 이름</string>
     <string name="ad_sample_title">광고 제목이 들어가요</string>
     <string name="ad_sample_body">광고 설명 한 줄</string>

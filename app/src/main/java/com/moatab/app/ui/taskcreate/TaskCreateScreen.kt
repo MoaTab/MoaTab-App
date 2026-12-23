@@ -1,5 +1,10 @@
 package com.moatab.app.ui.taskcreate
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.moatab.app.ui.common.showsAdTile
+import com.moatab.app.ui.common.AdInterstitialPreview
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -74,6 +79,8 @@ fun TaskCreateRoute(
     editTaskId: Long? = null,
     viewModel: TaskCreateViewModel = hiltViewModel(),
 ) {
+    val adsShown = showsAdTile()
+    var adOpen by rememberSaveable { mutableStateOf(false) }
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
 
@@ -120,8 +127,14 @@ fun TaskCreateRoute(
         onSelectIconGlyph = viewModel::selectIconGlyph,
         onSelectIconImage = viewModel::selectIconImage,
         onPickIconImage = viewModel::setIconImage,
-        onSave = { viewModel.save(onSaved = onClose) },
+        onSave = {
+            viewModel.save { showAd ->
+                // 광고 SDK 를 붙이기 전이라 개발용 빌드에서만 예시를 띄운다.
+                if (showAd && adsShown) adOpen = true else onClose()
+            }
+        },
     )
+    if (adOpen) AdInterstitialPreview(onClose = onClose)
 }
 
 /** 작업 만들기 4단계. 웹뷰: 유형 → 웹 주소 → 배치 → 이름·아이콘. 화면 분할: 유형 → 앱 두 개 → 비율 → 이름·아이콘. */

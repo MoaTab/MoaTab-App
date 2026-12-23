@@ -1,5 +1,6 @@
 package com.moatab.app.data.settings
 
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -83,6 +84,12 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.QUICK_BAR_TRANSPARENCY] = value }
     }
 
+    /** 새 작업을 저장한 횟수를 하나 올리고 그 값을 돌려준다. 전면 광고 간격을 세는 데 쓴다. */
+    suspend fun countNewTaskSave(): Int {
+        val prefs = dataStore.edit { it[Keys.NEW_TASK_SAVES] = (it[Keys.NEW_TASK_SAVES] ?: 0) + 1 }
+        return prefs[Keys.NEW_TASK_SAVES] ?: 0
+    }
+
     suspend fun setOnboardingDone(done: Boolean) {
         dataStore.edit { it[Keys.ONBOARDING_DONE] = done }
     }
@@ -103,6 +110,7 @@ class SettingsRepository @Inject constructor(
     }
 
     private object Keys {
+        val NEW_TASK_SAVES = intPreferencesKey("new_task_saves")
         val OVERLAY_ENABLED = booleanPreferencesKey("overlay_enabled")
         val OVERLAY_STARTED_AT = longPreferencesKey("overlay_started_at")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
