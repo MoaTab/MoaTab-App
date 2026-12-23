@@ -174,11 +174,8 @@ internal fun SettingsContent(
             SettingsGroup {
                 SettingsRow(R.string.premium_title, R.string.premium_settings_desc, first = true, onClick = onOpenPremium) {
                     if (premium) {
-                        Text(
-                            stringResource(R.string.premium_settings_on),
-                            style = type(13, 18, FontWeight.Normal),
-                            color = colors.onSurfaceVariant,
-                        )
+                        val status = MoaTabTheme.statusColors
+                        StatusChip(R.string.premium_settings_on, status.successContainer, status.onSuccessContainer)
                     } else {
                         Chevron()
                     }
@@ -493,8 +490,16 @@ private fun SwitchPill(checked: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun PermissionChip(granted: Boolean) {
     val status = MoaTabTheme.statusColors
-    val container = if (granted) status.successContainer else status.warningContainer
-    val content = if (granted) status.onSuccessContainer else status.onWarningContainer
+    StatusChip(
+        if (granted) R.string.permission_granted else R.string.settings_perm_needed,
+        if (granted) status.successContainer else status.warningContainer,
+        if (granted) status.onSuccessContainer else status.onWarningContainer,
+    )
+}
+
+/** 줄 오른쪽의 작은 상태 표시. */
+@Composable
+private fun StatusChip(label: Int, container: Color, content: Color) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -504,7 +509,7 @@ private fun PermissionChip(granted: Boolean) {
             .padding(horizontal = 10.dp),
     ) {
         Text(
-            text = stringResource(if (granted) R.string.permission_granted else R.string.settings_perm_needed),
+            text = stringResource(label),
             style = type(12, 16, FontWeight.SemiBold),
             color = content,
         )

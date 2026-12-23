@@ -55,6 +55,16 @@ class PremiumRepository @Inject constructor(
     /** Play 에서 읽은 가격. 상품을 못 읽으면 null 이고 살 수 없다. */
     val price: StateFlow<String?> = _price
 
+    private val _loading = MutableStateFlow(true)
+
+    /** 가격과 구매 내역을 읽는 중인지. */
+    val loading: StateFlow<Boolean> = _loading
+
+    private val _pending = MutableStateFlow(false)
+
+    /** 편의점 결제처럼 아직 확인 중인 구매가 있는지. */
+    val pending: StateFlow<Boolean> = _pending
+
     private var product: ProductDetails? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val connecting = Mutex()
@@ -67,6 +77,15 @@ class PremiumRepository @Inject constructor(
 
     /** 상품 가격과 구매 내역을 다시 읽는다. 읽지 못하면 저장해 둔 값을 그대로 둔다. */
     suspend fun refresh() {
+        _loading.value = product == null
+        try {
+            read()
+        } finally {
+            _loading.value = false
+        }
+    }
+
+    private suspend fun read() {
         if (!connect()) return
         val wanted = QueryProductDetailsParams.Product.newBuilder()
             .setProductId(PREMIUM_PRODUCT_ID)
@@ -102,9 +121,9 @@ class PremiumRepository @Inject constructor(
 
     /** 프리미엄 구매가 끝난 것이 있는지. 3일 안에 확인하지 않으면 Play 가 환불하므로 여기서 확인한다. */
     private suspend fun grant(purchases: List<Purchase>): Boolean {
-        val bought = purchases.filter {
-            PREMIUM_PRODUCT_ID in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED
-        }
+        val mine = purchases.filter { PREMIUM_PRODUCT_ID in it.products }
+        _pending.value = mine.any { it.purchaseState == Purchase.PurchaseState.PENDING }
+        val bought = mine.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED }
         bought.filterNot { it.isAcknowledged }.forEach {
             client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(it.purchaseToken).build())
         }

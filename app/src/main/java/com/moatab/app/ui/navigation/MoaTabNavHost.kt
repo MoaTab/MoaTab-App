@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -14,7 +17,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.moatab.app.ui.common.LocalPremium
 import com.moatab.app.ui.main.MainScreen
-import com.moatab.app.ui.premium.PremiumScreen
+import com.moatab.app.ui.premium.PremiumSheet
 import com.moatab.app.ui.onboarding.OnboardingRoute
 import com.moatab.app.ui.settings.LicensesScreen
 import com.moatab.app.ui.taskcreate.TaskCreateRoute
@@ -37,6 +40,8 @@ fun MoaTabNavHost(appViewModel: AppViewModel = hiltViewModel()) {
 @Composable
 private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
     val backStack = rememberNavBackStack(start)
+    // 떠 있는 프리미엄 시트. 값은 작업 수 제한 때문에 열었는지.
+    var premiumFromLimit by rememberSaveable { mutableStateOf<Boolean?>(null) }
 
     NavDisplay(
         backStack = backStack,
@@ -51,16 +56,15 @@ private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
                     onCreateTask = {
                         appViewModel.createTask(
                             onAllowed = { backStack.add(TaskCreate) },
-                            onBlocked = { backStack.add(Premium) },
+                            onBlocked = { premiumFromLimit = true },
                         )
                     },
-                    onOpenPremium = { backStack.add(Premium) },
+                    onOpenPremium = { premiumFromLimit = false },
                     onOpenLicenses = { backStack.add(Licenses) },
                     onEditTask = { backStack.add(TaskEdit(it)) },
                 )
             }
             entry<Licenses> { LicensesScreen(onBack = { backStack.removeLastOrNull() }) }
-            entry<Premium> { PremiumScreen(onBack = { backStack.removeLastOrNull() }) }
             entry<TaskCreate> { TaskCreateRoute(onClose = { backStack.removeLastOrNull() }) }
             entry<TaskEdit> { key ->
                 TaskCreateRoute(onClose = { backStack.removeLastOrNull() }, editTaskId = key.taskId)
@@ -75,4 +79,15 @@ private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
             }
         },
     )
+
+    premiumFromLimit?.let { fromLimit ->
+        PremiumSheet(
+            fromLimit = fromLimit,
+            onDismiss = { premiumFromLimit = null },
+            onCreateTask = {
+                premiumFromLimit = null
+                backStack.add(TaskCreate)
+            },
+        )
+    }
 }

@@ -23,6 +23,3 @@ data class TaskEdit(val taskId: Long) : NavKey
 @Serializable
 data object Licenses : NavKey
 
-/** 프리미엄 안내와 구매. */
-@Serializable
-data object Premium : NavKey
