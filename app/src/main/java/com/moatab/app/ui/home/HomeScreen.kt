@@ -140,6 +140,14 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
         quick = quick,
         onPickQuickTask = viewModel::addQuickTask,
         onRemoveQuickTask = viewModel::removeQuickTask,
+        onRunQuickTask = { item ->
+            if (!permissions.overlay) {
+                requestPermission(AppPermission.OVERLAY)
+            } else {
+                viewModel.setOverlayEnabled(true)
+                OverlayService.run(context, item.task.id)
+            }
+        },
         startedAtMillis = startedAt,
         quickBarSide = side,
     )
@@ -159,6 +167,7 @@ fun HomeScreen(
     onPickQuickTask: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onRemoveQuickTask: (Long) -> Unit = {},
+    onRunQuickTask: (TaskWithWebViews) -> Unit = {},
     startedAtMillis: Long? = null,
     quickBarSide: QuickBarSide = QuickBarSide.RIGHT,
 ) {
@@ -215,6 +224,8 @@ fun HomeScreen(
                 QuickSection(
                     quick = quick,
                     onAddClick = { showPicker = true },
+                    onRun = onRunQuickTask,
+                    onRemove = { onRemoveQuickTask(it.task.id) },
                 )
                 Spacer(Modifier.height(28.dp))
                 TaskListSection(
@@ -538,14 +549,25 @@ private fun PinnedHeader(
 
 /** 퀵 작업 제목+개수, 그 아래 가로로 넘기는 띠. */
 @Composable
-private fun QuickSection(quick: QuickState, onAddClick: () -> Unit) {
+private fun QuickSection(
+    quick: QuickState,
+    onAddClick: () -> Unit,
+    onRun: (TaskWithWebViews) -> Unit,
+    onRemove: (TaskWithWebViews) -> Unit,
+) {
     Column {
         SectionHeader(
             title = stringResource(R.string.home_quick_title),
             count = "${quick.tasks.size}/$QUICK_MAX",
         )
         Spacer(Modifier.height(12.dp))
-        QuickStrip(tasks = quick.tasks, canAdd = quick.canAdd, onAddClick = onAddClick)
+        QuickStrip(
+            tasks = quick.tasks,
+            canAdd = quick.canAdd,
+            onAddClick = onAddClick,
+            onRun = onRun,
+            onRemove = onRemove,
+        )
     }
 }
 

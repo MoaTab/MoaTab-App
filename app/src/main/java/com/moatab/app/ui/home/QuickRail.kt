@@ -1,5 +1,15 @@
 package com.moatab.app.ui.home
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.moatab.app.ui.theme.Radii
+import com.moatab.app.ui.common.MenuRow
+import com.moatab.app.ui.common.AppDropdownMenu
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,7 +70,7 @@ private val QuickLabelStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, li
 
 /**
  * 홈 퀵 작업 띠: 화면 가로 전체 폭, 높이 128dp, 바탕 없음. 칸 하나가 130dp 이고 옆으로 넘기면 칸에 붙는다.
- * 칸에는 동작이 없고, 비어 있는 칸 '추가'만 누를 수 있다.
+ * 칸을 누르면 실행·빼기 메뉴가 뜨고, 빈 칸 '추가'를 누르면 고르는 목록이 뜬다.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -68,6 +78,8 @@ internal fun QuickStrip(
     tasks: List<TaskWithWebViews>,
     canAdd: Boolean,
     onAddClick: () -> Unit,
+    onRun: (TaskWithWebViews) -> Unit,
+    onRemove: (TaskWithWebViews) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val entries = tasks.map<TaskWithWebViews, QuickEntry> { QuickEntry.Item(it) } +
@@ -84,7 +96,11 @@ internal fun QuickStrip(
         items(entries) { entry ->
             Box(modifier = Modifier.width(130.dp), contentAlignment = Alignment.TopCenter) {
                 when (entry) {
-                    is QuickEntry.Item -> QuickTaskCell(entry.task)
+                    is QuickEntry.Item -> QuickTaskCell(
+                        entry.task,
+                        onRun = { onRun(entry.task) },
+                        onRemove = { onRemove(entry.task) },
+                    )
                     QuickEntry.Add -> AddQuickCell(onClick = onAddClick)
                 }
             }
@@ -92,11 +108,19 @@ internal fun QuickStrip(
     }
 }
 
-/** 퀵 작업 칸: 64dp 아이콘 아래에 제목(최대 2줄, 폭 100dp). */
+/** 퀵 작업 칸: 64dp 아이콘 아래에 제목(최대 2줄, 폭 100dp). 누르면 메뉴가 뜬다. */
 @Composable
-private fun QuickTaskCell(item: TaskWithWebViews) {
+private fun QuickTaskCell(item: TaskWithWebViews, onRun: () -> Unit, onRemove: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(Radii.card))
+            .clickable(role = Role.Button) { menuOpen = true }
+            .padding(horizontal = 8.dp),
+    ) {
         TaskIcon(
             item.task,
             size = 64.dp,
@@ -113,6 +137,24 @@ private fun QuickTaskCell(item: TaskWithWebViews) {
             textAlign = TextAlign.Center,
             modifier = Modifier.width(100.dp),
         )
+        AppDropdownMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+            MenuRow(
+                label = stringResource(R.string.home_quick_run),
+                icon = R.drawable.ic_glyph_play,
+                onClick = {
+                    menuOpen = false
+                    onRun()
+                },
+            )
+            MenuRow(
+                label = stringResource(R.string.home_quick_remove),
+                icon = R.drawable.ic_close_line,
+                onClick = {
+                    menuOpen = false
+                    onRemove()
+                },
+            )
+        }
     }
 }
 

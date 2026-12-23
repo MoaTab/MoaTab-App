@@ -13,6 +13,8 @@
     <string name="home_task_more">%1$s 더보기</string>
     <string name="home_power_on">오버레이 켜기</string>
     <string name="home_power_off">오버레이 끄기</string>
+    <string name="home_quick_run">실행</string>
+    <string name="home_quick_remove">퀵 작업에서 빼기</string>
     <string name="home_quick_add">추가</string>
     <string name="notification_channel_overlay">오버레이 실행 중</string>
     <string name="notification_overlay_running">MoaTab 오버레이가 실행 중이에요</string>
