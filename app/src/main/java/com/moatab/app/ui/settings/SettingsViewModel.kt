@@ -38,6 +38,13 @@ class SettingsViewModel @Inject constructor(
     val desktopMode: StateFlow<Boolean> = settings.desktopMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    val adBlock: StateFlow<Boolean> = settings.adBlock
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setAdBlock(value: Boolean) {
+        viewModelScope.launch { settings.setAdBlock(value) }
+    }
+
     val permissions: StateFlow<PermissionState> = permissionRepository.state
 
     fun refreshPermissions() = permissionRepository.refresh()

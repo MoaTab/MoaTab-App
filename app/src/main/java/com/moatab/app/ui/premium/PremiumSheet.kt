@@ -64,6 +64,7 @@ fun PremiumSheet(
     fromLimit: Boolean,
     onDismiss: () -> Unit,
     onCreateTask: () -> Unit,
+    fromBlock: Boolean = false,
     viewModel: PremiumViewModel = hiltViewModel(),
 ) {
     val premium by viewModel.premium.collectAsStateWithLifecycle()
@@ -84,7 +85,7 @@ fun PremiumSheet(
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
             // 화면보다 길면 내용만 스크롤하고 아래 버튼은 그대로 둔다.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                if (premium) Owned() else Offer(fromLimit)
+                if (premium) Owned() else Offer(fromLimit, fromBlock)
             }
             if (premium) {
                 MainButton(
@@ -152,15 +153,21 @@ private fun Title(title: String, body: String) {
 }
 
 @Composable
-private fun Offer(fromLimit: Boolean) {
+private fun Offer(fromLimit: Boolean, fromBlock: Boolean) {
     val colors = MaterialTheme.colorScheme
     Title(
-        title = if (fromLimit) {
-            stringResource(R.string.premium_limit_title, FREE_TASK_LIMIT)
-        } else {
-            stringResource(R.string.premium_title)
+        title = when {
+            fromLimit -> stringResource(R.string.premium_limit_title, FREE_TASK_LIMIT)
+            fromBlock -> stringResource(R.string.premium_block_title)
+            else -> stringResource(R.string.premium_title)
         },
-        body = stringResource(if (fromLimit) R.string.premium_limit_body else R.string.premium_body),
+        body = stringResource(
+            when {
+                fromLimit -> R.string.premium_limit_body
+                fromBlock -> R.string.premium_block_body
+                else -> R.string.premium_body
+            },
+        ),
     )
     val dark = colors.surface.luminance() < 0.5f
     val line = if (dark) Color(0xFF2C3037) else Color(0xFFE3E5EA)
@@ -200,6 +207,13 @@ private fun Offer(fromLimit: Boolean) {
             stringResource(R.string.premium_row_ads),
             stringResource(R.string.premium_ads_yes),
             stringResource(R.string.premium_ads_no),
+            line,
+        )
+        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+        CompareRow(
+            stringResource(R.string.premium_row_block),
+            stringResource(R.string.premium_block_no),
+            stringResource(R.string.premium_block_yes),
             line,
         )
     }

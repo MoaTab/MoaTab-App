@@ -42,6 +42,8 @@ private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
     val backStack = rememberNavBackStack(start)
     // 떠 있는 프리미엄 시트. 값은 작업 수 제한 때문에 열었는지.
     var premiumFromLimit by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // 광고 차단 줄에서 열면 그 기능을 소개한다.
+    var premiumFromBlock by rememberSaveable { mutableStateOf(false) }
 
     NavDisplay(
         backStack = backStack,
@@ -60,6 +62,10 @@ private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
                         )
                     },
                     onOpenPremium = { premiumFromLimit = false },
+                    onOpenPremiumBlock = {
+                        premiumFromBlock = true
+                        premiumFromLimit = false
+                    },
                     onOpenLicenses = { backStack.add(Licenses) },
                     onEditTask = { backStack.add(TaskEdit(it)) },
                 )
@@ -83,7 +89,11 @@ private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
     premiumFromLimit?.let { fromLimit ->
         PremiumSheet(
             fromLimit = fromLimit,
-            onDismiss = { premiumFromLimit = null },
+            fromBlock = premiumFromBlock,
+            onDismiss = {
+                premiumFromLimit = null
+                premiumFromBlock = false
+            },
             onCreateTask = {
                 premiumFromLimit = null
                 backStack.add(TaskCreate)

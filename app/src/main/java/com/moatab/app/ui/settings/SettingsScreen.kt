@@ -1,5 +1,7 @@
 package com.moatab.app.ui.settings
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import com.moatab.app.ui.common.SplitAccessibilityGuide
 import androidx.compose.material3.SliderState
 import androidx.compose.ui.semantics.contentDescription
@@ -83,6 +85,7 @@ private fun type(size: Int, line: Int, weight: FontWeight) =
 fun SettingsScreen(
     onOpenLicenses: () -> Unit,
     onOpenPremium: () -> Unit,
+    onOpenPremiumBlock: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -92,6 +95,7 @@ fun SettingsScreen(
     val bootStart by viewModel.bootStart.collectAsStateWithLifecycle()
     val keepMedia by viewModel.keepMedia.collectAsStateWithLifecycle()
     val desktop by viewModel.desktopMode.collectAsStateWithLifecycle()
+    val adBlock by viewModel.adBlock.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val requestPermission = rememberPermissionRequester()
 
@@ -113,6 +117,9 @@ fun SettingsScreen(
         keepMedia = keepMedia,
         onKeepMedia = viewModel::setKeepMedia,
         desktopMode = desktop,
+        adBlock = adBlock,
+        onAdBlock = viewModel::setAdBlock,
+        onOpenPremiumBlock = onOpenPremiumBlock,
         onDesktopMode = viewModel::setDesktopMode,
         permissions = permissions,
         onRequestPermission = requestPermission,
@@ -137,6 +144,9 @@ internal fun SettingsContent(
     onKeepMedia: (Boolean) -> Unit,
     desktopMode: Boolean,
     onDesktopMode: (Boolean) -> Unit,
+    adBlock: Boolean,
+    onAdBlock: (Boolean) -> Unit,
+    onOpenPremiumBlock: () -> Unit,
     permissions: PermissionState,
     onRequestPermission: (AppPermission) -> Unit,
     onResetOverlay: () -> Unit,
@@ -170,18 +180,7 @@ internal fun SettingsContent(
         )
 
         val premium = LocalPremium.current
-        Box(Modifier.padding(top = 20.dp)) {
-            SettingsGroup {
-                SettingsRow(R.string.premium_title, R.string.premium_settings_desc, first = true, onClick = onOpenPremium) {
-                    if (premium) {
-                        val status = MoaTabTheme.statusColors
-                        StatusChip(R.string.premium_settings_on, status.successContainer, status.onSuccessContainer)
-                    } else {
-                        Chevron()
-                    }
-                }
-            }
-        }
+        PremiumTile(premium, onClick = onOpenPremium, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp))
 
         SectionTitle(R.string.settings_section_overlay)
         SettingsGroup {
@@ -212,7 +211,15 @@ internal fun SettingsContent(
 
         SectionTitle(R.string.settings_section_web)
         SettingsGroup {
-            SettingsRow(R.string.settings_media_title, R.string.settings_media_desc, first = true) {
+            SettingsRow(
+                R.string.settings_adblock_title,
+                R.string.settings_adblock_desc,
+                first = true,
+                onClick = if (premium) null else onOpenPremiumBlock,
+            ) {
+                if (premium) SwitchPill(adBlock, onAdBlock) else PremiumChip()
+            }
+            SettingsRow(R.string.settings_media_title, R.string.settings_media_desc) {
                 SwitchPill(keepMedia, onKeepMedia)
             }
             SettingsRow(R.string.settings_desktop_title, R.string.settings_desktop_desc) {
@@ -568,4 +575,84 @@ private fun ConfirmDialog(
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } },
     )
+}
+
+/** 설정 맨 위의 강조한 프리미엄 타일. 구매 전과 사용 중 모두 누르면 프리미엄 시트를 연다. */
+@Composable
+private fun PremiumTile(premium: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val accent = if (dark) Color(0xFFFFB68A) else Color(0xFFDB6420)
+    val onAccent = if (dark) Color(0xFF522000) else Color.White
+    val sub = Color(0xFFA3A9B4)
+    val line = if (dark) Color(0xFF3A3F48) else Color.White.copy(alpha = 0.14f)
+    val shape = RoundedCornerShape(Radii.card)
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (dark) Color(0xFF1D2024) else Color(0xFF16181D))
+            .then(if (dark) Modifier.border(1.dp, accent, shape) else Modifier)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_crown_line), null, tint = onAccent, modifier = Modifier.size(22.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.premium_title),
+                    style = type(17, 22, FontWeight.SemiBold),
+                    color = if (dark) Color(0xFFECEEF1) else Color.White,
+                )
+                Text(
+                    stringResource(if (premium) R.string.premium_tile_thanks else R.string.premium_tile_desc),
+                    style = type(12, 16, FontWeight.Normal),
+                    color = sub,
+                )
+            }
+            if (premium) {
+                StatusChip(R.string.premium_settings_on, accent, onAccent)
+            } else {
+                Icon(painterResource(R.drawable.ic_chevron_right), null, tint = sub, modifier = Modifier.size(20.dp))
+            }
+        }
+        Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(1.dp).background(line))
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf(
+                R.string.premium_tile_count to R.string.premium_tile_count_desc,
+                R.string.premium_tile_ads to R.string.premium_tile_ads_desc,
+                R.string.premium_tile_block to R.string.premium_tile_block_desc,
+            ).forEachIndexed { index, (title, desc) ->
+                if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(line))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(title),
+                        style = type(14, 20, FontWeight.SemiBold),
+                        color = if (dark) Color(0xFFECEEF1) else Color.White,
+                    )
+                    Text(stringResource(desc), style = type(12, 16, FontWeight.Normal), color = sub)
+                }
+            }
+        }
+    }
+}
+
+/** 프리미엄에서만 켤 수 있는 줄의 스위치 자리. */
+@Composable
+private fun PremiumChip() {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val content = if (dark) Color(0xFFFFB68A) else Color.White
+    val shape = RoundedCornerShape(Radii.chip)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .height(24.dp)
+            .then(if (dark) Modifier.border(1.dp, content, shape) else Modifier.background(Color(0xFF16181D), shape))
+            .padding(horizontal = 8.dp),
+    ) {
+        Icon(painterResource(R.drawable.ic_crown_line), null, tint = content, modifier = Modifier.size(14.dp))
+        Text(stringResource(R.string.premium_title), style = type(12, 16, FontWeight.SemiBold), color = content)
+    }
 }
