@@ -287,7 +287,7 @@
     <string name="premium_ads_yes">있음</string>
     <string name="premium_ads_no">없음</string>
     <string name="premium_web_ads">페이지에 따라 일부 광고는 막지 못할 수 있어요.</string>
-    <string name="premium_owned_body">개수 제한과 MoaTab 앱 안 광고가 없어요. 웹뷰의 광고 차단은 설정에서 켜고 꺼요.</string>
+    <string name="premium_owned_body">광고 차단은 설정에서 켜고 꺼요.</string>
     <string name="premium_loading">가격을 불러오는 중</string>
     <string name="premium_pending">결제 확인 중</string>
     <string name="premium_price_failed">가격을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</string>
@@ -312,4 +312,8 @@
     <string name="premium_row_block">웹뷰 광고 차단</string>
     <string name="premium_block_no">불가</string>
     <string name="premium_block_yes">가능</string>
+    <string name="premium_pending_note">결제가 확인되면 바로 프리미엄으로 바뀌어요.</string>
+    <string name="premium_benefit_count">작업, 퀵 작업, 웹뷰 개수 무제한</string>
+    <string name="premium_benefit_ads">MoaTab 앱 안 광고 없음</string>
+    <string name="premium_benefit_block">웹뷰 광고 차단</string>
 </resources>

@@ -1,5 +1,13 @@
 package com.moatab.app.ui.premium
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -51,7 +59,6 @@ import com.moatab.app.R
 import com.moatab.app.billing.FREE_TASK_LIMIT
 import com.moatab.app.ui.home.QUICK_MAX
 import com.moatab.app.ui.taskcreate.MAX_WEBVIEWS
-import com.moatab.app.ui.theme.MoaTabTheme
 import com.moatab.app.ui.theme.Radii
 
 /**
@@ -77,16 +84,21 @@ fun PremiumSheet(
     val colors = MaterialTheme.colorScheme
     LaunchedEffect(Unit) { viewModel.refresh() }
 
+    val look = premiumLook()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = colors.background,
+        containerColor = look.body,
+        // 손잡이는 머리 부분 안에 그린다.
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 12.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
             // 화면보다 길면 내용만 스크롤하고 아래 버튼은 그대로 둔다.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                if (premium) Owned() else Offer(fromLimit, fromBlock)
+                if (premium) Owned(look) else Offer(look, fromLimit, fromBlock)
             }
+            Column(Modifier.padding(horizontal = 20.dp)) {
             if (premium) {
                 MainButton(
                     text = stringResource(if (fromLimit) R.string.premium_create else R.string.split_guide_close),
@@ -100,9 +112,9 @@ fun PremiumSheet(
                     else -> stringResource(R.string.premium_unavailable)
                 }
                 MainButton(label, enabled = !pending && price != null) { activity?.let { viewModel.buy(it) } }
-                if (price == null && !loading && !pending) {
+                if (pending || (price == null && !loading)) {
                     Text(
-                        stringResource(R.string.premium_price_failed),
+                        stringResource(if (pending) R.string.premium_pending_note else R.string.premium_price_failed),
                         fontSize = 12.sp,
                         color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -136,26 +148,95 @@ fun PremiumSheet(
                     Switch(checked = test, onCheckedChange = viewModel::setTest)
                 }
             }
+            }
         }
     }
 }
 
-@Composable
-private fun Title(title: String, body: String) {
-    val colors = MaterialTheme.colorScheme
-    Text(title, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
-    Text(
-        body,
-        style = MaterialTheme.typography.bodyMedium,
-        color = colors.onSurfaceVariant,
-        modifier = Modifier.padding(top = 14.dp),
-    )
+/** 시트의 색. 머리 부분은 설정의 프리미엄 타일처럼 라이트와 다크 모두 어둡다. */
+private class PremiumLook(dark: Boolean) {
+    val accent = if (dark) Color(0xFFFFB68A) else Color(0xFFDB6420)
+    val onAccent = if (dark) Color(0xFF522000) else Color.White
+    val head = if (dark) Color(0xFF1D2024) else Color(0xFF16181D)
+    val headLine = if (dark) Color(0xFF2C3037) else Color(0xFF16181D)
+    val topLine = if (dark) accent else head
+    val body = if (dark) Color(0xFF141619) else Color(0xFFFCFCFD)
+    val card = if (dark) Color(0xFF141619) else Color.White
+    val line = if (dark) Color(0xFF2C3037) else Color(0xFFE3E5EA)
+    val paidColumn = if (dark) Color(0xFF1D2024) else Color(0xFFF4F5F7)
+    val paidText = if (dark) Color(0xFFFFB68A) else Color(0xFFB8501A)
 }
 
 @Composable
-private fun Offer(fromLimit: Boolean, fromBlock: Boolean) {
+private fun premiumLook() = PremiumLook(MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+
+/** 손잡이, 왕관, 제목, 설명이 들어가는 머리 부분. */
+@Composable
+private fun Head(look: PremiumLook, title: String, body: String, owned: Boolean = false) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(look.head)
+            .drawWithContent {
+                drawContent()
+                val stroke = 1.dp.toPx()
+                val radius = 12.dp.toPx()
+                // 둥근 위 모서리를 따라가는 선만 남긴다.
+                clipRect(bottom = radius) {
+                    drawRoundRect(
+                        look.topLine,
+                        topLeft = Offset(stroke / 2, stroke / 2),
+                        size = Size(size.width - stroke, size.height),
+                        cornerRadius = CornerRadius(radius),
+                        style = Stroke(stroke),
+                    )
+                }
+                drawRect(look.headLine, Offset(0f, size.height - stroke), Size(size.width, stroke))
+            }
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(width = 36.dp, height = 4.dp)
+                .background(Color(0xFF4A505B), CircleShape),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).background(look.accent, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_crown_line), null, tint = look.onAccent, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            if (owned) {
+                Box(
+                    Modifier.height(24.dp).background(look.accent, RoundedCornerShape(Radii.chip)).padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.premium_settings_on),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = look.onAccent,
+                    )
+                }
+            }
+        }
+        Text(
+            title,
+            fontSize = 22.sp,
+            lineHeight = 28.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+        Text(body, fontSize = 14.sp, lineHeight = 20.sp, color = Color(0xFFA3A9B4), modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun Offer(look: PremiumLook, fromLimit: Boolean, fromBlock: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Title(
+    Head(
+        look,
         title = when {
             fromLimit -> stringResource(R.string.premium_limit_title, FREE_TASK_LIMIT)
             fromBlock -> stringResource(R.string.premium_block_title)
@@ -169,99 +250,86 @@ private fun Offer(fromLimit: Boolean, fromBlock: Boolean) {
             },
         ),
     )
-    val dark = colors.surface.luminance() < 0.5f
-    val line = if (dark) Color(0xFF2C3037) else Color(0xFFE3E5EA)
+    val rows = listOf(
+        Triple(R.string.premium_row_tasks, stringResource(R.string.premium_free_tasks, FREE_TASK_LIMIT), R.string.premium_unlimited),
+        Triple(R.string.premium_row_quick, stringResource(R.string.premium_free_tasks, QUICK_MAX), R.string.premium_unlimited),
+        Triple(R.string.premium_row_webviews, stringResource(R.string.premium_free_tasks, MAX_WEBVIEWS), R.string.premium_unlimited),
+        Triple(R.string.premium_row_ads, stringResource(R.string.premium_ads_yes), R.string.premium_ads_no),
+        Triple(R.string.premium_row_block, stringResource(R.string.premium_block_no), R.string.premium_block_yes),
+    )
     val shape = RoundedCornerShape(Radii.card)
     Column(
         Modifier
-            .padding(top = 20.dp)
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(if (dark) Color(0xFF141619) else Color.White)
-            .border(1.dp, line, shape),
+            .background(look.card)
+            .border(1.dp, look.line, shape),
     ) {
-        CompareRow(null, stringResource(R.string.premium_free), stringResource(R.string.premium_title), line, header = true)
-        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
-        CompareRow(
-            stringResource(R.string.premium_row_tasks),
-            stringResource(R.string.premium_free_tasks, FREE_TASK_LIMIT),
-            stringResource(R.string.premium_unlimited),
-            line,
-        )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
-        CompareRow(
-            stringResource(R.string.premium_row_quick),
-            stringResource(R.string.premium_free_tasks, QUICK_MAX),
-            stringResource(R.string.premium_unlimited),
-            line,
-        )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
-        CompareRow(
-            stringResource(R.string.premium_row_webviews),
-            stringResource(R.string.premium_free_tasks, MAX_WEBVIEWS),
-            stringResource(R.string.premium_unlimited),
-            line,
-        )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
-        CompareRow(
-            stringResource(R.string.premium_row_ads),
-            stringResource(R.string.premium_ads_yes),
-            stringResource(R.string.premium_ads_no),
-            line,
-        )
-        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
-        CompareRow(
-            stringResource(R.string.premium_row_block),
-            stringResource(R.string.premium_block_no),
-            stringResource(R.string.premium_block_yes),
-            line,
-        )
+        CompareRow(look, null, stringResource(R.string.premium_free), stringResource(R.string.premium_title), header = true)
+        rows.forEach { (label, free, paid) ->
+            Box(Modifier.fillMaxWidth().height(1.dp).background(look.line))
+            CompareRow(look, stringResource(label), free, stringResource(paid))
+        }
     }
     Text(
         stringResource(R.string.premium_web_ads),
         fontSize = 12.sp,
         color = colors.onSurfaceVariant,
-        modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
     )
 }
 
-/** 비교표 한 줄. 프리미엄 칸만 바탕을 깔고 굵게 쓴다. */
+/** 비교표 한 줄. 프리미엄 칸은 바탕을 깔고 주황으로 쓰며, 맨 윗줄에는 왕관을 붙인다. */
 @Composable
-private fun CompareRow(label: String?, free: String, paid: String, line: Color, header: Boolean = false) {
+private fun CompareRow(look: PremiumLook, label: String?, free: String, paid: String, header: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    val dark = colors.surface.luminance() < 0.5f
     val size = if (header) 13.sp else 14.sp
-    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label.orEmpty(), fontSize = size, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f).padding(start = 14.dp))
+    Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label.orEmpty(), fontSize = size, color = colors.onSurface, modifier = Modifier.weight(1f).padding(start = 14.dp))
         Text(
             free,
             fontSize = size,
             fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal,
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.width(72.dp),
+            modifier = Modifier.width(64.dp),
         )
-        Box(Modifier.width(1.dp).fillMaxHeight().background(line))
-        Box(
-            Modifier.width(96.dp).fillMaxHeight().background(if (dark) Color(0xFF1D2024) else Color(0xFFF4F5F7)),
-            contentAlignment = Alignment.Center,
+        Box(Modifier.width(1.dp).fillMaxHeight().background(look.line))
+        Row(
+            Modifier.width(104.dp).fillMaxHeight().background(if (header) look.head else look.paidColumn),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(paid, fontSize = size, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+            if (header) {
+                Icon(painterResource(R.drawable.ic_crown_line), null, tint = Color(0xFFFFB68A), modifier = Modifier.size(15.dp))
+            }
+            Text(paid, fontSize = size, fontWeight = FontWeight.SemiBold, color = if (header) Color.White else look.paidText)
         }
     }
 }
 
 @Composable
-private fun Owned() {
-    val status = MoaTabTheme.statusColors
-    Box(
-        Modifier.size(48.dp).background(status.successContainer, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.Check, contentDescription = null, tint = status.onSuccessContainer)
-    }
-    Column(Modifier.padding(top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.Top) {
-        Title(stringResource(R.string.premium_owned), stringResource(R.string.premium_owned_body))
+private fun Owned(look: PremiumLook) {
+    Head(look, stringResource(R.string.premium_owned), stringResource(R.string.premium_owned_body), owned = true)
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp)) {
+        listOf(R.string.premium_benefit_count, R.string.premium_benefit_ads, R.string.premium_benefit_block)
+            .forEachIndexed { index, benefit ->
+                if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(look.line))
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Rounded.Check, null, tint = look.paidText, modifier = Modifier.size(20.dp))
+                    Text(
+                        stringResource(benefit),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
     }
 }
 
