@@ -1,5 +1,9 @@
 package com.moatab.app.overlay
 
+import android.window.OnBackInvokedDispatcher
+import android.window.OnBackInvokedCallback
+import android.view.ViewGroup
+import android.view.KeyEvent
 import android.view.Choreographer
 import android.graphics.Color
 import android.view.inputmethod.InputMethodManager
@@ -79,6 +83,41 @@ internal class OverlayWindow(
         params.y = rect.y
         params.width = rect.width
         params.height = rect.height
+        apply()
+    }
+
+    /**
+     * 누른 창이 포커스를 갖게 한다. 화면 분할처럼, 다른 곳을 누르면 포커스를 내놓아 뒤로 가기와 글쇠가
+     * 그쪽으로 간다. 포커스를 가진 동안의 뒤로 가기는 웹 페이지에서 한 단계 뒤로 간다.
+     */
+    fun followFocus() {
+        val frame = view as? TouchReportFrame ?: return
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        frame.onFocus = ::setFocusable
+        apply()
+        // Android 16 부터는 뒤로 가기가 키로 오지 않아 콜백으로 받는다. 창을 다시 붙일 때마다 새로 등록한다.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val back = OnBackInvokedCallback { frame.goBack() }
+            fun register() {
+                frame.findOnBackInvokedDispatcher()
+                    ?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, back)
+            }
+            frame.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = register()
+                override fun onViewDetachedFromWindow(v: View) = Unit
+            })
+            if (frame.isAttachedToWindow) register()
+        }
+    }
+
+    private fun setFocusable(focusable: Boolean) {
+        val flags = if (focusable) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        if (flags == params.flags) return
+        params.flags = flags
         apply()
     }
 
@@ -407,7 +446,34 @@ private class TouchReportFrame(
     private val onPress: () -> Unit,
     private val onRelease: () -> Unit,
 ) : FrameLayout(context) {
+    /** 이 창을 눌렀거나(true) 다른 곳을 눌렀을 때(false) 부른다. */
+    var onFocus: ((Boolean) -> Unit)? = null
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && findWebView(this)?.canGoBack() == true) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) goBack()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** 안의 웹 페이지를 한 단계 뒤로 보낸다. 갈 곳이 없으면 아무것도 하지 않는다. */
+    fun goBack() {
+        findWebView(this)?.takeIf { it.canGoBack() }?.goBack()
+    }
+
+    private fun findWebView(from: View): WebView? = when (from) {
+        is WebView -> from
+        is ViewGroup -> (0 until from.childCount).firstNotNullOfOrNull { findWebView(from.getChildAt(it)) }
+        else -> null
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+            onFocus?.invoke(false)
+            return true
+        }
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) onFocus?.invoke(true)
         val handled = super.dispatchTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) onPress()
         // 누르는 중에 창을 옮겨 붙이면 그 터치가 끊기므로 손을 뗀 다음에 알린다.

@@ -1379,6 +1379,7 @@ class OverlayService : LifecycleService() {
         }
 
         init {
+            panel.followFocus()
             // 키보드에 맞춰 본체를 옮긴 동안은 따라가지 못하는 장식 창을 감춘다.
             panel.fitKeyboard { lifted -> extras.forEach { it.setCovered(lifted) } }
         }
