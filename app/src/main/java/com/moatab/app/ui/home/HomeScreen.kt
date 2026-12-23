@@ -76,7 +76,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
-import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.TightSpacing
 import com.moatab.app.ui.theme.CssLineHeight
@@ -120,7 +119,6 @@ fun HomeRoute(onEditTask: (Long) -> Unit, viewModel: HomeViewModel = hiltViewMod
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val quick by viewModel.quickState.collectAsStateWithLifecycle()
     val startedAt by viewModel.overlayStartedAt.collectAsStateWithLifecycle()
-    val side by viewModel.quickBarSide.collectAsStateWithLifecycle()
     val requestPermission = rememberPermissionRequester()
     // 작업의 더보기 메뉴는 작업 목록 탭과 같은 동작을 쓴다.
     val tasksViewModel: TaskListViewModel = hiltViewModel()
@@ -159,7 +157,6 @@ fun HomeRoute(onEditTask: (Long) -> Unit, viewModel: HomeViewModel = hiltViewMod
         onDeleteTask = tasksViewModel::delete,
         onEditTask = { onEditTask(it.task.id) },
         startedAtMillis = startedAt,
-        quickBarSide = side,
     )
 }
 
@@ -181,7 +178,6 @@ fun HomeScreen(
     onDeleteTask: (TaskWithWebViews) -> Unit = {},
     onEditTask: (TaskWithWebViews) -> Unit = {},
     startedAtMillis: Long? = null,
-    quickBarSide: QuickBarSide = QuickBarSide.RIGHT,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     var selectedId by remember { mutableStateOf<Long?>(null) }
@@ -226,7 +222,6 @@ fun HomeScreen(
                 onPowerClick = onPowerClick,
                 onPermissionAction = onPermissionAction,
                 startedAtMillis = startedAtMillis,
-                quickBarSide = quickBarSide,
                 showAd = quick.all.isNotEmpty() && showsAdTile(),
                 onHintClick = { scope.launch { scrollState.animateScrollTo(snapPx, tween(300)) } },
                 modifier = Modifier.fillMaxWidth().height(viewport),
@@ -334,7 +329,6 @@ private fun HeroSection(
     onPowerClick: () -> Unit,
     onPermissionAction: (AppPermission) -> Unit,
     startedAtMillis: Long?,
-    quickBarSide: QuickBarSide,
     showAd: Boolean,
     onHintClick: () -> Unit,
     fraction: () -> Float,
@@ -386,10 +380,7 @@ private fun HeroSection(
             Box(modifier = fadeOut.height(20.dp), contentAlignment = Alignment.Center) {
                 if (overlayEnabled) {
                     if (startedAtMillis != null) {
-                        val side = stringResource(
-                            if (quickBarSide == QuickBarSide.LEFT) R.string.home_sub_side_left else R.string.home_sub_side_right,
-                        )
-                        ElapsedText(startedAtMillis, HeroSub, colors.onSurfaceVariant, suffix = side)
+                        ElapsedText(startedAtMillis, HeroSub, colors.onSurfaceVariant)
                     }
                 } else {
                     Text(

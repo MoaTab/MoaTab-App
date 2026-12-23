@@ -124,23 +124,24 @@ fun OnboardingScreen(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                // 첫 장은 이전 버튼이 없어 글자를 본문과 같은 선(20dp)에서 시작한다.
+                modifier = Modifier
+                    .padding(start = if (stepIndex > 0) 12.dp else 20.dp, end = 12.dp, top = 8.dp)
+                    .height(44.dp),
             ) {
-                Box(
+                if (stepIndex > 0) Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(Radii.card))
-                        .then(if (stepIndex > 0) Modifier.clickable { stepIndex -= 1 } else Modifier),
+                        .clickable { stepIndex -= 1 },
                 ) {
-                    if (stepIndex > 0) {
-                        Icon(
-                            painterResource(R.drawable.ic_ob_back),
-                            contentDescription = stringResource(R.string.onboarding_back),
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                    Icon(
+                        painterResource(R.drawable.ic_ob_back),
+                        contentDescription = stringResource(R.string.onboarding_back),
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
                 Text(
                     text = stringResource(R.string.onboarding_progress, stepIndex + 1, steps.size),
@@ -248,7 +249,7 @@ private fun IntroPage(art: IntroArt, title: String, body: String) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(Radii.card),
-        color = colors.surfaceContainer,
+        color = MoaTabTheme.extraColors.panel,
         modifier = Modifier
             .fillMaxWidth()
             .height(440.dp),

@@ -493,7 +493,7 @@ private fun IconTile(selected: Boolean, onClick: () -> Unit, content: @Composabl
         modifier = Modifier
             .size(56.dp)
             .clip(TileShape)
-            .background(if (selected) colors.surfaceContainerLow else colors.surfaceContainer)
+            .background(if (selected) colors.surfaceContainerLow else MoaTabTheme.extraColors.panel)
             .border(2.dp, if (selected) colors.primary else Color.Transparent, TileShape)
             .clickable(onClick = onClick),
     ) {
@@ -547,7 +547,7 @@ private fun ImageTile(
     }
 }
 
-/** 색 36dp 둥근 네모. 고르면 ✓ 와 바깥 고리(배경색 2dp 띄우고 본문색 1.5dp). */
+/** 색 36dp 원. 고르면 ✓ 와 바깥 고리(배경색 2dp 띄우고 본문색 1.5dp). */
 @Composable
 internal fun ColorSwatch(index: Int, selected: Boolean, onClick: () -> Unit, size: Dp = 36.dp) {
     val color = TaskIconColors.get(index)
@@ -560,18 +560,14 @@ internal fun ColorSwatch(index: Int, selected: Boolean, onClick: () -> Unit, siz
             .size(size)
             .semantics { contentDescription = description }
             .drawBehind {
-                fun square(fill: Color, out: Float) = drawRoundRect(
-                    color = fill,
-                    topLeft = Offset(-out, -out),
-                    size = Size(this.size.width + 2 * out, this.size.height + 2 * out),
-                    cornerRadius = CornerRadius(8.dp.toPx() + out),
-                )
+                fun circle(fill: Color, out: Float) = drawCircle(fill, radius = this.size.minDimension / 2 + out)
                 if (selected) {
-                    square(ring, 3.5.dp.toPx())
-                    square(background, 2.dp.toPx())
+                    circle(ring, 3.5.dp.toPx())
+                    circle(background, 2.dp.toPx())
                 }
-                square(color.background, 0f)
+                circle(color.background, 0f)
             }
+            .clip(CircleShape)
             .clickable(onClick = onClick),
     ) {
         if (selected) {

@@ -315,7 +315,7 @@ private fun EmptyWebCard(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(64.dp)
-                .background(colors.surfaceContainerLow, CircleShape),
+                .background(colors.surfaceContainerLow, RoundedCornerShape(10.dp)),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_plus_line),

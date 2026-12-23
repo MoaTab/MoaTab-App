@@ -4,8 +4,6 @@
     <string name="home_status_off">오버레이 꺼짐</string>
     <string name="home_sub_off">눌러서 다른 앱 위에 퀵 바 띄우기</string>
     <string name="home_sub_on_running">%1$s 실행 중</string>
-    <string name="home_sub_side_left">" · 퀵 바 왼쪽"</string>
-    <string name="home_sub_side_right">" · 퀵 바 오른쪽"</string>
     <string name="home_power_label_on">ON</string>
     <string name="home_power_label_off">OFF</string>
     <string name="ad_badge">광고</string>
