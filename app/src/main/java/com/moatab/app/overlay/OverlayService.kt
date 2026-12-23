@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import kotlin.math.hypot
 import com.moatab.app.MainActivity
 import com.moatab.app.data.settings.DEFAULT_BAR_TRANSPARENCY
 import androidx.compose.ui.draw.alpha
@@ -147,6 +148,7 @@ class OverlayService : LifecycleService() {
     override fun onDestroy() {
         webViewWindows.keys.toList().forEach(::closeTask)
         snapJob?.cancel()
+        hideRemoveTarget()
         quickBar?.remove()
         quickBar = null
         super.onDestroy()
@@ -202,6 +204,45 @@ class OverlayService : LifecycleService() {
      * 퀵 바를 끌면 손가락을 따라오고, 놓으면 가까운 쪽 가장자리로 미끄러져 붙는다. 높이와 방향은 저장한다.
      * 안쪽으로 끌면 끈 만큼 바로 떨어지고, [liftDistance] 만큼 떨어지는 동안 손잡이 모양이 따라 바뀐다.
      */
+    /** 퀵 바를 끄는 동안 뜨는 끄기 영역과, 손가락이 그 위에 있는지. */
+    private var removeTarget: OverlayWindow? = null
+    private val removeArmed = MutableStateFlow(false)
+
+    private fun showRemoveTarget() {
+        removeArmed.value = false
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = (REMOVE_MARGIN_DP * resources.displayMetrics.density).roundToInt()
+        }
+        removeTarget = addOverlayWindow(params) {
+            MoaTabTheme {
+                val armed by removeArmed.collectAsState()
+                RemoveTarget(armed)
+            }
+        }
+    }
+
+    private fun hideRemoveTarget() {
+        removeTarget?.remove()
+        removeTarget = null
+    }
+
+    /** 오버레이를 끈다. 앱의 전원 버튼을 끈 것과 같다. */
+    private fun turnOff() {
+        quickBar?.setVisible(false)
+        toast(getString(R.string.overlay_removed))
+        lifecycleScope.launch {
+            settings.setOverlayEnabled(false)
+            stopSelf()
+        }
+    }
+
     private val quickBarDrag = object : WindowDragListener {
         private var startInward = 0
         private var startY = 0
@@ -221,7 +262,20 @@ class OverlayService : LifecycleService() {
         // 바 안의 목록을 넘길 수 있을 때 위아래로 미는 손짓은 목록에 맡긴다. 바는 옆으로 끌어 옮긴다.
         override fun canStart(dx: Float, dy: Float) = !barScrollable || abs(dx) > abs(dy)
 
+        override fun onPointer(rawX: Float, rawY: Float) {
+            val (_, area) = screenAndUsableArea()
+            val density = resources.displayMetrics.density
+            val centerX = area.x + area.width / 2f
+            val centerY = area.y + area.height - (REMOVE_MARGIN_DP + REMOVE_WINDOW_DP / 2f) * density
+            val armed = hypot(rawX - centerX, rawY - centerY) <= REMOVE_REACH_DP * density
+            if (armed != removeArmed.value) {
+                removeArmed.value = armed
+                if (armed) quickBar?.tick()
+            }
+        }
+
         override fun onStart() {
+            showRemoveTarget()
             snapJob?.cancel()
             startInward = barInward
             startY = clamp((barOffset * screenAndUsableArea().second.height).roundToInt())
@@ -248,6 +302,10 @@ class OverlayService : LifecycleService() {
         }
 
         override fun onEnd(rawX: Float) {
+            val armed = removeArmed.value
+            hideRemoveTarget()
+            // 끄기 영역에 놓았으면 바의 자리는 저장하지 않는다.
+            if (armed) return turnOff()
             val (screen, area) = screenAndUsableArea()
             val side = if (rawX < screen.width / 2f) QuickBarSide.LEFT else QuickBarSide.RIGHT
             if (side != barSide.value) {

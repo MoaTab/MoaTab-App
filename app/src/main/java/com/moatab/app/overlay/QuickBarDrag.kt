@@ -20,6 +20,10 @@ internal interface WindowDragListener {
     fun canStart(dx: Float, dy: Float): Boolean = true
 
     fun onStart()
+
+    /** 끄는 동안 손가락의 화면 좌표. [onDrag] 보다 먼저 불린다. */
+    fun onPointer(rawX: Float, rawY: Float) = Unit
+
     fun onDrag(dx: Int, dy: Int)
 
     /** 손을 뗐다. [rawX] 는 뗀 곳의 화면 x 좌표. */
@@ -82,7 +86,10 @@ internal class DraggableFrame(
                         passed = true
                     }
                 }
-                if (dragging) listener.onDrag(dx.roundToInt(), dy.roundToInt())
+                if (dragging) {
+                    listener.onPointer(event.rawX, event.rawY)
+                    listener.onDrag(dx.roundToInt(), dy.roundToInt())
+                }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
                 dragging = false

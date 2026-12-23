@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import android.view.HapticFeedbackConstants
 import android.content.Context
 import android.annotation.SuppressLint
 import android.view.MotionEvent
@@ -26,6 +27,11 @@ internal class OverlayWindow(
         } catch (_: IllegalArgumentException) {
             // 이미 지워진 창이다.
         }
+    }
+
+    /** 짧은 진동 한 번. */
+    fun tick() {
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 
     /** 지금 그려진 창 너비(px). */
