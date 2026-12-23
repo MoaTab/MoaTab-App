@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import com.moatab.app.MainActivity
 import com.moatab.app.data.settings.DEFAULT_BAR_TRANSPARENCY
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.Density
@@ -318,8 +319,7 @@ class OverlayService : LifecycleService() {
      */
     private fun launchSplit(item: TaskWithWebViews) {
         if (SplitScreenService.isRequired && !SplitScreenService.isEnabled) {
-            toast(getString(R.string.split_need_service))
-            SplitScreenService.openAccessibilitySettings(this)
+            startActivity(MainActivity.splitGuideIntent(this))
             return
         }
         val top = item.task.splitTopPackage?.let(::launchIntentFor)

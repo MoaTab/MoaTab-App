@@ -1,5 +1,6 @@
 package com.moatab.app.ui.settings
 
+import com.moatab.app.ui.common.SplitAccessibilityGuide
 import androidx.compose.material3.SliderState
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -139,6 +140,8 @@ internal fun SettingsContent(
     onOpenLicenses: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showSplitGuide by remember { mutableStateOf(false) }
+    if (showSplitGuide) SplitAccessibilityGuide(onDismiss = { showSplitGuide = false })
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     var confirmOverlayReset by remember { mutableStateOf(false) }
@@ -225,7 +228,7 @@ internal fun SettingsContent(
             SettingsRow(
                 if (SplitScreenService.isRequired) R.string.settings_split_title else R.string.settings_split_ratio_title,
                 R.string.settings_split_row_desc,
-                onClick = { SplitScreenService.openAccessibilitySettings(context) },
+                onClick = { showSplitGuide = true },
             ) { Chevron() }
         }
 

@@ -1,5 +1,10 @@
 package com.moatab.app
 
+import com.moatab.app.ui.common.SplitAccessibilityGuide
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import android.content.Intent
+import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,9 +26,13 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var settings: SettingsRepository
 
+    /** 오버레이에서 화면 분할을 실행하려다 서비스가 꺼져 있어 안내를 띄워야 하는지. */
+    private var showSplitGuide by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) showSplitGuide = intent.getBooleanExtra(EXTRA_SPLIT_GUIDE, false)
         setContent {
             val mode by settings.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
             val dark = when (mode) {
@@ -42,12 +51,25 @@ class MainActivity : ComponentActivity() {
             }
             MoaTabTheme(darkTheme = dark) {
                 MoaTabNavHost()
+                if (showSplitGuide) SplitAccessibilityGuide(onDismiss = { showSplitGuide = false })
             }
         }
     }
 
-    private companion object {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_SPLIT_GUIDE, false)) showSplitGuide = true
+    }
+
+    companion object {
+        private const val EXTRA_SPLIT_GUIDE = "split_guide"
+
+        /** 화면 분할 접근성 안내를 띄운 앱 화면. */
+        fun splitGuideIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_SPLIT_GUIDE, true)
+
         /** 내비게이션 바 아이콘을 어둡게 못 바꾸는 Android 8.0 미만에서만 쓰이는 바탕. */
-        val NAV_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+        private val NAV_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }
