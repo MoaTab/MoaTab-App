@@ -20,6 +20,7 @@ import android.view.View
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
+import com.moatab.app.R
 
 /** 다른 앱 위에 떠 있는 Compose 창 하나. 지울 때는 [remove]. */
 internal class OverlayWindow(
@@ -106,8 +107,8 @@ internal class OverlayWindow(
             val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             view.draw(Canvas(picture))
             val image = ImageView(view.context).apply { setImageBitmap(picture) }
-            // 임시 창은 포커스도 터치도 받지 않는다.
-            val passive = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            // 임시 창은 포커스를 받지 않는다. 터치를 안 받게 하면 Android 12+ 가 흐리게 그리므로 그대로 둔다.
+            val passive = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
             windowManager.addView(
                 image,
                 WindowManager.LayoutParams().apply {
@@ -119,14 +120,27 @@ internal class OverlayWindow(
         }.getOrNull()
     }
 
+    /** 나타나고 사라지는 효과를 끈다. 다시 붙이기 전에 불러야 떼는 것도 바로 된다. */
+    private fun stopAnimating() {
+        if (params.windowAnimations == R.style.Animation_MoaTab_Instant) return
+        params.windowAnimations = R.style.Animation_MoaTab_Instant
+        apply()
+    }
+
     private fun reattach() {
         try {
             windowManager.removeViewImmediate(view)
+            // 새로 붙은 창은 웹 페이지를 다시 그리기 전까지 비어 보이므로 투명하게 두고, 그동안 아래의 임시 창이 보인다.
+            params.alpha = 0f
             windowManager.addView(view, params)
         } catch (_: IllegalArgumentException) {
             // 이미 지워진 창이다.
             return
         }
+        view.postDelayed({
+            params.alpha = 1f
+            apply()
+        }, REDRAW_MS)
         view.postDelayed({ showKeyboardIfTyping() }, REFOCUS_MS)
     }
 
@@ -235,16 +249,23 @@ internal class OverlayWindow(
          * 깜빡이지 않게 옮기는 동안은 같은 그림의 임시 창이 자리를 지킨다.
          */
         fun raise(windows: List<OverlayWindow>) {
+            windows.forEach { it.stopAnimating() }
             val ghosts = windows.mapNotNull { window -> window.ghost()?.let { window to it } }
             val main = Handler(Looper.getMainLooper())
             // 임시 창이 화면에 그려진 뒤에 옮기고, 옮긴 창이 그려진 뒤에 임시 창을 지운다.
             main.postDelayed({
                 windows.filter { it in live }.forEach { it.reattach() }
-                main.postDelayed({ ghosts.forEach { (window, ghost) -> window.removeGhost(ghost) } }, RAISE_DRAW_MS)
+                main.postDelayed({ ghosts.forEach { (window, ghost) -> window.removeGhost(ghost) } }, REDRAW_MS + OVERLAP_MS)
             }, RAISE_DRAW_MS)
         }
 
-        /** 창 하나가 처음 그려지기까지 넉넉한 시간. */
+        /** 다시 붙인 창의 웹 페이지가 다시 그려지기까지 넉넉한 시간. 그동안 임시 창이 보인다. */
+        private const val REDRAW_MS = 300L
+
+        /** 다시 붙인 창이 보이게 한 뒤 임시 창을 지우기까지 겹쳐 두는 시간. */
+        private const val OVERLAP_MS = 160L
+
+        /** 임시 창이 처음 그려지기까지 넉넉한 시간. */
         private const val RAISE_DRAW_MS = 64L
 
         /** 웹 페이지에서 글을 쓰는 칸에 커서가 있는지. */
