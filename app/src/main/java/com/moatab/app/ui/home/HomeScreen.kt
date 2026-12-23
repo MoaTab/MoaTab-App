@@ -1,5 +1,10 @@
 package com.moatab.app.ui.home
 
+import com.moatab.app.ui.tasks.TaskListViewModel
+import com.moatab.app.ui.tasks.TaskActions
+import com.moatab.app.data.local.TaskGroupEntity
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.unit.toOffset
@@ -69,8 +74,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
 import com.moatab.app.data.settings.QuickBarSide
-import com.moatab.app.ui.common.MenuRow
-import com.moatab.app.ui.common.AppDropdownMenu
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.TightSpacing
 import com.moatab.app.ui.theme.CssLineHeight
@@ -116,6 +119,9 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
     val startedAt by viewModel.overlayStartedAt.collectAsStateWithLifecycle()
     val side by viewModel.quickBarSide.collectAsStateWithLifecycle()
     val requestPermission = rememberPermissionRequester()
+    // 작업의 더보기 메뉴는 작업 목록 탭과 같은 동작을 쓴다.
+    val tasksViewModel: TaskListViewModel = hiltViewModel()
+    val tasksState by tasksViewModel.uiState.collectAsStateWithLifecycle()
 
     // 설정 화면에서 돌아오면 권한 상태를 다시 읽어 배너를 갱신한다.
     LifecycleResumeEffect(Unit) {
@@ -148,6 +154,10 @@ fun HomeRoute(viewModel: HomeViewModel = hiltViewModel()) {
                 OverlayService.run(context, item.task.id)
             }
         },
+        taskGroups = tasksState.groups,
+        onDeleteTask = tasksViewModel::delete,
+        onEditTask = tasksViewModel::edit,
+        onMoveTask = tasksViewModel::moveTask,
         startedAtMillis = startedAt,
         quickBarSide = side,
     )
@@ -168,10 +178,17 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onRemoveQuickTask: (Long) -> Unit = {},
     onRunQuickTask: (TaskWithWebViews) -> Unit = {},
+    taskGroups: List<TaskGroupEntity> = emptyList(),
+    onDeleteTask: (TaskWithWebViews) -> Unit = {},
+    onEditTask: (TaskWithWebViews, String, Int) -> Unit = { _, _, _ -> },
+    onMoveTask: (TaskWithWebViews, Long?) -> Unit = { _, _ -> },
     startedAtMillis: Long? = null,
     quickBarSide: QuickBarSide = QuickBarSide.RIGHT,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
+    var selectedId by remember { mutableStateOf<Long?>(null) }
+    // 더보기 메뉴를 누른 타일 곁에 띄우려고 버튼 위치(창 기준)를 기억한다.
+    val moreBounds = remember { mutableMapOf<Long, Rect>() }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -230,10 +247,8 @@ fun HomeScreen(
                 Spacer(Modifier.height(28.dp))
                 TaskListSection(
                     tasks = quick.all,
-                    onToggleQuick = { item ->
-                        if (item.task.quickSlot != null) onRemoveQuickTask(item.task.id) else onPickQuickTask(item.task.id)
-                    },
-                    quickFull = !quick.canAdd,
+                    onMore = { selectedId = it },
+                    onMorePlaced = { id, bounds -> moreBounds[id] = bounds },
                 )
             }
         }
@@ -276,6 +291,22 @@ fun HomeScreen(
                     },
             )
         }
+
+        TaskActions(
+            tasks = quick.all,
+            groups = taskGroups,
+            selectedId = selectedId,
+            anchor = selectedId?.let { moreBounds[it] } ?: Rect.Zero,
+            quickFull = !quick.canAdd,
+            onDismiss = { selectedId = null },
+            onRun = onRunQuickTask,
+            onToggleQuick = { item ->
+                if (item.task.quickSlot != null) onRemoveQuickTask(item.task.id) else onPickQuickTask(item.task.id)
+            },
+            onDelete = onDeleteTask,
+            onEdit = onEditTask,
+            onMoveTask = onMoveTask,
+        )
 
         if (showPicker) {
             QuickTaskPickerSheet(
@@ -592,8 +623,8 @@ private fun SectionHeader(title: String, count: String) {
 @Composable
 private fun TaskListSection(
     tasks: List<TaskWithWebViews>,
-    quickFull: Boolean,
-    onToggleQuick: (TaskWithWebViews) -> Unit,
+    onMore: (Long) -> Unit,
+    onMorePlaced: (Long, Rect) -> Unit,
 ) {
     Column {
         SectionHeader(title = stringResource(R.string.home_tasks_title), count = tasks.size.toString())
@@ -603,27 +634,13 @@ private fun TaskListSection(
             modifier = Modifier.padding(horizontal = 20.dp),
         ) {
             tasks.forEach { item ->
-                var menuOpen by remember { mutableStateOf(false) }
-                val isQuick = item.task.quickSlot != null
+                val id = item.task.id
                 TaskRow(
                     item = item,
                     subtitle = describeShort(item),
-                    onMore = { menuOpen = true },
-                    menu = {
-                        AppDropdownMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
-                            MenuRow(
-                                label = stringResource(
-                                    if (isQuick) R.string.task_action_quick_remove else R.string.task_action_quick_add,
-                                ),
-                                icon = R.drawable.ic_glyph_star,
-                                enabled = isQuick || !quickFull,
-                                onClick = {
-                                    menuOpen = false
-                                    onToggleQuick(item)
-                                },
-                            )
-                        }
-                    },
+                    onMore = { onMore(id) },
+                    onClick = { onMore(id) },
+                    moreModifier = Modifier.onGloballyPositioned { onMorePlaced(id, it.boundsInWindow()) },
                 )
             }
         }

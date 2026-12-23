@@ -147,9 +147,6 @@ fun TaskListScreen(
     var selectedId by remember { mutableStateOf<Long?>(null) }
     // 더보기 메뉴를 누른 타일 곁에 띄우려고 버튼 위치(창 기준)를 기억한다.
     val moreBounds = remember { mutableMapOf<Long, Rect>() }
-    var confirmDeleteId by remember { mutableStateOf<Long?>(null) }
-    var editId by remember { mutableStateOf<Long?>(null) }
-    var movingId by remember { mutableStateOf<Long?>(null) }
     var creatingGroup by remember { mutableStateOf(false) }
     var groupMenuId by remember { mutableStateOf<Long?>(null) }
     var renamingGroupId by remember { mutableStateOf<Long?>(null) }
@@ -157,10 +154,6 @@ fun TaskListScreen(
     // 미분류는 DB 에 행이 없어 접힘 상태를 화면에서만 들고 있는다.
     var uncategorizedCollapsed by remember { mutableStateOf(false) }
 
-    val toEdit = state.tasks.firstOrNull { it.task.id == editId }
-    val selected = state.tasks.firstOrNull { it.task.id == selectedId }
-    val toDelete = state.tasks.firstOrNull { it.task.id == confirmDeleteId }
-    val moving = state.tasks.firstOrNull { it.task.id == movingId }
     val groupMenu = state.groups.firstOrNull { it.id == groupMenuId }
     val renaming = state.groups.firstOrNull { it.id == renamingGroupId }
     val deletingGroup = state.groups.firstOrNull { it.id == deletingGroupId }
@@ -234,70 +227,18 @@ fun TaskListScreen(
             }
         }
 
-        if (selected != null) {
-            TaskMenu(
-                item = selected,
-                anchor = moreBounds[selected.task.id] ?: Rect.Zero,
-                onRun = {
-                    onRun(selected)
-                    selectedId = null
-                },
-                quickFull = state.quickCount >= QUICK_MAX,
-                onToggleQuick = {
-                    onToggleQuick(selected)
-                    selectedId = null
-                },
-                onMove = {
-                    movingId = selected.task.id
-                    selectedId = null
-                },
-                onEdit = {
-                    editId = selected.task.id
-                    selectedId = null
-                },
-                onDelete = {
-                    confirmDeleteId = selected.task.id
-                    selectedId = null
-                },
-                onDismiss = { selectedId = null },
-            )
-        }
-    }
-    if (moving != null) {
-        MoveSheet(
+        TaskActions(
+            tasks = state.tasks,
             groups = state.groups,
-            currentGroupId = moving.task.groupId,
-            onPick = {
-                onMoveTask(moving, it)
-                movingId = null
-            },
-            onDismiss = { movingId = null },
-        )
-    }
-    if (toEdit != null) {
-        TaskEditDialog(
-            item = toEdit,
-            onSave = { title, color ->
-                onEdit(toEdit, title, color)
-                editId = null
-            },
-            onDismiss = { editId = null },
-        )
-    }
-    if (toDelete != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDeleteId = null },
-            title = { Text(stringResource(R.string.task_delete_title, toDelete.task.title)) },
-            text = { Text(stringResource(R.string.task_delete_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    onDelete(toDelete)
-                    confirmDeleteId = null
-                }) { Text(stringResource(R.string.task_delete_confirm)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDeleteId = null }) { Text(stringResource(R.string.task_delete_cancel)) }
-            },
+            selectedId = selectedId,
+            anchor = selectedId?.let { moreBounds[it] } ?: Rect.Zero,
+            quickFull = state.quickCount >= QUICK_MAX,
+            onDismiss = { selectedId = null },
+            onRun = onRun,
+            onToggleQuick = onToggleQuick,
+            onDelete = onDelete,
+            onEdit = onEdit,
+            onMoveTask = onMoveTask,
         )
     }
     if (creatingGroup) {
@@ -451,6 +392,99 @@ private fun SectionHeader(
             ),
             tint = colors.onSurfaceVariant,
             modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/**
+ * 작업 하나의 더보기 메뉴와, 거기서 이어지는 그룹 옮기기·수정·삭제. 작업 목록과 홈이 함께 쓴다.
+ * 화면을 덮는 메뉴라 화면 전체를 채우는 Box 안에서 부른다. [selectedId] 가 null 이면 메뉴는 닫혀 있다.
+ */
+@Composable
+internal fun TaskActions(
+    tasks: List<TaskWithWebViews>,
+    groups: List<TaskGroupEntity>,
+    selectedId: Long?,
+    anchor: Rect,
+    quickFull: Boolean,
+    onDismiss: () -> Unit,
+    onRun: (TaskWithWebViews) -> Unit,
+    onToggleQuick: (TaskWithWebViews) -> Unit,
+    onDelete: (TaskWithWebViews) -> Unit,
+    onEdit: (TaskWithWebViews, String, Int) -> Unit,
+    onMoveTask: (TaskWithWebViews, Long?) -> Unit,
+) {
+    var confirmDeleteId by remember { mutableStateOf<Long?>(null) }
+    var editId by remember { mutableStateOf<Long?>(null) }
+    var movingId by remember { mutableStateOf<Long?>(null) }
+    val selected = tasks.firstOrNull { it.task.id == selectedId }
+    val toEdit = tasks.firstOrNull { it.task.id == editId }
+    val toDelete = tasks.firstOrNull { it.task.id == confirmDeleteId }
+    val moving = tasks.firstOrNull { it.task.id == movingId }
+
+    if (selected != null) {
+        TaskMenu(
+            item = selected,
+            anchor = anchor,
+            onRun = {
+                onRun(selected)
+                onDismiss()
+            },
+            quickFull = quickFull,
+            onToggleQuick = {
+                onToggleQuick(selected)
+                onDismiss()
+            },
+            onMove = {
+                movingId = selected.task.id
+                onDismiss()
+            },
+            onEdit = {
+                editId = selected.task.id
+                onDismiss()
+            },
+            onDelete = {
+                confirmDeleteId = selected.task.id
+                onDismiss()
+            },
+            onDismiss = onDismiss,
+        )
+    }
+    if (moving != null) {
+        MoveSheet(
+            groups = groups,
+            currentGroupId = moving.task.groupId,
+            onPick = {
+                onMoveTask(moving, it)
+                movingId = null
+            },
+            onDismiss = { movingId = null },
+        )
+    }
+    if (toEdit != null) {
+        TaskEditDialog(
+            item = toEdit,
+            onSave = { title, color ->
+                onEdit(toEdit, title, color)
+                editId = null
+            },
+            onDismiss = { editId = null },
+        )
+    }
+    if (toDelete != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteId = null },
+            title = { Text(stringResource(R.string.task_delete_title, toDelete.task.title)) },
+            text = { Text(stringResource(R.string.task_delete_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(toDelete)
+                    confirmDeleteId = null
+                }) { Text(stringResource(R.string.task_delete_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteId = null }) { Text(stringResource(R.string.task_delete_cancel)) }
+            },
         )
     }
 }
