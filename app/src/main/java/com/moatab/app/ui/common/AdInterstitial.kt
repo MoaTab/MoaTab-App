@@ -1,5 +1,11 @@
 package com.moatab.app.ui.common
 
+import com.moatab.app.ui.theme.MoaTabTheme
+import com.moatab.app.overlay.OverlayWindow
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,39 +37,58 @@ import com.moatab.app.R
 @Composable
 internal fun AdInterstitialPreview(onClose: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // 퀵 바와 웹 창은 광고를 가리므로 광고가 앞에 있는 동안만 감춘다.
+    LifecycleResumeEffect(Unit) {
+        OverlayWindow.setAllHidden(true)
+        onPauseOrDispose { OverlayWindow.setAllHidden(false) }
+    }
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
         Box(modifier = Modifier.fillMaxSize().background(colors.surface).safeDrawingPadding()) {
-            Text(
-                text = stringResource(R.string.ad_badge),
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(16.dp)
-                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(4.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_close_line),
-                    contentDescription = stringResource(R.string.ad_close),
-                    tint = colors.onSurface,
-                    modifier = Modifier.size(24.dp),
-                )
+            // '광고' 표시와 ✕ 는 같은 줄에서 세로 가운데를 맞춘다.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp).height(44.dp),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .height(22.dp)
+                        .border(1.dp, MoaTabTheme.extraColors.outlineStrong, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 7.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ad_badge),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close_line),
+                        contentDescription = stringResource(R.string.ad_close),
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.align(Alignment.Center),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 24.dp)
+                    .background(colors.surfaceContainerLow, RoundedCornerShape(8.dp))
+                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(8.dp)),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_image_line),
                     contentDescription = null,
                     tint = colors.onSurfaceVariant,
-                    modifier = Modifier.size(64.dp),
+                    modifier = Modifier.size(48.dp),
                 )
                 Text(stringResource(R.string.ad_interstitial_sample), style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
             }

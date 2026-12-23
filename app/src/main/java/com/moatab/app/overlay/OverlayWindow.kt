@@ -48,8 +48,17 @@ internal class OverlayWindow(
         apply()
     }
 
+    /** 창이 스스로 보이려 하는지. [setAllHidden] 으로 잠시 감춘 것은 여기에 남기지 않는다. */
+    private var shown = true
+
     /** 창을 감추거나 다시 보인다. 감춘 창은 터치도 받지 않는다. 웹뷰는 지우지 않고 그대로 둔다. */
     fun setVisible(visible: Boolean) {
+        shown = visible
+        applyVisibility()
+    }
+
+    private fun applyVisibility() {
+        val visible = shown && !allHidden
         view.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
         params.flags = if (visible) {
             params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -68,12 +77,30 @@ internal class OverlayWindow(
     }
 
     fun remove() {
+        live -= this
         try {
             windowManager.removeViewImmediate(view)
         } catch (_: IllegalArgumentException) {
             // 이미 지워진 창이다.
         }
         owner.destroy()
+    }
+
+    /** 창은 모두 메인 스레드에서만 만들고 바꾼다. */
+    companion object {
+        private val live = mutableSetOf<OverlayWindow>()
+        private var allHidden = false
+
+        /** 앱의 전면 광고를 가리지 않게 모든 창을 잠시 감춘다. 되돌리면 저마다의 상태로 돌아온다. */
+        fun setAllHidden(hidden: Boolean) {
+            allHidden = hidden
+            live.forEach { it.applyVisibility() }
+        }
+
+        fun track(window: OverlayWindow) {
+            live += window
+            if (allHidden) window.applyVisibility()
+        }
     }
 }
 
@@ -100,7 +127,7 @@ internal fun Context.addOverlayWindow(
     owner.attachTo(view)
     owner.resume()
     windowManager.addView(view, params)
-    return OverlayWindow(windowManager, view, owner, params)
+    return OverlayWindow(windowManager, view, owner, params).also(OverlayWindow::track)
 }
 
 /** 손가락의 화면 좌표로 위아래 이동량을 알려 준다. */
