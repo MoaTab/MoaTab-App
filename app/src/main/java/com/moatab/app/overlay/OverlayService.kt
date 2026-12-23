@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import com.moatab.app.data.settings.DEFAULT_BAR_TRANSPARENCY
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
@@ -79,7 +80,7 @@ class OverlayService : LifecycleService() {
 
     /** 설정에서 고른 퀵 바의 크기 배율과 투명도. */
     private val barScale = MutableStateFlow(1f)
-    private val barTransparency = MutableStateFlow(0f)
+    private val barTransparency = MutableStateFlow(DEFAULT_BAR_TRANSPARENCY)
     private val barSide = MutableStateFlow(QuickBarSide.RIGHT)
 
     private var quickBar: OverlayWindow? = null

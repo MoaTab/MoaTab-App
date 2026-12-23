@@ -1,5 +1,14 @@
 package com.moatab.app.ui.settings
 
+import androidx.compose.material3.SliderState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.ExperimentalMaterial3Api
 import kotlin.math.roundToInt
 import androidx.compose.material3.Slider
 import android.webkit.CookieManager
@@ -155,8 +164,21 @@ internal fun SettingsContent(
 
         SectionTitle(R.string.settings_section_overlay)
         SettingsGroup {
-            SliderRow(R.string.settings_bar_size_title, scale, 0.7f..1.3f, onScaleChange, first = true)
-            SliderRow(R.string.settings_bar_transparency_title, transparency, 0f..0.6f, onTransparencyChange)
+            SliderRow(
+                R.string.settings_bar_size_title,
+                R.string.settings_bar_size_desc,
+                scale,
+                0.7f..1.3f,
+                onScaleChange,
+                first = true,
+            )
+            SliderRow(
+                R.string.settings_bar_transparency_title,
+                R.string.settings_bar_transparency_desc,
+                transparency,
+                0f..0.6f,
+                onTransparencyChange,
+            )
             SettingsRow(
                 R.string.settings_overlay_reset_title,
                 R.string.settings_overlay_reset_desc,
@@ -336,42 +358,85 @@ private fun Chevron() {
     )
 }
 
-/** 제목과 지금 값(%), 그 아래 10% 단위 막대. 움직이는 대로 저장해 떠 있는 퀵 바에 바로 보인다. */
+/** 제목·설명과 지금 값(%), 그 아래 5% 단위 막대. 움직이는 대로 저장해 떠 있는 퀵 바에 바로 보인다. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SliderRow(
     title: Int,
+    desc: Int,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
     first: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    // 디자인의 막대 색. 어두운 테마의 빈 부분과 손잡이 안쪽은 색 구성에 없는 값이다.
+    val dark = colors.surface.luminance() < 0.5f
+    val rest = if (dark) Color(0xFF3A3F48) else Color(0xFFE6E8EC)
+    val knob = if (dark) Color(0xFFECEEF1) else Color.White
+    val active = colors.primary
+    val name = stringResource(title)
+    val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+
     if (!first) Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant))
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(title),
-                style = type(15, 22, FontWeight.SemiBold),
-                color = colors.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${(value * 100).roundToInt()}%",
-                style = type(13, 18, FontWeight.Normal),
-                color = colors.onSurfaceVariant,
-            )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 118.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = name, style = type(15, 22, FontWeight.SemiBold), color = colors.onSurface)
+                Text(
+                    text = stringResource(desc),
+                    style = type(12, 16, FontWeight.Normal),
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 1.dp),
+                )
+            }
+            Text(text = percent(value), style = type(15, 22, FontWeight.SemiBold), color = colors.onSurface)
         }
+        val state = remember { SliderState(value = value, trackRange = range) }
+        state.value = value
         Slider(
-            value = value,
+            state = state,
             onValueChange = {
-                // 0.1 단위로 맞춰, 값이 바뀔 때만 저장한다.
-                val next = (it * 10).roundToInt() / 10f
+                // 5% 단위로 맞춰, 값이 바뀔 때만 저장한다.
+                val next = (it * 20).roundToInt() / 20f
                 if (next != value) onChange(next)
             },
-            valueRange = range,
+            modifier = Modifier
+                .padding(top = 8.dp)
+                .height(28.dp)
+                .semantics { contentDescription = name },
+            thumb = {
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .background(knob, CircleShape)
+                        .border(2.dp, active, CircleShape),
+                )
+            },
+            track = {
+                Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+                    // 트랙은 손잡이 가운데가 움직이는 폭이라, 양끝을 손잡이 반지름만큼 늘려 그린다.
+                    val edge = 11.dp.toPx()
+                    val round = CornerRadius(size.height / 2f)
+                    drawRoundRect(rest, Offset(-edge, 0f), Size(size.width + edge * 2, size.height), round)
+                    drawRoundRect(active, Offset(-edge, 0f), Size(size.width * fraction + edge, size.height), round)
+                }
+            },
         )
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (end in listOf(range.start, range.endInclusive)) {
+                Text(text = percent(end), style = type(12, 16, FontWeight.Normal), color = colors.onSurfaceVariant)
+            }
+        }
     }
 }
+
+private fun percent(value: Float): String = "${(value * 100).roundToInt()}%"
 
 /** 스위치: 48x28 알약. 켜짐은 주 색 바탕에 흰 원(22), 꺼짐은 회색 바탕에 테두리와 작은 원(16). */
 @Composable

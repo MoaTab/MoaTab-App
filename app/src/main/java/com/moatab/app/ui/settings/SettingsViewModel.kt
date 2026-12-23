@@ -1,8 +1,8 @@
 package com.moatab.app.ui.settings
 
+import com.moatab.app.data.settings.DEFAULT_BAR_TRANSPARENCY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.data.settings.ThemeMode
 import com.moatab.app.permission.PermissionRepository
@@ -24,7 +24,7 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1f)
 
     val quickBarTransparency: StateFlow<Float> = settings.quickBarTransparency
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0f)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DEFAULT_BAR_TRANSPARENCY)
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.SYSTEM)
@@ -66,12 +66,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setDesktopMode(value) }
     }
 
-    /** 오버레이 기본값으로 되돌리기: 퀵 바의 위치(오른쪽 가운데)·크기·투명도. */
+    /** 퀵 바의 크기·투명도를 기본값으로 되돌린다. 위치는 그대로 둔다. */
     fun resetOverlayDefaults() {
         viewModelScope.launch {
-            settings.setQuickBarPosition(QuickBarSide.RIGHT, 0f)
             settings.setQuickBarScale(1f)
-            settings.setQuickBarTransparency(0f)
+            settings.setQuickBarTransparency(DEFAULT_BAR_TRANSPARENCY)
         }
     }
 }

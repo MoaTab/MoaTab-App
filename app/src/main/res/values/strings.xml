@@ -71,10 +71,12 @@
     <string name="settings_section_data">데이터 &amp; 백업</string>
     <string name="settings_section_about">앱 정보</string>
     <string name="settings_bar_size_title">퀵 바 크기</string>
+    <string name="settings_bar_size_desc">아이콘과 글자가 함께 커지고 작아져요</string>
     <string name="settings_bar_transparency_title">퀵 바 투명도</string>
-    <string name="settings_overlay_reset_title">오버레이 크기 및 투명도 초기화</string>
-    <string name="settings_overlay_reset_desc">기본 렌더링 값으로 되돌리기</string>
-    <string name="settings_overlay_reset_confirm">오버레이 설정을 기본값으로 되돌릴까요?</string>
+    <string name="settings_bar_transparency_desc">높일수록 뒤 화면이 더 비쳐요</string>
+    <string name="settings_overlay_reset_title">퀵 바 크기·투명도 초기화</string>
+    <string name="settings_overlay_reset_desc">크기 100%, 투명도 5%로 되돌리기</string>
+    <string name="settings_overlay_reset_confirm">퀵 바 크기와 투명도를 기본값으로 되돌릴까요?</string>
     <string name="settings_reset_action">초기화</string>
     <string name="settings_boot_title">부팅 시 자동 시작</string>
     <string name="settings_boot_desc">기기를 켜면 오버레이 서비스 자동 실행</string>

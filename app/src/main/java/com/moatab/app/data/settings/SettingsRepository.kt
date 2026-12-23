@@ -76,8 +76,8 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.QUICK_BAR_SCALE] = value }
     }
 
-    /** 퀵 작업 바의 투명도. 0 이 기본(불투명). */
-    val quickBarTransparency: Flow<Float> = dataStore.data.map { it[Keys.QUICK_BAR_TRANSPARENCY] ?: 0f }
+    /** 퀵 작업 바의 투명도. 0 이 불투명. */
+    val quickBarTransparency: Flow<Float> = dataStore.data.map { it[Keys.QUICK_BAR_TRANSPARENCY] ?: DEFAULT_BAR_TRANSPARENCY }
 
     suspend fun setQuickBarTransparency(value: Float) {
         dataStore.edit { it[Keys.QUICK_BAR_TRANSPARENCY] = value }
@@ -116,3 +116,6 @@ class SettingsRepository @Inject constructor(
         val DESKTOP_MODE = booleanPreferencesKey("desktop_mode")
     }
 }
+
+/** 퀵 바 투명도의 기본값. */
+const val DEFAULT_BAR_TRANSPARENCY = 0.05f
