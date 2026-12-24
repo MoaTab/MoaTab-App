@@ -34,6 +34,11 @@ class AppViewModel @Inject constructor(
         }
     }
 
+    /** 산 적이 없으면 [show]. 온보딩을 마친 뒤 프리미엄을 한 번 소개한다. */
+    fun offerPremium(show: () -> Unit) {
+        viewModelScope.launch { if (!premiumRepository.premium.first()) show() }
+    }
+
     /** 저장된 값을 읽기 전에는 null. 시작 화면을 정할 때만 쓴다. */
     val onboardingDone: StateFlow<Boolean?> = settings.onboardingDone
         .map<Boolean, Boolean?> { it }

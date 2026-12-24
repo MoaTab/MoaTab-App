@@ -78,6 +78,7 @@ private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
                     onFinished = {
                         backStack.add(Main)
                         backStack.remove(Onboarding)
+                        appViewModel.offerPremium { premiumReason = PremiumReason.TILE }
                     },
                 )
             }
