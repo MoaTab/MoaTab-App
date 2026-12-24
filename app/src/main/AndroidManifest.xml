@@ -20,6 +20,15 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- 웹 화면을 고를 때 띄울 기본 브라우저(Custom Tabs) -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
@@ -32,6 +41,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.MoaTab">
 
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -41,6 +54,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 브라우저 아래 막대의 버튼을 받는다. 화면은 없고 바로 앱으로 돌아간다. -->
+        <activity
+            android:name=".web.WebPickActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <activity
+            android:name=".web.FileChooserActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
             android:name=".overlay.OverlayService"
@@ -59,7 +85,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- 화면 분할 작업을 실행할 때 시스템의 화면 분할 동작을 호출하는 접근성 서비스 -->
+        <!-- Android 12 이하에서 화면 분할 작업을 실행할 때 시스템의 화면 분할 동작을 호출하는 접근성 서비스 -->
         <service
             android:name=".split.SplitScreenService"
             android:exported="true"

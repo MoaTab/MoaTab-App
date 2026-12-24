@@ -3,6 +3,9 @@ package com.moatab.app.ui.onboarding
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +51,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moatab.app.R
+import com.moatab.app.ui.theme.Radii
+import com.moatab.app.ui.theme.TightSpacing
+import com.moatab.app.ui.theme.keepAll
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.permission.AppPermission
 import com.moatab.app.permission.PermissionState
 import com.moatab.app.permission.rememberPermissionRequester
@@ -57,13 +64,13 @@ private enum class OnboardingStep { INTRO_1, INTRO_2, INTRO_3, PERMISSIONS, NOTE
 
 // 캔버스 "온보딩" 디자인(390x844)의 글자 수치를 그대로 옮긴 스타일.
 private fun type(size: Int, line: Int, weight: FontWeight) =
-    TextStyle(fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    TextStyle(fontSize = size.sp, lineHeight = line.sp, lineHeightStyle = CssLineHeight, fontWeight = weight)
 
-private val PageTitle = type(24, 32, FontWeight.Bold)
+private val PageTitle = type(24, 32, FontWeight.SemiBold).copy(letterSpacing = TightSpacing)
 private val PageSubtitle = type(14, 20, FontWeight.Normal)
 private val IntroBody = type(15, 22, FontWeight.Normal)
 private val HeaderLabel = type(14, 20, FontWeight.SemiBold)
-private val CtaLabel = type(16, 24, FontWeight.Bold)
+private val CtaLabel = type(16, 24, FontWeight.SemiBold)
 
 @Composable
 fun OnboardingRoute(
@@ -117,23 +124,24 @@ fun OnboardingScreen(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
+                // 첫 장은 이전 버튼이 없어 글자를 본문과 같은 선(20dp)에서 시작한다.
+                modifier = Modifier
+                    .padding(start = if (stepIndex > 0) 12.dp else 20.dp, end = 12.dp, top = 8.dp)
+                    .height(44.dp),
             ) {
-                Box(
+                if (stepIndex > 0) Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(CircleShape)
-                        .then(if (stepIndex > 0) Modifier.clickable { stepIndex -= 1 } else Modifier),
+                        .clip(RoundedCornerShape(Radii.card))
+                        .clickable { stepIndex -= 1 },
                 ) {
-                    if (stepIndex > 0) {
-                        Icon(
-                            painterResource(R.drawable.ic_ob_back),
-                            contentDescription = stringResource(R.string.onboarding_back),
-                            tint = colors.onSurface,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
+                    Icon(
+                        painterResource(R.drawable.ic_ob_back),
+                        contentDescription = stringResource(R.string.onboarding_back),
+                        tint = colors.onSurface,
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
                 Text(
                     text = stringResource(R.string.onboarding_progress, stepIndex + 1, steps.size),
@@ -141,9 +149,9 @@ fun OnboardingScreen(
                     color = colors.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(2.dp))
             ProgressBar(current = stepIndex, total = steps.size, modifier = Modifier.padding(horizontal = 20.dp))
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(28.dp))
 
             Column(
                 modifier = Modifier
@@ -175,12 +183,14 @@ fun OnboardingScreen(
 
             if (step == OnboardingStep.PERMISSIONS) {
                 Text(
-                    text = stringResource(
-                        if (permissions.requiredGranted) {
-                            R.string.onboarding_permissions_done
-                        } else {
-                            R.string.onboarding_permissions_hint
-                        },
+                    text = keepAll(
+                        stringResource(
+                            if (permissions.requiredGranted) {
+                                R.string.onboarding_permissions_done
+                            } else {
+                                R.string.onboarding_permissions_hint
+                            },
+                        ),
                     ),
                     style = type(13, 19, FontWeight.Normal),
                     color = colors.onSurfaceVariant,
@@ -194,7 +204,7 @@ fun OnboardingScreen(
             Button(
                 onClick = { if (isLast) onStart() else stepIndex += 1 },
                 enabled = nextEnabled,
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(Radii.card),
                 colors = ButtonDefaults.buttonColors(
                     disabledContainerColor = colors.surfaceVariant,
                     disabledContentColor = colors.onSurfaceVariant,
@@ -202,7 +212,7 @@ fun OnboardingScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .height(56.dp),
+                    .height(52.dp),
             ) {
                 Text(
                     text = stringResource(if (isLast) R.string.onboarding_start else R.string.onboarding_next),
@@ -214,19 +224,19 @@ fun OnboardingScreen(
     }
 }
 
-/** 5칸 진행 막대: 높이 4dp, 칸 간격 6dp. 지나온 단계는 주 색, 남은 단계는 회색. */
+/** 5칸 진행 막대: 높이 2dp, 칸 간격 4dp. 지나온 단계는 본문색, 남은 단계는 회색. */
 @Composable
 private fun ProgressBar(current: Int, total: Int, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         repeat(total) { index ->
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(4.dp)
+                    .height(2.dp)
                     .background(
-                        color = if (index <= current) colors.primary else colors.surfaceVariant,
-                        shape = RoundedCornerShape(2.dp),
+                        color = if (index <= current) colors.onSurface else MoaTabTheme.extraColors.stepTrack,
+                        shape = RoundedCornerShape(1.dp),
                     ),
             )
         }
@@ -238,8 +248,8 @@ private fun ProgressBar(current: Int, total: Int, modifier: Modifier = Modifier)
 private fun IntroPage(art: IntroArt, title: String, body: String) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = colors.surfaceContainer,
+        shape = RoundedCornerShape(Radii.card),
+        color = MoaTabTheme.extraColors.panel,
         modifier = Modifier
             .fillMaxWidth()
             .height(440.dp),
@@ -251,7 +261,7 @@ private fun IntroPage(art: IntroArt, title: String, body: String) {
     Spacer(Modifier.height(24.dp))
     Text(text = title, style = PageTitle, color = colors.onSurface)
     Spacer(Modifier.height(8.dp))
-    Text(text = body, style = IntroBody, color = colors.onSurfaceVariant)
+    Text(text = keepAll(body), style = IntroBody, color = colors.onSurfaceVariant)
     Spacer(Modifier.height(16.dp))
 }
 
@@ -273,11 +283,12 @@ private fun PermissionsPage(
         color = colors.onSurfaceVariant,
     )
     Spacer(Modifier.height(22.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AppPermission.entries.forEach { permission ->
+    GroupedCard {
+        AppPermission.entries.forEachIndexed { index, permission ->
             PermissionTile(
                 permission = permission,
                 granted = permissions.isGranted(permission),
+                divider = index > 0,
                 onClick = { onRequestPermission(permission) },
             )
         }
@@ -285,10 +296,42 @@ private fun PermissionsPage(
     Spacer(Modifier.height(16.dp))
 }
 
+/** 권한·안내 줄을 하나로 묶는 카드. 줄 사이는 1dp 선. */
 @Composable
-private fun IconCircle(icon: Painter, circle: Int, glyph: Int) {
+private fun GroupedCard(content: @Composable () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Surface(shape = CircleShape, color = colors.surfaceContainerLowest, modifier = Modifier.size(circle.dp)) {
+    val shape = RoundedCornerShape(Radii.card)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surfaceContainerLow)
+            .border(1.dp, colors.outlineVariant, shape),
+    ) { content() }
+}
+
+/** 카드 안 줄의 윗선. [start] 에서 오른쪽 끝까지. */
+@Composable
+private fun BoxScope.CardDivider(start: Dp) {
+    Box(
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(start = start)
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant),
+    )
+}
+
+@Composable
+private fun IconCircle(icon: Painter, circle: Int, glyph: Int, line: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = CircleShape,
+        color = colors.surfaceContainer,
+        border = if (line) BorderStroke(1.dp, colors.outlineVariant) else null,
+        modifier = Modifier.size(circle.dp),
+    ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = colors.onSurface, modifier = Modifier.size(glyph.dp))
         }
@@ -296,7 +339,7 @@ private fun IconCircle(icon: Painter, circle: Int, glyph: Int) {
 }
 
 @Composable
-private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick: () -> Unit) {
+private fun PermissionTile(permission: AppPermission, granted: Boolean, divider: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val required = permission != AppPermission.BATTERY
     val (icon, title, desc) = when (permission) {
@@ -317,24 +360,25 @@ private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick:
         )
     }
 
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
+    Box {
+        if (divider) CardDivider(start = 68.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 124.dp)
+                .heightIn(min = 116.dp)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            IconCircle(painterResource(icon), circle = 48, glyph = 24)
+            IconCircle(painterResource(icon), circle = 40, glyph = 24, line = false)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(title),
-                    style = type(16, 22, FontWeight.Bold),
+                    style = type(16, 22, FontWeight.SemiBold),
                     color = colors.onSurface,
                 )
                 Text(
-                    text = stringResource(desc),
+                    text = keepAll(stringResource(desc)),
                     style = type(13, 19, FontWeight.Normal),
                     color = colors.onSurfaceVariant,
                     modifier = Modifier.padding(top = 3.dp),
@@ -344,13 +388,19 @@ private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick:
             if (granted) {
                 GrantedChip()
             } else {
+                // 카드색 바탕, 버튼 선, 본문색 글자.
                 Button(
                     onClick = onClick,
-                    shape = RoundedCornerShape(18.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                    shape = RoundedCornerShape(Radii.card),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.surfaceContainerLow,
+                        contentColor = colors.onSurface,
+                    ),
+                    border = BorderStroke(1.dp, MoaTabTheme.extraColors.outlineStrong),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
                     modifier = Modifier.height(36.dp),
                 ) {
-                    Text(stringResource(R.string.permission_allow), style = type(14, 20, FontWeight.Bold))
+                    Text(stringResource(R.string.permission_allow), style = type(14, 20, FontWeight.SemiBold))
                 }
             }
         }
@@ -362,15 +412,15 @@ private fun PermissionTile(permission: AppPermission, granted: Boolean, onClick:
 private fun RequirementChip(required: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(4.dp),
         color = if (required) colors.surfaceVariant else androidx.compose.ui.graphics.Color.Transparent,
-        border = if (required) null else BorderStroke(1.5.dp, colors.outline),
+        border = if (required) null else BorderStroke(1.dp, MoaTabTheme.extraColors.outlineStrong),
         modifier = modifier.height(20.dp),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 7.dp)) {
             Text(
                 text = stringResource(if (required) R.string.permission_required else R.string.permission_recommended),
-                style = type(11, 16, FontWeight.Bold),
+                style = type(11, 16, FontWeight.SemiBold),
                 color = if (required) colors.onSurface else colors.onSurfaceVariant,
             )
         }
@@ -380,11 +430,11 @@ private fun RequirementChip(required: Boolean, modifier: Modifier = Modifier) {
 @Composable
 private fun GrantedChip() {
     val status = MoaTabTheme.statusColors
-    Surface(shape = RoundedCornerShape(12.dp), color = status.successContainer, modifier = Modifier.height(24.dp)) {
+    Surface(shape = RoundedCornerShape(Radii.chip), color = status.successContainer, modifier = Modifier.height(24.dp)) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
             Text(
                 text = stringResource(R.string.permission_granted),
-                style = type(12, 16, FontWeight.Bold),
+                style = type(12, 16, FontWeight.SemiBold),
                 color = status.onSuccessContainer,
             )
         }
@@ -406,7 +456,7 @@ private fun NotesPage() {
         color = colors.onSurfaceVariant,
     )
     Spacer(Modifier.height(22.dp))
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    GroupedCard {
         NoteCard(
             icon = R.drawable.ic_ob_battery,
             title = R.string.onboarding_note_vendor_title,
@@ -418,30 +468,32 @@ private fun NotesPage() {
             title = R.string.onboarding_note_memory_title,
             body = R.string.onboarding_note_memory_body,
             tags = emptyList(),
+            divider = true,
         )
     }
     Spacer(Modifier.height(16.dp))
 }
 
 @Composable
-private fun NoteCard(icon: Int, title: Int, body: Int, tags: List<Int>) {
+private fun NoteCard(icon: Int, title: Int, body: Int, tags: List<Int>, divider: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(24.dp), color = colors.surfaceContainer) {
+    Box {
+        if (divider) CardDivider(start = 16.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 18.dp, top = 18.dp, end = 18.dp, bottom = 20.dp),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconCircle(painterResource(icon), circle = 44, glyph = 22)
+                IconCircle(painterResource(icon), circle = 40, glyph = 22, line = false)
                 Text(
                     text = stringResource(title),
-                    style = type(17, 24, FontWeight.Bold),
+                    style = type(17, 24, FontWeight.SemiBold),
                     color = colors.onSurface,
                 )
             }
             Text(
-                text = stringResource(body),
+                text = keepAll(stringResource(body)),
                 style = type(14, 21, FontWeight.Normal),
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp),
@@ -450,8 +502,8 @@ private fun NoteCard(icon: Int, title: Int, body: Int, tags: List<Int>) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 12.dp)) {
                     tags.forEach { tag ->
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.surface,
+                            shape = RoundedCornerShape(6.dp),
+                            color = colors.surfaceContainer,
                             modifier = Modifier.height(24.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {

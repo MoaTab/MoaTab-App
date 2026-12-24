@@ -15,6 +15,11 @@ data object Onboarding : NavKey
 @Serializable
 data object TaskCreate : NavKey
 
+/** 저장한 작업 고치기: 만들기 마법사를 그 작업의 값으로 연다. */
+@Serializable
+data class TaskEdit(val taskId: Long) : NavKey
+
 /** 오픈소스 라이선스 목록. */
 @Serializable
 data object Licenses : NavKey
+

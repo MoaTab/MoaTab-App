@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
@@ -8,15 +9,16 @@ import com.moatab.app.data.local.TaskEntity
 import com.moatab.app.data.local.TaskType
 import com.moatab.app.data.local.TaskWebViewEntity
 import java.net.URI
+import java.net.URLEncoder
 
 /** 웹뷰 작업 하나에 넣을 수 있는 URL(= 오버레이 창) 수. */
-const val MAX_WEBVIEWS = 3
+const val MAX_WEBVIEWS = 2
 
 const val TITLE_MAX_LENGTH = 20
 
-/** 화면 분할 위쪽 앱 비율의 범위와 기본값. */
-const val MIN_SPLIT_RATIO = 0.3f
-const val MAX_SPLIT_RATIO = 0.7f
+/** 화면 분할 위쪽 앱 비율의 범위와 기본값. 더 작은 칸은 시스템이 허용하지 않거나 분할을 끝낸다. */
+const val MIN_SPLIT_RATIO = 0.25f
+const val MAX_SPLIT_RATIO = 0.75f
 const val DEFAULT_SPLIT_RATIO = 0.5f
 
 enum class SplitSlot { TOP, BOTTOM }
@@ -64,6 +66,8 @@ fun TaskDraft.withSplitApp(slot: SplitSlot, app: InstalledApp): TaskDraft {
 
 /** 작업 만들기 마법사가 모으는 값. 마지막 단계에서 저장할 때만 DB 엔티티로 바꾼다. */
 data class TaskDraft(
+    /** 프리미엄이면 웹뷰 개수 제한이 없다. */
+    val premium: Boolean = false,
     val step: Int = 1,
     val type: TaskType? = null,
     val webViews: List<WebViewDraft> = emptyList(),
@@ -77,6 +81,8 @@ data class TaskDraft(
     val iconKind: IconKind = IconKind.COLOR,
     val iconGlyph: TaskGlyph? = null,
     val saving: Boolean = false,
+    /** 고치는 중인 작업의 id. null 이면 새로 만든다. */
+    val editingId: Long? = null,
     /** 화면 분할: 위·아래 앱, 지금 고르는 칸, 위쪽 앱이 차지하는 비율. */
     val splitTop: InstalledApp? = null,
     val splitBottom: InstalledApp? = null,
@@ -92,7 +98,7 @@ data class TaskDraft(
             return filled.isNotEmpty() && filled.all { normalizeUrl(it.url) != null }
         }
 
-    val canAddWebView: Boolean get() = webViews.size < MAX_WEBVIEWS
+    val canAddWebView: Boolean get() = premium || webViews.size < MAX_WEBVIEWS
 
     val canSave: Boolean get() = title.isNotBlank() && !saving
 
@@ -119,6 +125,10 @@ data class WebViewDraft(
     val title: String = "",
     /** 3단계에서 끌어 정한 위치·크기. null 이면 [display] 와 [size] 로 정한 기본 배치. */
     val placement: Placement? = null,
+    /** 3단계에서 최소 크기 너머로 줄여 숨겨 둔 창. */
+    val folded: Boolean = false,
+    /** 창끼리 겹칠 때의 앞뒤. 클수록 앞. */
+    val layer: Int = 0,
 ) {
     /** 목록·칩에 보일 이름. */
     val label: String
@@ -133,18 +143,37 @@ data class WebViewDraft(
     }
 }
 
+/** 가장 앞에 있는 창의 자리. 앞뒤 값이 같으면 뒤에 있는 것이 앞이다. 비었으면 0. */
+fun List<WebViewDraft>.frontIndex(): Int = indices.reversed().maxByOrNull { this[it].layer } ?: 0
+
+/** [index] 창을 가장 앞으로 올린 목록. */
+fun List<WebViewDraft>.broughtToFront(index: Int): List<WebViewDraft> {
+    if (index !in indices || index == frontIndex()) return this
+    val top = this[frontIndex()].layer + 1
+    return mapIndexed { i, view -> if (i == index) view.copy(layer = top) else view }
+}
+
 /** 화면 비율(0..1)로 나타낸 오버레이 창의 위치와 크기. */
-data class Placement(val x: Float, val y: Float, val width: Float, val height: Float)
+data class Placement(val x: Float, val y: Float, val width: Float, val height: Float) {
+    /** 드로어가 붙는 쪽: 창 가운데가 화면 오른쪽 절반에 있으면 오른쪽. 실행할 때도 같은 기준을 쓴다. */
+    val onRight: Boolean get() = x + width / 2 > 0.5f
+
+    /** 드로어를 가까운 가장자리에 붙인다. */
+    fun snappedToEdge(): Placement = copy(x = if (onRight) 1f - width else 0f)
+}
+
+/** 드로어 위아래로 비우는 비율: 디자인 844dp 중 96dp. */
+private const val DRAWER_INSET = 96f / 844f
 
 /**
  * 표시 형태와 크기로 기본 위치를 정한다. 화면 비율로 저장해서 기기·회전이 바뀌어도 같은 배치가 된다.
  * - 바텀시트: 아래에 붙고 폭은 화면 전체, [size] 는 높이
- * - 드로어: 오른쪽 가장자리에 붙고 높이는 화면 전체, [size] 는 폭
+ * - 드로어: 왼쪽 가장자리에 붙고 위아래를 조금 비운다. [size] 는 폭
  * - 팝업: 화면 가운데, [size] 는 가로·세로 비율
  */
 fun placementFor(display: OverlayDisplay, size: Float): Placement = when (display) {
     OverlayDisplay.BOTTOM_SHEET -> Placement(x = 0f, y = 1f - size, width = 1f, height = size)
-    OverlayDisplay.DRAWER -> Placement(x = 1f - size, y = 0f, width = size, height = 1f)
+    OverlayDisplay.DRAWER -> Placement(x = 0f, y = DRAWER_INSET, width = size, height = 1f - 2 * DRAWER_INSET)
     OverlayDisplay.POPUP -> Placement(x = (1f - size) / 2f, y = (1f - size) / 2f, width = size, height = size)
 }
 
@@ -164,6 +193,16 @@ fun normalizeUrl(input: String): String? {
         null
     }
     return if (host != null && host.contains('.') && !host.startsWith('.') && !host.endsWith('.')) withScheme else null
+}
+
+/** 웹 화면을 고를 때 처음 여는 페이지. 주소를 몰라도 여기서 검색해 찾아간다. */
+const val WEB_START_URL = "https://www.google.com/"
+
+/** 주소창에 쓴 글자로 열 페이지: 주소면 그대로, 아니면 검색 결과. 비어 있으면 null. */
+fun addressBarUrl(input: String): String? {
+    val query = input.trim()
+    if (query.isEmpty()) return null
+    return normalizeUrl(query) ?: "https://www.google.com/search?q=${URLEncoder.encode(query, "UTF-8")}"
 }
 
 /** 이미지나 그림이 비어 있으면 첫 글자 아이콘으로 저장한다. */
@@ -216,7 +255,35 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
                 width = placement.width,
                 height = placement.height,
                 position = index,
+                folded = draft.folded,
+                layer = draft.layer,
             )
         }
     return task to views
 }
+
+/** 저장된 작업을 고칠 수 있게 마법사의 값으로 되돌린다. 배치 단계(3)에서 시작한다. */
+fun TaskWithWebViews.toDraft(): TaskDraft = TaskDraft(
+    step = 3,
+    editingId = task.id,
+    type = task.type,
+    webViews = webViews.sortedBy { it.position }.map { view ->
+        val longSide = if (view.display == OverlayDisplay.BOTTOM_SHEET) view.height else view.width
+        WebViewDraft(
+            url = view.url,
+            display = view.display,
+            size = longSide.coerceIn(WebViewDraft.MIN_SIZE, WebViewDraft.MAX_SIZE),
+            placement = Placement(view.x, view.y, view.width, view.height),
+            folded = view.folded,
+            layer = view.layer,
+        )
+    },
+    title = task.title,
+    iconColor = task.iconColor,
+    iconImageFile = task.iconImageFile,
+    iconKind = task.iconKind,
+    iconGlyph = TaskGlyph.entries.firstOrNull { it.key == task.iconGlyph },
+    splitTop = task.splitTopPackage?.let { InstalledApp(it, task.splitTopLabel.orEmpty()) },
+    splitBottom = task.splitBottomPackage?.let { InstalledApp(it, task.splitBottomLabel.orEmpty()) },
+    splitRatio = task.splitRatio ?: DEFAULT_SPLIT_RATIO,
+)

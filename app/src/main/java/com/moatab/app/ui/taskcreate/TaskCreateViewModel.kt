@@ -1,11 +1,15 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.first
+import com.moatab.app.data.local.TaskEntity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.graphics.Bitmap
 import android.net.Uri
 import com.moatab.app.apps.InstalledApp
 import com.moatab.app.apps.InstalledAppsRepository
+import com.moatab.app.billing.PremiumRepository
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.OverlayDisplay
@@ -29,6 +33,8 @@ class TaskCreateViewModel @Inject constructor(
     private val repository: TaskRepository,
     private val installedApps: InstalledAppsRepository,
     private val iconStore: TaskIconStore,
+    private val settings: SettingsRepository,
+    premiumRepository: PremiumRepository,
 ) : ViewModel() {
 
     private val _apps = MutableStateFlow<List<InstalledApp>>(emptyList())
@@ -43,6 +49,29 @@ class TaskCreateViewModel @Inject constructor(
 
     private val _draft = MutableStateFlow(TaskDraft())
     val draft: StateFlow<TaskDraft> = _draft.asStateFlow()
+
+    /** 고치는 작업의 원래 값. 새로 만들 때는 null. */
+    private var original: TaskEntity? = null
+    private var loadingId: Long? = null
+
+    init {
+        viewModelScope.launch { premiumRepository.premium.collect { value -> _draft.update { it.copy(premium = value) } } }
+    }
+
+    /** 저장된 작업을 불러와 고치기 시작한다. 작업이 없으면 [onMissing]. */
+    fun edit(taskId: Long, onMissing: () -> Unit) {
+        if (loadingId == taskId) return
+        loadingId = taskId
+        viewModelScope.launch {
+            val item = repository.observeTasks().first().firstOrNull { it.task.id == taskId }
+            if (item == null) {
+                onMissing()
+                return@launch
+            }
+            original = item.task
+            _draft.value = item.toDraft().copy(premium = _draft.value.premium)
+        }
+    }
 
     /** 1단계: 유형을 고른다(카드를 누르면 표시만 바뀌고, '다음'을 눌러야 넘어간다). */
     fun selectType(type: TaskType) = _draft.update { it.copy(type = type) }
@@ -69,7 +98,7 @@ class TaskCreateViewModel @Inject constructor(
         if (top == null || bottom == null) return@update draft
         val title = draft.title.ifBlank { "${top.label} · ${bottom.label}".take(TITLE_MAX_LENGTH).trimEnd() }
         // 화면 분할의 기본 아이콘은 청록 바탕의 두 칸 그림(목록 디자인과 같다).
-        val default = draft.iconKind == IconKind.COLOR && draft.iconGlyph == null && draft.iconColor == 0
+        val default = draft.editingId == null && draft.iconKind == IconKind.COLOR && draft.iconGlyph == null && draft.iconColor == 0
         draft.copy(
             title = title,
             step = 3,
@@ -84,7 +113,7 @@ class TaskCreateViewModel @Inject constructor(
     }
 
     // 2단계: 웹뷰 목록
-    /** '웹뷰 추가': 웹 화면을 고르는 브라우저를 연다. 3개가 차 있으면 열지 않는다. */
+    /** '웹뷰 추가': 웹 화면을 고르는 브라우저를 연다. 2개가 차 있으면 열지 않는다. */
     fun openWebPicker() = _draft.update { if (it.canAddWebView) it.copy(pickingWeb = true) else it }
 
     fun closeWebPicker() = _draft.update { it.copy(pickingWeb = false) }
@@ -114,12 +143,17 @@ class TaskCreateViewModel @Inject constructor(
 
     // 3단계: 배치
     /** 표시 방식을 바꾸면 끌어 정한 배치는 버리고 그 방식의 기본 배치로 돌아간다. */
-    fun setDisplay(index: Int, display: OverlayDisplay) = updateWebView(index) { it.copy(display = display, placement = null) }
+    fun setDisplay(index: Int, display: OverlayDisplay) = updateWebView(index) { it.copy(display = display, placement = null, folded = false) }
 
     /** 3단계: 웹뷰 창을 끌거나 키운 위치·크기(화면 비율). */
     fun setPlacement(index: Int, placement: Placement) = updateWebView(index) { it.copy(placement = placement) }
 
-    fun resetPlacement(index: Int) = updateWebView(index) { it.copy(placement = null) }
+    fun resetPlacement(index: Int) = updateWebView(index) { it.copy(placement = null, folded = false) }
+
+    /** 3단계: 고른 창을 앞으로. 실행할 때도 이 순서로 뜬다. */
+    fun bringToFront(index: Int) = _draft.update { it.copy(webViews = it.webViews.broughtToFront(index)) }
+
+    fun setFolded(index: Int, folded: Boolean) = updateWebView(index) { it.copy(folded = folded) }
 
     fun nextStep() = _draft.update { it.copy(step = (it.step + 1).coerceAtMost(LAST_STEP)) }
 
@@ -143,7 +177,7 @@ class TaskCreateViewModel @Inject constructor(
             val name = iconStore.saveFromUri(uri) ?: return@launch
             val previous = _draft.value.iconImageFile
             _draft.update { it.copy(iconImageFile = name, iconKind = IconKind.IMAGE) }
-            iconStore.delete(previous)
+            deleteUnsaved(previous)
         }
     }
 
@@ -151,16 +185,21 @@ class TaskCreateViewModel @Inject constructor(
     fun clearIconImage() {
         val previous = _draft.value.iconImageFile
         _draft.update { it.copy(iconImageFile = null, iconKind = IconKind.COLOR) }
-        iconStore.delete(previous)
+        deleteUnsaved(previous)
     }
 
     /** 저장하지 않고 나가면 올려 둔 이미지 파일을 지운다. */
     override fun onCleared() {
-        if (!savedIcon) iconStore.delete(_draft.value.iconImageFile)
+        if (!savedIcon) deleteUnsaved(_draft.value.iconImageFile)
         super.onCleared()
     }
 
     private var savedIcon = false
+
+    /** 이미지 파일을 지운다. 고치는 작업이 아직 쓰고 있는 것은 저장할 때까지 둔다. */
+    private fun deleteUnsaved(name: String?) {
+        if (name != original?.iconImageFile) iconStore.delete(name)
+    }
 
     /** 한 단계 뒤로. 첫 단계면 false 를 돌려줘서 마법사를 닫게 한다. */
     fun back(): Boolean {
@@ -173,17 +212,28 @@ class TaskCreateViewModel @Inject constructor(
         return true
     }
 
-    fun save(onSaved: () -> Unit) {
+    /** [onSaved] 의 값은 저장한 뒤 전면 광고를 띄울 차례인지. 수정은 세지 않는다. */
+    fun save(onSaved: (showAd: Boolean) -> Unit) {
         val current = _draft.value
         if (!current.canSave) return
         _draft.update { it.copy(saving = true) }
         viewModelScope.launch {
             val (task, views) = current.toEntities(now = System.currentTimeMillis())
-            repository.save(task, views)
+            val before = original
+            if (before == null) {
+                repository.save(task, views)
+            } else {
+                // 목록에서의 자리(만든 때·퀵 작업·그룹)는 그대로 둔다.
+                repository.update(
+                    task.copy(id = before.id, createdAt = before.createdAt, quickSlot = before.quickSlot, groupId = before.groupId),
+                    views,
+                )
+                if (before.iconImageFile != task.iconImageFile) iconStore.delete(before.iconImageFile)
+            }
             // 이미지를 올렸다가 다른 아이콘을 골랐다면 안 쓰는 파일은 지운다.
-            if (task.iconImageFile == null) iconStore.delete(current.iconImageFile)
+            if (task.iconImageFile == null) deleteUnsaved(current.iconImageFile)
             savedIcon = true
-            onSaved()
+            onSaved(before == null && showsAdAfterSave(settings.countNewTaskSave()))
         }
     }
 

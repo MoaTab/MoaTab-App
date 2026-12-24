@@ -2,15 +2,17 @@ package com.moatab.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.moatab.app.billing.PremiumRepository
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.local.TaskWithWebViews
+import com.moatab.app.data.settings.QuickBarSide
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.permission.PermissionRepository
 import com.moatab.app.permission.PermissionState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,6 +26,7 @@ data class QuickState(
     /** 퀵 작업이 아닌 작업들(추가 목록에 보여준다). */
     val candidates: List<TaskWithWebViews> = emptyList(),
     val canAdd: Boolean = true,
+    val premium: Boolean = false,
 )
 
 @HiltViewModel
@@ -31,6 +34,7 @@ class HomeViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val permissionRepository: PermissionRepository,
     private val taskRepository: TaskRepository,
+    premiumRepository: PremiumRepository,
 ) : ViewModel() {
 
     val overlayEnabled: StateFlow<Boolean> = settings.overlayEnabled
@@ -39,18 +43,22 @@ class HomeViewModel @Inject constructor(
     val overlayStartedAt: StateFlow<Long?> = settings.overlayStartedAt
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val quickBarSide: StateFlow<QuickBarSide> = settings.quickBarSide
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickBarSide.RIGHT)
+
     val permissions: StateFlow<PermissionState> = permissionRepository.state
 
     fun refreshPermissions() = permissionRepository.refresh()
 
     val quickState: StateFlow<QuickState> = taskRepository.observeTasks()
-        .map { all ->
+        .combine(premiumRepository.premium) { all, premium ->
             val quick = all.filter { it.task.quickSlot != null }.sortedBy { it.task.quickSlot }
             QuickState(
                 tasks = quick,
                 all = all,
                 candidates = all.filter { it.task.quickSlot == null },
-                canAdd = quick.size < QUICK_MAX,
+                canAdd = canAddQuick(quick.size, premium),
+                premium = premium,
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), QuickState())

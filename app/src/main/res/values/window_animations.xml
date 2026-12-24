@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 창의 앞뒤를 바꾸느라 다시 붙일 때 시스템의 나타나고 사라지는 효과를 끈다. -->
+    <style name="Animation.MoaTab.Instant" parent="">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@null</item>
+    </style>
+</resources>
