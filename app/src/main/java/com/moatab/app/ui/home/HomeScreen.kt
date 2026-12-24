@@ -1,5 +1,7 @@
 package com.moatab.app.ui.home
 
+import com.moatab.app.ui.premium.PremiumReason
+import com.moatab.app.ui.premium.LocalShowPremium
 import com.moatab.app.ui.common.showsAdTile
 import com.moatab.app.ui.common.AdTile
 import com.moatab.app.ui.tasks.TaskListViewModel
@@ -180,6 +182,7 @@ fun HomeScreen(
     startedAtMillis: Long? = null,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
+    val showPremium = LocalShowPremium.current
     var selectedId by remember { mutableStateOf<Long?>(null) }
     // 더보기 메뉴를 누른 타일 곁에 띄우려고 버튼 위치(창 기준)를 기억한다.
     val moreBounds = remember { mutableMapOf<Long, Rect>() }
@@ -234,7 +237,7 @@ fun HomeScreen(
             ) {
                 QuickSection(
                     quick = quick,
-                    onAddClick = { showPicker = true },
+                    onAddClick = { if (quick.canAdd) showPicker = true else showPremium(PremiumReason.QUICK_LIMIT) },
                     onRun = onRunQuickTask,
                     onRemove = { onRemoveQuickTask(it.task.id) },
                 )
@@ -594,7 +597,8 @@ private fun QuickSection(
         Spacer(Modifier.height(12.dp))
         QuickStrip(
             tasks = quick.tasks,
-            canAdd = quick.canAdd,
+            // 한도를 다 써도 칸을 남겨 두고, 누르면 프리미엄을 안내한다.
+            canAdd = true,
             onAddClick = onAddClick,
             onRun = onRun,
             onRemove = onRemove,

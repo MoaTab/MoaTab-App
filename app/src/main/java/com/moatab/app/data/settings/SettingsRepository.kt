@@ -56,7 +56,7 @@ class SettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.BOOT_START] = value }
     }
 
-    /** 창이 가려져도 미디어 계속 재생. 기본 켜짐. 저장만 하고 실제 동작은 아직 없다. */
+    /** 창이 가려져도 미디어 계속 재생. 기본 켜짐. */
     val keepMedia: Flow<Boolean> = dataStore.data.map { it[Keys.KEEP_MEDIA] ?: true }
 
     suspend fun setKeepMedia(value: Boolean) {
@@ -127,6 +127,15 @@ class SettingsRepository @Inject constructor(
                 it[Keys.OVERLAY_STARTED_AT] = System.currentTimeMillis()
             }
             it[Keys.OVERLAY_ENABLED] = enabled
+        }
+    }
+
+    /** 앱 초기화: 구매 기록만 두고 설정을 모두 지운다. */
+    suspend fun clearExceptPurchase() {
+        dataStore.edit { prefs ->
+            val purchased = prefs[Keys.PREMIUM_PURCHASED]
+            prefs.clear()
+            if (purchased != null) prefs[Keys.PREMIUM_PURCHASED] = purchased
         }
     }
 

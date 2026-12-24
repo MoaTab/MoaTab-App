@@ -96,6 +96,7 @@ class OverlayService : LifecycleService() {
     private val barScale = MutableStateFlow(1f)
     private val desktopMode = mutableStateOf(false)
     private val adBlock = mutableStateOf(false)
+    private val keepMedia = mutableStateOf(true)
     private val barTransparency = MutableStateFlow(DEFAULT_BAR_TRANSPARENCY)
     private val barSide = MutableStateFlow(QuickBarSide.RIGHT)
 
@@ -124,6 +125,7 @@ class OverlayService : LifecycleService() {
             }
         }
         lifecycleScope.launch { settings.desktopMode.collect { desktopMode.value = it } }
+        lifecycleScope.launch { settings.keepMedia.collect { keepMedia.value = it } }
         lifecycleScope.launch {
             combine(premiumRepository.premium, settings.adBlock) { premium, on -> premium && on }.collect { adBlock.value = it }
         }
@@ -747,6 +749,7 @@ class OverlayService : LifecycleService() {
                     onClose = { closeWebView(taskId, webView.id) },
                     desktop = desktopMode.value,
                     adBlock = adBlock.value,
+                    keepMedia = keepMedia.value,
                     onMove = null,
                 )
             }
@@ -1004,6 +1007,7 @@ class OverlayService : LifecycleService() {
                     onClose = { closeWebView(taskId, webView.id) },
                     desktop = desktopMode.value,
                     adBlock = adBlock.value,
+                    keepMedia = keepMedia.value,
                     onMove = null,
                 )
             }
@@ -1211,6 +1215,7 @@ class OverlayService : LifecycleService() {
                     onClose = { closeWebView(taskId, webView.id) },
                     desktop = desktopMode.value,
                     adBlock = adBlock.value,
+                    keepMedia = keepMedia.value,
                     onMove = { _, _ ->
                         // 창이 함께 움직여 창 안에서 잰 거리는 흔들린다. 누른 곳부터 화면에서 잰다.
                         val touched = window

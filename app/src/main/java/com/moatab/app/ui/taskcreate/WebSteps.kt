@@ -1,5 +1,7 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.ui.premium.PremiumReason
+import com.moatab.app.ui.premium.LocalShowPremium
 import com.moatab.app.overlay.PopupMorph
 import com.moatab.app.overlay.foldProgress
 import com.moatab.app.overlay.FOLD_TRAVEL_DP
@@ -216,15 +218,14 @@ internal fun WebSettingsStep(
                 style = RowLabel,
                 color = colors.onSurface,
             )
+            // 무료 한도를 다 쓰면 프리미엄 안내를 연다.
+            val showPremium = LocalShowPremium.current
             Surface(
-                onClick = onAdd,
-                enabled = draft.canAddWebView,
+                onClick = { if (draft.canAddWebView) onAdd() else showPremium(PremiumReason.WEBVIEW_LIMIT) },
                 shape = RoundedCornerShape(Radii.chip),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, MoaTabTheme.extraColors.outlineStrong),
-                modifier = Modifier
-                    .height(36.dp)
-                    .alpha(if (draft.canAddWebView) 1f else 0.4f),
+                modifier = Modifier.height(36.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

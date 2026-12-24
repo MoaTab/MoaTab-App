@@ -1,5 +1,7 @@
 package com.moatab.app.overlay
 
+import com.moatab.app.web.downloadListener
+import com.moatab.app.web.OverlayChromeClient
 import androidx.compose.ui.graphics.drawscope.translate
 import android.annotation.SuppressLint
 import android.webkit.WebView
@@ -124,8 +126,11 @@ internal fun WebViewPanel(
     desktop: Boolean = false,
     /** 광고 요청을 막을지. */
     adBlock: Boolean = false,
+    /** 창이 접히거나 가려져도 영상·음성을 계속 재생할지. */
+    keepMedia: Boolean = true,
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var chrome by remember { mutableStateOf<OverlayChromeClient?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     // 디자인: 셋 다 같은 어두운 면(94%), 위쪽 모서리 12dp.
     val shape = when (display) {
@@ -202,7 +207,9 @@ internal fun WebViewPanel(
                 // 웹뷰는 바탕을 자기 영역 밖까지 칠하므로 잘라서 머리줄을 덮지 않게 한다.
                 modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(),
                 factory = { context ->
-                    val view = WebView(context).apply {
+                    val view = OverlayWebView(context).apply {
+                        chrome = OverlayChromeClient(context).also { webChromeClient = it }
+                        setDownloadListener(downloadListener(context))
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         // 일반 브라우저처럼 다른 도메인의 쿠키를 받는다. 캡차 확인 창이 이것을 쓴다.
@@ -216,7 +223,8 @@ internal fun WebViewPanel(
                     ScaledPageLayout(context).apply { addView(view) }
                 },
                 update = { layout ->
-                    val view = layout.getChildAt(0) as WebView
+                    val view = layout.getChildAt(0) as OverlayWebView
+                    view.keepPlaying = keepMedia
                     val width = if (desktop) DESKTOP_PAGE_WIDTH_DP else MIN_PAGE_WIDTH_DP
                     layout.pageWidthPx = (width * layout.resources.displayMetrics.density).toInt()
                     // 처음 열 때와 설정이 바뀔 때만 다시 불러온다.
@@ -234,6 +242,7 @@ internal fun WebViewPanel(
                     }
                 },
                 onRelease = {
+                    chrome?.exit()
                     webView?.run {
                         stopLoading()
                         destroy()

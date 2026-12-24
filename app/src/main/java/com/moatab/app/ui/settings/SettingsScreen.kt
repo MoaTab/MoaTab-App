@@ -1,5 +1,10 @@
 package com.moatab.app.ui.settings
 
+import com.moatab.app.overlay.OverlayService
+import com.moatab.app.MainActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import com.moatab.app.ui.common.SplitAccessibilityGuide
@@ -99,6 +104,32 @@ fun SettingsScreen(
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     val requestPermission = rememberPermissionRequester()
 
+    val context = LocalContext.current
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            viewModel.export(uri) { count ->
+                toast(
+                    if (count == null) context.getString(R.string.backup_export_failed)
+                    else context.getString(R.string.backup_exported, count),
+                )
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            viewModel.import(uri) { result ->
+                toast(
+                    when {
+                        result == null -> context.getString(R.string.backup_import_failed)
+                        result.skipped > 0 -> context.getString(R.string.backup_imported_partly, result.added, result.skipped)
+                        else -> context.getString(R.string.backup_imported, result.added)
+                    },
+                )
+            }
+        }
+    }
+
     // 설정 앱에 다녀오면 권한 상태를 다시 읽는다.
     LifecycleResumeEffect(Unit) {
         viewModel.refreshPermissions()
@@ -124,6 +155,23 @@ fun SettingsScreen(
         permissions = permissions,
         onRequestPermission = requestPermission,
         onResetOverlay = viewModel::resetOverlayDefaults,
+        onExport = {
+            exportLauncher.launch("moatab-backup.json")
+        },
+        onImport = {
+            // 파일 앱마다 JSON 의 형식을 다르게 알려 주므로 모두 고를 수 있게 둔다.
+            importLauncher.launch(arrayOf("*/*"))
+        },
+        onWipe = {
+            OverlayService.stop(context)
+            viewModel.wipe {
+                // 처음 실행한 상태(온보딩)로 다시 연다.
+                context.startActivity(
+                    Intent(context, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                )
+            }
+        },
         onOpenLicenses = onOpenLicenses,
         onOpenPremium = onOpenPremium,
         modifier = modifier,
@@ -150,6 +198,9 @@ internal fun SettingsContent(
     permissions: PermissionState,
     onRequestPermission: (AppPermission) -> Unit,
     onResetOverlay: () -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    onWipe: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenPremium: () -> Unit,
     modifier: Modifier = Modifier,
@@ -160,8 +211,8 @@ internal fun SettingsContent(
     val context = LocalContext.current
     var confirmOverlayReset by remember { mutableStateOf(false) }
     var confirmClearWeb by remember { mutableStateOf(false) }
-    val soon = stringResource(R.string.settings_placeholder)
-    val toastSoon = { Toast.makeText(context, soon, Toast.LENGTH_SHORT).show() }
+    var confirmWipe by remember { mutableStateOf(false) }
+    var chooseBackup by remember { mutableStateOf(false) }
     val versionName = remember(context) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0.0"
     }
@@ -263,14 +314,14 @@ internal fun SettingsContent(
                 R.string.settings_backup_title,
                 R.string.settings_backup_desc,
                 first = true,
-                onClick = toastSoon,
+                onClick = { chooseBackup = true },
             ) { Chevron() }
             SettingsRow(
                 R.string.settings_wipe_title,
                 R.string.settings_wipe_desc,
                 titleColor = colors.error,
                 titleWeight = FontWeight.SemiBold,
-                onClick = toastSoon,
+                onClick = { confirmWipe = true },
             ) {}
         }
 
@@ -287,6 +338,37 @@ internal fun SettingsContent(
         }
     }
 
+    if (chooseBackup) {
+        AlertDialog(
+            onDismissRequest = { chooseBackup = false },
+            title = { Text(stringResource(R.string.settings_backup_title)) },
+            text = { Text(stringResource(R.string.backup_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    chooseBackup = false
+                    onExport()
+                }) { Text(stringResource(R.string.backup_export)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    chooseBackup = false
+                    onImport()
+                }) { Text(stringResource(R.string.backup_import)) }
+            },
+        )
+    }
+    if (confirmWipe) {
+        ConfirmDialog(
+            title = R.string.settings_wipe_title,
+            body = R.string.settings_wipe_confirm,
+            confirm = R.string.settings_reset_action,
+            onDismiss = { confirmWipe = false },
+            onConfirm = {
+                confirmWipe = false
+                onWipe()
+            },
+        )
+    }
     if (confirmOverlayReset) {
         ConfirmDialog(
             title = R.string.settings_overlay_reset_title,

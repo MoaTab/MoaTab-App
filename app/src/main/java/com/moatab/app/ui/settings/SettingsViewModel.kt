@@ -1,5 +1,10 @@
 package com.moatab.app.ui.settings
 
+import kotlinx.coroutines.flow.first
+import com.moatab.app.data.ImportResult
+import com.moatab.app.data.DataRepository
+import com.moatab.app.billing.PremiumRepository
+import android.net.Uri
 import com.moatab.app.data.settings.DEFAULT_BAR_TRANSPARENCY
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,7 +23,28 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val permissionRepository: PermissionRepository,
+    private val data: DataRepository,
+    private val premiumRepository: PremiumRepository,
 ) : ViewModel() {
+
+    /** 작업 목록을 [target] 파일에 내보낸다. 실패하면 null. */
+    fun export(target: Uri, onDone: (Int?) -> Unit) {
+        viewModelScope.launch { onDone(runCatching { data.export(target) }.getOrNull()) }
+    }
+
+    /** [source] 파일의 작업을 더한다. 읽을 수 없으면 null. */
+    fun import(source: Uri, onDone: (ImportResult?) -> Unit) {
+        viewModelScope.launch {
+            onDone(runCatching { data.import(source, premiumRepository.premium.first()) }.getOrNull())
+        }
+    }
+
+    fun wipe(onDone: () -> Unit) {
+        viewModelScope.launch {
+            data.wipe()
+            onDone()
+        }
+    }
 
     val quickBarScale: StateFlow<Float> = settings.quickBarScale
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1f)

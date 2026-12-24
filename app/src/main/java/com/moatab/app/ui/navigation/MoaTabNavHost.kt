@@ -1,5 +1,7 @@
 package com.moatab.app.ui.navigation
 
+import com.moatab.app.ui.premium.PremiumReason
+import com.moatab.app.ui.premium.LocalShowPremium
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -40,11 +42,10 @@ fun MoaTabNavHost(appViewModel: AppViewModel = hiltViewModel()) {
 @Composable
 private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
     val backStack = rememberNavBackStack(start)
-    // 떠 있는 프리미엄 시트. 값은 작업 수 제한 때문에 열었는지.
-    var premiumFromLimit by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    // 광고 차단 줄에서 열면 그 기능을 소개한다.
-    var premiumFromBlock by rememberSaveable { mutableStateOf(false) }
+    // 떠 있는 프리미엄 시트. 값은 연 까닭.
+    var premiumReason by rememberSaveable { mutableStateOf<PremiumReason?>(null) }
 
+    CompositionLocalProvider(LocalShowPremium provides { premiumReason = it }) {
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
@@ -58,14 +59,11 @@ private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
                     onCreateTask = {
                         appViewModel.createTask(
                             onAllowed = { backStack.add(TaskCreate) },
-                            onBlocked = { premiumFromLimit = true },
+                            onBlocked = { premiumReason = PremiumReason.TASK_LIMIT },
                         )
                     },
-                    onOpenPremium = { premiumFromLimit = false },
-                    onOpenPremiumBlock = {
-                        premiumFromBlock = true
-                        premiumFromLimit = false
-                    },
+                    onOpenPremium = { premiumReason = PremiumReason.TILE },
+                    onOpenPremiumBlock = { premiumReason = PremiumReason.AD_BLOCK },
                     onOpenLicenses = { backStack.add(Licenses) },
                     onEditTask = { backStack.add(TaskEdit(it)) },
                 )
@@ -85,17 +83,14 @@ private fun MoaTabNavDisplay(start: NavKey, appViewModel: AppViewModel) {
             }
         },
     )
+    }
 
-    premiumFromLimit?.let { fromLimit ->
+    premiumReason?.let { reason ->
         PremiumSheet(
-            fromLimit = fromLimit,
-            fromBlock = premiumFromBlock,
-            onDismiss = {
-                premiumFromLimit = null
-                premiumFromBlock = false
-            },
+            reason = reason,
+            onDismiss = { premiumReason = null },
             onCreateTask = {
-                premiumFromLimit = null
+                premiumReason = null
                 backStack.add(TaskCreate)
             },
         )

@@ -110,7 +110,6 @@
     <string name="settings_theme_light">라이트</string>
     <string name="settings_theme_dark">다크</string>
     <string name="settings_version_title">앱 버전</string>
-    <string name="settings_placeholder">준비 중이에요</string>
     <string name="settings_quickbar_side">퀵 작업 바 위치</string>
     <string name="settings_quickbar_side_desc">오버레이 퀵 작업 바가 붙는 화면 가장자리예요.</string>
     <string name="split_service_label">MoaTab 화면 분할</string>
@@ -314,4 +313,21 @@
     <string name="premium_benefit_count">작업, 퀵 작업, 웹뷰 개수 무제한</string>
     <string name="premium_benefit_ads">MoaTab 앱 안 광고 없음</string>
     <string name="premium_benefit_block">웹뷰 광고 차단</string>
+    <string name="premium_quick_limit_title">무료 퀵 작업 %1$d개를 모두 썼어요</string>
+    <string name="premium_quick_limit_body">프리미엄을 한 번 구매하면 퀵 작업을 제한 없이 등록할 수 있어요.</string>
+    <string name="premium_webview_limit_title">무료 웹뷰 %1$d개를 모두 썼어요</string>
+    <string name="premium_webview_limit_body">프리미엄을 한 번 구매하면 한 작업에 웹뷰를 제한 없이 추가할 수 있어요.</string>
+    <string name="premium_continue">계속하기</string>
+    <string name="settings_wipe_confirm">모든 작업, 그룹, 설정, 저장된 웹 데이터를 지우고 처음 상태로 돌아가요. 되돌릴 수 없어요. 프리미엄 구매는 그대로예요.</string>
+    <string name="backup_body">작업과 그룹을 파일로 저장하거나, 저장한 파일의 작업을 지금 목록에 더해요.</string>
+    <string name="backup_export">내보내기</string>
+    <string name="backup_import">가져오기</string>
+    <string name="backup_exported">작업 %1$d개를 내보냈어요</string>
+    <string name="backup_export_failed">파일을 저장하지 못했어요</string>
+    <string name="backup_imported">작업 %1$d개를 가져왔어요</string>
+    <string name="backup_imported_partly">작업 %1$d개를 가져왔어요. 무료 한도 때문에 %2$d개는 넣지 못했어요</string>
+    <string name="backup_import_failed">MoaTab 백업 파일이 아니에요</string>
+    <string name="overlay_fullscreen_close">전체 화면 끝내기</string>
+    <string name="download_started">다운로드를 시작했어요</string>
+    <string name="download_unsupported">이 파일은 브라우저에서 받아 주세요</string>
 </resources>

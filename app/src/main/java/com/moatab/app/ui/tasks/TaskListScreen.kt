@@ -1,5 +1,7 @@
 package com.moatab.app.ui.tasks
 
+import com.moatab.app.ui.premium.PremiumReason
+import com.moatab.app.ui.premium.LocalShowPremium
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.moatab.app.ui.common.showsAdTile
 import com.moatab.app.ui.common.AdTile
@@ -513,6 +515,7 @@ private fun TaskMenu(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val showPremium = LocalShowPremium.current
     val isQuick = item.task.quickSlot != null
     var origin by remember { mutableStateOf(Offset.Zero) }
     BackHandler(onBack = onDismiss)
@@ -550,9 +553,15 @@ private fun TaskMenu(
                         else -> R.string.task_action_quick_add
                     },
                 ),
-                onClick = onToggleQuick,
+                onClick = {
+                    if (isQuick || !quickFull) {
+                        onToggleQuick()
+                    } else {
+                        onDismiss()
+                        showPremium(PremiumReason.QUICK_LIMIT)
+                    }
+                },
                 icon = R.drawable.ic_glyph_star,
-                enabled = isQuick || !quickFull,
             )
             MenuRow(stringResource(R.string.task_action_edit), onEdit, icon = R.drawable.ic_pencil_line)
             if (onMove != null) {

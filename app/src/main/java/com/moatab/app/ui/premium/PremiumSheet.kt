@@ -1,5 +1,6 @@
 package com.moatab.app.ui.premium
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -61,17 +62,28 @@ import com.moatab.app.ui.home.QUICK_MAX
 import com.moatab.app.ui.taskcreate.MAX_WEBVIEWS
 import com.moatab.app.ui.theme.Radii
 
+/** 시트를 연 까닭. 제목과 설명, 산 뒤의 버튼이 달라진다. */
+enum class PremiumReason(val title: Int, val body: Int) {
+    TILE(R.string.premium_title, R.string.premium_body),
+    TASK_LIMIT(R.string.premium_limit_title, R.string.premium_limit_body),
+    QUICK_LIMIT(R.string.premium_quick_limit_title, R.string.premium_quick_limit_body),
+    WEBVIEW_LIMIT(R.string.premium_webview_limit_title, R.string.premium_webview_limit_body),
+    AD_BLOCK(R.string.premium_block_title, R.string.premium_block_body),
+}
+
+/** 어느 화면에서든 프리미엄 시트를 연다. */
+val LocalShowPremium = staticCompositionLocalOf<(PremiumReason) -> Unit> { {} }
+
 /**
  * 프리미엄 안내와 구매 시트. 보던 화면 위에 뜬다.
- * [fromLimit] 이면 무료 작업 수를 다 써서 연 것이고, 그때 프리미엄이 되면 [onCreateTask] 로 이어진다.
+ * [PremiumReason.TASK_LIMIT] 이면 무료 작업 수를 다 써서 연 것이고, 그때 프리미엄이 되면 [onCreateTask] 로 이어진다.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PremiumSheet(
-    fromLimit: Boolean,
+    reason: PremiumReason,
     onDismiss: () -> Unit,
     onCreateTask: () -> Unit,
-    fromBlock: Boolean = false,
     viewModel: PremiumViewModel = hiltViewModel(),
 ) {
     val premium by viewModel.premium.collectAsStateWithLifecycle()
@@ -96,13 +108,19 @@ fun PremiumSheet(
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 12.dp)) {
             // 화면보다 길면 내용만 스크롤하고 아래 버튼은 그대로 둔다.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                if (premium) Owned(look) else Offer(look, fromLimit, fromBlock)
+                if (premium) Owned(look) else Offer(look, reason)
             }
             Column(Modifier.padding(horizontal = 20.dp)) {
             if (premium) {
                 MainButton(
-                    text = stringResource(if (fromLimit) R.string.premium_create else R.string.split_guide_close),
-                    onClick = if (fromLimit) onCreateTask else onDismiss,
+                    text = stringResource(
+                        when (reason) {
+                            PremiumReason.TASK_LIMIT -> R.string.premium_create
+                            PremiumReason.QUICK_LIMIT, PremiumReason.WEBVIEW_LIMIT -> R.string.premium_continue
+                            else -> R.string.split_guide_close
+                        },
+                    ),
+                    onClick = if (reason == PremiumReason.TASK_LIMIT) onCreateTask else onDismiss,
                 )
             } else {
                 val label = when {
@@ -233,22 +251,17 @@ private fun Head(look: PremiumLook, title: String, body: String, owned: Boolean 
 }
 
 @Composable
-private fun Offer(look: PremiumLook, fromLimit: Boolean, fromBlock: Boolean) {
+private fun Offer(look: PremiumLook, reason: PremiumReason) {
     val colors = MaterialTheme.colorScheme
     Head(
         look,
-        title = when {
-            fromLimit -> stringResource(R.string.premium_limit_title, FREE_TASK_LIMIT)
-            fromBlock -> stringResource(R.string.premium_block_title)
-            else -> stringResource(R.string.premium_title)
+        title = when (reason) {
+            PremiumReason.TASK_LIMIT -> stringResource(reason.title, FREE_TASK_LIMIT)
+            PremiumReason.QUICK_LIMIT -> stringResource(reason.title, QUICK_MAX)
+            PremiumReason.WEBVIEW_LIMIT -> stringResource(reason.title, MAX_WEBVIEWS)
+            else -> stringResource(reason.title)
         },
-        body = stringResource(
-            when {
-                fromLimit -> R.string.premium_limit_body
-                fromBlock -> R.string.premium_block_body
-                else -> R.string.premium_body
-            },
-        ),
+        body = stringResource(reason.body),
     )
     val rows = listOf(
         Triple(R.string.premium_row_tasks, stringResource(R.string.premium_free_tasks, FREE_TASK_LIMIT), R.string.premium_unlimited),
