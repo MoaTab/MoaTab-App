@@ -22,10 +22,21 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+
+        // AdMob 계정이 생기면 실제 앱 ID 로 바꾼다. 지금은 Google 이 주는 샘플 ID.
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
     }
 
     buildTypes {
+        debug {
+            // Google 데모 광고 ID. 눌러도 계정에 영향이 없다.
+            buildConfigField("String", "NATIVE_AD_UNIT", "\"ca-app-pub-3940256099942544/2247696110\"")
+            buildConfigField("String", "INTERSTITIAL_AD_UNIT", "\"ca-app-pub-3940256099942544/1033173712\"")
+        }
         release {
+            // 비어 있으면 광고를 불러오지 않는다. 실제 광고 단위 ID 가 나오면 채운다.
+            buildConfigField("String", "NATIVE_AD_UNIT", "\"\"")
+            buildConfigField("String", "INTERSTITIAL_AD_UNIT", "\"\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -84,6 +95,7 @@ dependencies {
     implementation(libs.androidx.browser)
     implementation(libs.androidx.webkit)
     implementation(libs.billing.ktx)
+    implementation(libs.play.services.ads)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.aboutlibraries.compose.m3)

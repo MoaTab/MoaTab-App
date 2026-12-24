@@ -238,7 +238,7 @@ fun TaskListScreen(
                             if (index in ads) {
                                 // 위 20, 아래는 구역 간격 16 + 8.
                                 val below = if (index == state.sections.lastIndex) 0.dp else 8.dp
-                                AdTile(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = below))
+                                AdTile("tasks_$index", Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = below))
                             }
                         }
                     }

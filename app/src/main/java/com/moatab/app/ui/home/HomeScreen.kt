@@ -244,7 +244,7 @@ fun HomeScreen(
                 // 광고는 작업이 있을 때만, 퀵 작업과 작업 목록 사이에 하나.
                 if (quick.all.isNotEmpty() && showsAdTile()) {
                     Spacer(Modifier.height(16.dp))
-                    AdTile(Modifier.padding(horizontal = 20.dp))
+                    AdTile("home_list", Modifier.padding(horizontal = 20.dp))
                     Spacer(Modifier.height(24.dp))
                 } else {
                     Spacer(Modifier.height(28.dp))
@@ -350,7 +350,7 @@ private fun HeroSection(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // 광고는 맨 위. 권한 알림은 그 아래 12dp 에 떠서 광고를 덮지 않는다.
-            if (showAd) AdTile(Modifier.padding(bottom = 4.dp))
+            if (showAd) AdTile("home_top", Modifier.padding(bottom = 4.dp))
             permissions.missing.forEach { permission ->
                 PermissionBanner(permission = permission, onClick = { onPermissionAction(permission) })
             }

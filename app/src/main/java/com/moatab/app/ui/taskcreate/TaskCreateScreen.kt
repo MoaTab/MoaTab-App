@@ -1,10 +1,13 @@
 package com.moatab.app.ui.taskcreate
 
+import android.content.ContextWrapper
+import android.content.Context
+import android.app.Activity
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.moatab.app.ui.common.showsAdTile
-import com.moatab.app.ui.common.AdInterstitialPreview
+import com.moatab.app.ui.common.Interstitial
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -80,7 +83,9 @@ fun TaskCreateRoute(
     viewModel: TaskCreateViewModel = hiltViewModel(),
 ) {
     val adsShown = showsAdTile()
-    var adOpen by rememberSaveable { mutableStateOf(false) }
+    val adContext = LocalContext.current
+    // 저장할 때 바로 띄울 수 있게 화면에 들어올 때 불러 둔다.
+    LaunchedEffect(adsShown) { if (adsShown) Interstitial.preload(adContext) }
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val apps by viewModel.apps.collectAsStateWithLifecycle()
 
@@ -131,12 +136,10 @@ fun TaskCreateRoute(
         onPickIconImage = viewModel::setIconImage,
         onSave = {
             viewModel.save { showAd ->
-                // 광고 SDK 를 붙이기 전이라 개발용 빌드에서만 예시를 띄운다.
-                if (showAd && adsShown) adOpen = true else onClose()
+                if (showAd && adsShown) Interstitial.show(adContext.findActivity(), onClose) else onClose()
             }
         },
     )
-    if (adOpen) AdInterstitialPreview(onClose = onClose)
 }
 
 /** 작업 만들기 4단계. 웹뷰: 유형 → 웹 주소 → 배치 → 이름·아이콘. 화면 분할: 유형 → 앱 두 개 → 비율 → 이름·아이콘. */
@@ -210,4 +213,10 @@ fun TaskCreateScreen(
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
