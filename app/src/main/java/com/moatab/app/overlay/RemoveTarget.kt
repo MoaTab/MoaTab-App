@@ -5,6 +5,15 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.moatab.app.ui.theme.OverlayColors
+import com.moatab.app.ui.theme.Radii
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -27,14 +36,43 @@ internal const val REMOVE_MARGIN_DP = 24
 /** 손가락이 원 가운데에서 이 거리(dp) 안이면 놓았을 때 오버레이를 끈다. */
 internal const val REMOVE_REACH_DP = 72
 
-/** 퀵 바를 끄는 동안 화면 아래에 뜨는 ✕ 원. 손가락이 가까워지면([armed]) 커지고 붉어진다. */
+/** 끄기 영역 창의 높이. 원을 담은 창 위로 안내 글 자리를 둔다. */
+private const val REMOVE_HINT_WINDOW_DP = 128
+
+/** 안내 글의 아래 끝. 원 가운데에서 52dp 위라 원이 커져도 겹치지 않는다. */
+private const val REMOVE_HINT_BOTTOM_DP = 96
+
+/** 퀵 바를 끄는 동안 화면 아래에 뜨는 ✕ 원과 안내 글. 손가락이 가까워지면([armed]) 커지고 붉어진다. */
 @Composable
-internal fun RemoveTarget(armed: Boolean, label: Int = R.string.overlay_remove) {
+internal fun RemoveTarget(
+    armed: Boolean,
+    label: Int = R.string.overlay_remove,
+    armedLabel: Int = R.string.overlay_remove_armed,
+) {
     val colors = MaterialTheme.colorScheme
     val fill by animateColorAsState(if (armed) colors.error else colors.surfaceContainerHigh, label = "fill")
     val tint by animateColorAsState(if (armed) colors.onError else colors.onSurface, label = "tint")
     val scale by animateFloatAsState(if (armed) 1.25f else 1f, label = "scale")
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(REMOVE_WINDOW_DP.dp)) {
+    Box(contentAlignment = Alignment.BottomCenter, modifier = Modifier.height(REMOVE_HINT_WINDOW_DP.dp)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .padding(bottom = REMOVE_HINT_BOTTOM_DP.dp)
+                .height(32.dp)
+                .background(OverlayColors.glass, RoundedCornerShape(Radii.card))
+                .border(1.dp, OverlayColors.glassBorder, RoundedCornerShape(Radii.card))
+                .padding(horizontal = 12.dp),
+        ) {
+            Text(
+                text = stringResource(if (armed) armedLabel else label),
+                color = Color.White,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(REMOVE_WINDOW_DP.dp)) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -48,10 +86,11 @@ internal fun RemoveTarget(armed: Boolean, label: Int = R.string.overlay_remove) 
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_close_line),
-                contentDescription = stringResource(label),
+                contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(28.dp),
             )
+        }
         }
     }
 }

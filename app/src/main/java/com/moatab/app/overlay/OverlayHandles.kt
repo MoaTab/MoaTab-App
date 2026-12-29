@@ -1,5 +1,6 @@
 package com.moatab.app.overlay
 
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -81,6 +82,14 @@ internal fun Modifier.handleBar(): Modifier = this
                 cornerRadius = CornerRadius(3.dp.toPx() + out),
             )
         }
+        // 흰 화면에서도 막대기 끝이 보이게 바깥에 어두운 1dp 선을 두른다.
+        drawRoundRect(
+            Color.Black.copy(alpha = 0.6f),
+            topLeft = Offset(-step / 2, -step / 2),
+            size = Size(size.width + step, size.height + step),
+            cornerRadius = CornerRadius(3.dp.toPx() + step / 2),
+            style = Stroke(step),
+        )
     }
     .clip(RoundedCornerShape(3.dp))
     .background(Color.White.copy(alpha = 0.75f))

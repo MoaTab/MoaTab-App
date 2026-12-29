@@ -340,7 +340,7 @@ internal fun SplitRatioStep(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 20.dp, end = 20.dp, top = 6.dp)
-                .height(44.dp),
+                .height(48.dp),
         ) {
             Text(
                 text = buildAnnotatedString {
@@ -386,7 +386,7 @@ internal fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit) {
         shape = RoundedCornerShape(Radii.card),
         color = Color.Transparent,
         border = androidx.compose.foundation.BorderStroke(1.dp, MoaTabTheme.extraColors.outlineStrong),
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(48.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

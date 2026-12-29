@@ -205,10 +205,12 @@ class OverlayService : LifecycleService() {
                 val scale by barScale.collectAsState()
                 val transparency by barTransparency.collectAsState()
                 val density = LocalDensity.current
-                // 화면 밀도를 배율만큼 바꿔 바 전체(손잡이 포함)를 같은 비율로 키우고 줄인다.
-                CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
+                // 접힌 손잡이는 밀도를 배율만큼 바꿔 통째로 키우고 줄인다. 펼친 바는 칸과 글자의 하한이 있어 QuickBar 가 배율을 직접 쓴다.
+                val barDensity = if (isCollapsed) density.density * scale else density.density
+                CompositionLocalProvider(LocalDensity provides Density(barDensity, density.fontScale)) {
                 QuickBar(
                     modifier = Modifier.alpha(1f - transparency),
+                    scale = scale,
                     side = side,
                     lift = lift,
                     tasks = tasks,
@@ -235,7 +237,10 @@ class OverlayService : LifecycleService() {
     private var removeTarget: OverlayWindow? = null
     private val removeArmed = MutableStateFlow(false)
 
-    private fun showRemoveTarget(label: Int = R.string.overlay_remove) {
+    private fun showRemoveTarget(
+        label: Int = R.string.overlay_remove,
+        armedLabel: Int = R.string.overlay_remove_armed,
+    ) {
         removeArmed.value = false
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -250,7 +255,7 @@ class OverlayService : LifecycleService() {
         removeTarget = addOverlayWindow(params) {
             MoaTabTheme {
                 val armed by removeArmed.collectAsState()
-                RemoveTarget(armed, label)
+                RemoveTarget(armed, label, armedLabel)
             }
         }
     }
@@ -1367,7 +1372,7 @@ class OverlayService : LifecycleService() {
                 override fun onStart() {
                     motion?.cancel()
                     from = at
-                    showRemoveTarget(R.string.overlay_remove_webview)
+                    showRemoveTarget(R.string.overlay_remove_webview, R.string.overlay_remove_webview_armed)
                 }
 
                 override fun onPointer(rawX: Float, rawY: Float) {

@@ -103,7 +103,7 @@ internal fun Header(step: Int, onBack: () -> Unit, editing: Boolean = false) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(48.dp)
                     .clickable(onClick = onBack),
             ) {
                 Icon(

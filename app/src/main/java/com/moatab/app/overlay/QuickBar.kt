@@ -51,13 +51,17 @@ import com.moatab.app.ui.tasks.drawableRes
 import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.ui.theme.OverlayColors
 import com.moatab.app.ui.theme.Radii
-import com.moatab.app.ui.theme.Sizes
 import com.moatab.app.ui.theme.Spacing
 
-/** 레일 아이콘 아래에 쓰는 짧은 라벨(최대 4자). */
-internal const val RAIL_LABEL_MAX = 4
+/** 펼친 바의 크기(dp, sp). 설정의 배율은 그림을 줄이되 누르는 칸, 바 폭, 글자는 하한 밑으로 줄이지 않는다. */
+internal data class BarSizes(val icon: Float, val cell: Float, val width: Float, val label: Float)
 
-internal fun railLabel(title: String): String = title.trim().take(RAIL_LABEL_MAX).trimEnd()
+internal fun barSizes(scale: Float): BarSizes = BarSizes(
+    icon = 44f * scale,
+    cell = maxOf(48f, 48f * scale),
+    width = maxOf(52f, 64f * scale),
+    label = maxOf(11f, 11f * scale),
+)
 
 /**
  * 오버레이 퀵 작업 바(Navigation Rail). 화면 가장자리에 붙는 어두운 판.
@@ -75,6 +79,7 @@ internal fun QuickBar(
     modifier: Modifier = Modifier,
     side: QuickBarSide = QuickBarSide.RIGHT,
     lift: Float = 0f,
+    scale: Float = 1f,
     /** 작업이 넘쳐 안에서 위아래로 넘길 수 있게 됐는지 알린다. */
     onScrollableChange: (Boolean) -> Unit = {},
 ) {
@@ -87,7 +92,7 @@ internal fun QuickBar(
             modifier = modifier,
         )
     } else {
-        ExpandedBar(tasks, runningTaskIds, side, onToggleCollapsed, onTaskClick, onScrollableChange, modifier)
+        ExpandedBar(tasks, runningTaskIds, side, barSizes(scale), onToggleCollapsed, onTaskClick, onScrollableChange, modifier)
     }
 }
 
@@ -96,6 +101,7 @@ private fun ExpandedBar(
     tasks: List<TaskWithWebViews>,
     runningTaskIds: Set<Long>,
     side: QuickBarSide,
+    sizes: BarSizes,
     onCollapse: () -> Unit,
     onTaskClick: (TaskWithWebViews) -> Unit,
     onScrollableChange: (Boolean) -> Unit,
@@ -106,14 +112,14 @@ private fun ExpandedBar(
     LaunchedEffect(scrollable) { onScrollableChange(scrollable) }
     // 화면의 절반을 넘으면 그 안에서 넘긴다.
     val maxListHeight = (LocalConfiguration.current.screenHeightDp * 0.5f).dp
-    // 시안: 가장자리에서 8dp 떨어져 뜨는 64dp 판.
+    // 시안: 가장자리에서 8dp 떨어져 뜨는 판. 기본 폭 64dp, 작게 해도 52dp.
     Surface(
         shape = RoundedCornerShape(Radii.overlay),
         color = OverlayColors.glass,
         border = BorderStroke(1.dp, OverlayColors.glassBorder),
         modifier = modifier
             .padding(if (side == QuickBarSide.RIGHT) PaddingValues(end = 8.dp) else PaddingValues(start = 8.dp))
-            .width(Sizes.railWidth),
+            .width(sizes.width.dp),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -132,6 +138,7 @@ private fun ExpandedBar(
                 tasks.forEach { item ->
                     QuickBarItem(
                         item = item,
+                        sizes = sizes,
                         running = item.task.id in runningTaskIds,
                         onClick = { onTaskClick(item) },
                     )
@@ -140,7 +147,7 @@ private fun ExpandedBar(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(width = 48.dp, height = 32.dp)
+                    .size(width = 48.dp, height = 48.dp)
                     .clickable(onClick = onCollapse),
             ) {
                 Icon(
@@ -160,21 +167,22 @@ private fun ExpandedBar(
 private val RailRing = 2.dp
 
 @Composable
-private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -> Unit) {
+private fun QuickBarItem(item: TaskWithWebViews, sizes: BarSizes, running: Boolean, onClick: () -> Unit) {
     val tint = if (running) OverlayColors.railActive else OverlayColors.onGlass
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
-            .width(48.dp)
+            .width(sizes.cell.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(44.dp)
+                .size(sizes.icon.dp)
                 .drawBehind {
-                    // 실행 중 링: 44dp 원 바깥으로 2dp.
+                    // 실행 중 링: 아이콘 원 바깥으로 2dp.
                     if (running) {
                         val w = RailRing.toPx()
                         drawCircle(OverlayColors.railActive, radius = size.minDimension / 2 + w / 2, style = Stroke(w))
@@ -185,13 +193,13 @@ private fun QuickBarItem(item: TaskWithWebViews, running: Boolean, onClick: () -
                     CircleShape,
                 ),
         ) {
-            RailGlyph(item.task, tint)
+            RailGlyph(item.task, tint, sizes.icon)
         }
         Text(
-            text = railLabel(item.task.title),
-            style = RailLabelStyle,
+            text = item.task.title.trim(),
+            style = RailLabelStyle.copy(fontSize = sizes.label.sp, lineHeight = (sizes.label + 3f).sp),
             color = if (running) OverlayColors.railActive else OverlayColors.onGlassVariant,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Clip,
             textAlign = TextAlign.Center,
         )
@@ -202,20 +210,20 @@ private val RailLabelStyle = TextStyle(fontSize = 11.sp, lineHeight = 16.sp, lin
 
 /** 레일 아이콘: 시안처럼 어두운 유리 위의 한 색 선 그림. 올린 이미지는 그대로, 그림이 없으면 첫 글자. */
 @Composable
-private fun RailGlyph(task: TaskEntity, tint: Color) {
+private fun RailGlyph(task: TaskEntity, tint: Color, size: Float) {
     val glyph = if (task.iconKind == IconKind.GLYPH) TaskGlyph.fromKey(task.iconGlyph) else null
     when {
         task.iconKind == IconKind.IMAGE && task.iconImageFile != null ->
-            TaskIcon(task, size = 44.dp)
+            TaskIcon(task, size = size.dp)
         glyph != null -> Icon(
             painter = painterResource(glyph.drawableRes()),
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size((size / 2f).dp),
         )
         else -> Text(
             text = task.title.firstOrNull { it.isLetterOrDigit() }?.uppercase().orEmpty(),
-            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+            style = TextStyle(fontSize = (17f * size / 44f).sp, fontWeight = FontWeight.SemiBold),
             color = tint,
         )
     }

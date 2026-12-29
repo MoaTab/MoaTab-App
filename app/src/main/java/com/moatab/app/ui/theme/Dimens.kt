@@ -16,7 +16,6 @@ object Spacing {
 
 object Sizes {
     val touchTarget = 48.dp
-    val railWidth = 64.dp
     val railItem = 44.dp
     val quickSlot = 72.dp
     val edgeHandleWidth = 8.dp

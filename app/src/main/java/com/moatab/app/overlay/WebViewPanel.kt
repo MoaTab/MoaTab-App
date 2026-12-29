@@ -1,5 +1,7 @@
 package com.moatab.app.overlay
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.moatab.app.web.downloadListener
 import com.moatab.app.web.OverlayChromeClient
 import androidx.compose.ui.graphics.drawscope.translate
@@ -158,7 +160,7 @@ internal fun WebViewPanel(
     ) {
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().height(40.dp).padding(start = 16.dp, end = 4.dp),
+                Modifier.fillMaxWidth().height(48.dp).padding(start = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -257,11 +259,13 @@ internal fun WebViewPanel(
             Column(
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 42.dp, end = 12.dp)
+                    .padding(top = 50.dp, end = 12.dp)
                     .width(208.dp)
                     .clip(menuShape)
                     .background(OverlayColors.glass)
                     .border(1.dp, OverlayColors.glassBorder, menuShape)
+                    // 창이 낮으면 남은 높이 안에서 넘긴다.
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
             ) {
                 MenuItem(painterResource(R.drawable.ic_refresh_line), stringResource(R.string.overlay_webview_reload)) {
@@ -320,7 +324,7 @@ internal const val RESIZE_CORNER_DP = 16
 @Composable
 private fun HeaderIcon(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

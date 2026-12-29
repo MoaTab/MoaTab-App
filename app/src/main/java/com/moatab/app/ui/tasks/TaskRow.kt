@@ -128,7 +128,7 @@ internal fun TaskRow(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = moreModifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(Radii.chip))
                     .clickable(onClick = onMore),
             ) {

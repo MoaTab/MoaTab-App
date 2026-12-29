@@ -127,12 +127,12 @@ fun OnboardingScreen(
                 // 첫 장은 이전 버튼이 없어 글자를 본문과 같은 선(20dp)에서 시작한다.
                 modifier = Modifier
                     .padding(start = if (stepIndex > 0) 12.dp else 20.dp, end = 12.dp, top = 8.dp)
-                    .height(44.dp),
+                    .height(48.dp),
             ) {
                 if (stepIndex > 0) Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(Radii.card))
                         .clickable { stepIndex -= 1 },
                 ) {

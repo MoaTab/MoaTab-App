@@ -1,5 +1,7 @@
 package com.moatab.app.ui.home
 
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.wrapContentSize
 import com.moatab.app.ui.premium.PremiumReason
 import com.moatab.app.ui.premium.LocalShowPremium
 import com.moatab.app.ui.common.showsAdTile
@@ -244,7 +246,7 @@ fun HomeScreen(
                 // 광고는 작업이 있을 때만, 퀵 작업과 작업 목록 사이에 하나.
                 if (quick.all.isNotEmpty() && showsAdTile()) {
                     Spacer(Modifier.height(16.dp))
-                    AdTile("home_list", Modifier.padding(horizontal = 20.dp))
+                    AdTile("home_list", Modifier.padding(horizontal = 16.dp))
                     Spacer(Modifier.height(24.dp))
                 } else {
                     Spacer(Modifier.height(28.dp))
@@ -465,7 +467,8 @@ private fun PermissionBanner(permission: AppPermission, onClick: () -> Unit) {
                 color = colors.primary,
                 modifier = Modifier
                     .clickable(onClick = onClick)
-                    .padding(vertical = 8.dp),
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .wrapContentSize(Alignment.Center),
             )
         }
     }
@@ -610,7 +613,7 @@ private fun QuickSection(
 private fun SectionHeader(title: String, count: String) {
     Row(
         verticalAlignment = Alignment.Bottom,
-        modifier = Modifier.padding(horizontal = 20.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
     ) {
         Text(text = title, style = SectionTitle, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(8.dp))
@@ -636,7 +639,7 @@ private fun TaskListSection(
         val cardShape = RoundedCornerShape(Radii.card)
         Column(
             modifier = Modifier
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .clip(cardShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape),

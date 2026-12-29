@@ -207,7 +207,7 @@ internal fun WebSettingsStep(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp),
+                .height(48.dp),
         ) {
             Text(
                 text = if (pagerState.currentPage >= views.size) {
@@ -225,7 +225,7 @@ internal fun WebSettingsStep(
                 shape = RoundedCornerShape(Radii.chip),
                 color = Color.Transparent,
                 border = BorderStroke(1.dp, MoaTabTheme.extraColors.outlineStrong),
-                modifier = Modifier.height(36.dp),
+                modifier = Modifier.height(48.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -379,7 +379,7 @@ private fun WebCard(view: WebViewDraft, onRemove: () -> Unit, onDisplayChange: (
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clickable(onClick = onRemove),
             ) {
                 Icon(
@@ -838,7 +838,7 @@ private fun PageButton(icon: Int, label: Int, enabled: Boolean, onClick: () -> U
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clickable(enabled = enabled, onClick = onClick),
     ) {
         Icon(
@@ -913,7 +913,7 @@ internal fun WebPlacementStep(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp)
-                        .height(44.dp),
+                        .height(48.dp),
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

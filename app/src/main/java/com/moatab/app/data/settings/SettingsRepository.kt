@@ -85,7 +85,7 @@ class SettingsRepository @Inject constructor(
     }
 
     /** 퀵 작업 바의 투명도. 0 이 불투명. */
-    val quickBarTransparency: Flow<Float> = dataStore.data.map { it[Keys.QUICK_BAR_TRANSPARENCY] ?: DEFAULT_BAR_TRANSPARENCY }
+    val quickBarTransparency: Flow<Float> = dataStore.data.map { (it[Keys.QUICK_BAR_TRANSPARENCY] ?: DEFAULT_BAR_TRANSPARENCY).coerceIn(0f, MAX_BAR_TRANSPARENCY) }
 
     suspend fun setQuickBarTransparency(value: Float) {
         dataStore.edit { it[Keys.QUICK_BAR_TRANSPARENCY] = value }
@@ -160,3 +160,6 @@ class SettingsRepository @Inject constructor(
 
 /** 퀵 바 투명도의 기본값. */
 const val DEFAULT_BAR_TRANSPARENCY = 0.05f
+
+/** 흰 화면 위에서도 퀵 바 라벨이 읽히는 가장 큰 투명도. */
+const val MAX_BAR_TRANSPARENCY = 0.25f

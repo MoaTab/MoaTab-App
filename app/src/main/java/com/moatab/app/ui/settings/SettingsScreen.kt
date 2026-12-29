@@ -1,5 +1,8 @@
 package com.moatab.app.ui.settings
 
+import androidx.compose.foundation.selection.toggleable
+import com.moatab.app.data.settings.MAX_BAR_TRANSPARENCY
+import androidx.compose.ui.semantics.Role
 import com.moatab.app.overlay.OverlayService
 import com.moatab.app.MainActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -231,7 +234,7 @@ internal fun SettingsContent(
         )
 
         val premium = LocalPremium.current
-        PremiumTile(premium, onClick = onOpenPremium, modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp))
+        PremiumTile(premium, onClick = onOpenPremium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp))
 
         SectionTitle(R.string.settings_section_overlay)
         SettingsGroup {
@@ -247,7 +250,7 @@ internal fun SettingsContent(
                 R.string.settings_bar_transparency_title,
                 R.string.settings_bar_transparency_desc,
                 transparency,
-                0f..0.6f,
+                0f..MAX_BAR_TRANSPARENCY,
                 onTransparencyChange,
             )
             SettingsRow(
@@ -409,12 +412,12 @@ private fun SectionTitle(title: Int) {
     )
 }
 
-/** 묶음 카드: 좌우 12, 반경 8, 1dp 선, 안쪽 줄 사이에 1dp 구분선. */
+/** 묶음 카드: 좌우 16, 반경 8, 1dp 선, 안쪽 줄 사이에 1dp 구분선. */
 @Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(Radii.card))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
@@ -563,7 +566,7 @@ private fun SwitchPill(checked: Boolean, onChange: (Boolean) -> Unit) {
             .then(
                 if (checked) Modifier else Modifier.border(1.dp, extra.switchOffBorder, RoundedCornerShape(14.dp)),
             )
-            .clickable { onChange(!checked) }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             // 꺼짐은 테두리 1dp 안쪽에서 3dp.
             .padding(if (checked) 3.dp else 4.dp),
     ) {

@@ -323,7 +323,7 @@ private fun HeaderButton(iconRes: Int, label: String, onClick: () -> Unit) {
         onClick = onClick,
         shape = RoundedCornerShape(Radii.card),
         color = Color.Transparent,
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(48.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
@@ -500,7 +500,7 @@ internal fun TaskActions(
 }
 
 /**
- * 타일의 더보기를 누르면 뜨는 메뉴: 빠른 실행, 홈 퀵 작업 등록/해제, 수정, 그룹 옮기기, 삭제.
+ * 타일의 더보기를 누르면 뜨는 메뉴: 실행, 홈 퀵 작업 등록/해제, 수정, 그룹 옮기기, 삭제.
  * 뒤(상태 표시줄까지, 하단 내비게이션은 빼고)를 20% 어둡게 하고 [anchor] 버튼 바로 아래에, 자리가 없으면 위에 뜬다.
  */
 @Composable

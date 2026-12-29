@@ -151,7 +151,7 @@
     <!-- 작업 만들기 -->
     <string name="action_back">뒤로</string>
     <string name="action_close">닫기</string>
-    <string name="task_action_run">빠른 실행</string>
+    <string name="task_action_run">실행</string>
     <string name="task_action_quick_add">홈 퀵 작업 등록</string>
     <string name="task_action_quick_remove">홈 퀵 작업 해제</string>
     <string name="task_action_quick_full">퀵 작업이 가득 찼어요</string>
@@ -198,7 +198,7 @@
     <string name="task_create_size_width">폭 %1$d%%</string>
     <string name="task_create_size_both">크기 %1$d%%</string>
     <string name="task_split_apps_title">함께 실행할 앱을 골라요</string>
-    <string name="task_split_apps_subtitle">화면을 나눠 쓸 앱을 2개까지 골라요</string>
+    <string name="task_split_apps_subtitle">화면을 나눠 쓸 앱 2개를 골라요</string>
     <string name="task_split_top">위</string>
     <string name="task_split_bottom">아래</string>
     <string name="task_split_empty">선택 안 함</string>
@@ -238,7 +238,9 @@
     <string name="overlay_fold">숨기기</string>
     <string name="overlay_unfold">펼치기</string>
     <string name="overlay_remove_webview">여기에 놓으면 닫혀요</string>
-    <string name="overlay_remove">여기에 놓으면 오버레이 끄기</string>
+    <string name="overlay_remove">여기에 놓으면 꺼져요</string>
+    <string name="overlay_remove_armed">놓으면 퀵 바와 창이 모두 닫혀요</string>
+    <string name="overlay_remove_webview_armed">놓으면 이 웹뷰가 닫혀요</string>
     <string name="overlay_removed">오버레이를 껐어요. 앱에서 다시 켤 수 있어요</string>
     <string name="overlay_quickbar_collapse">퀵 작업 바 접기</string>
     <string name="overlay_quickbar_expand">퀵 작업 바 펼치기</string>
