@@ -17,7 +17,6 @@ import com.moatab.app.ui.theme.Radii
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -36,6 +35,9 @@ internal const val REMOVE_MARGIN_DP = 24
 /** 손가락이 원 가운데에서 이 거리(dp) 안이면 놓았을 때 오버레이를 끈다. */
 internal const val REMOVE_REACH_DP = 72
 
+/** 놓으면 꺼지는 상태의 원 색. */
+private val ArmedRed = Color(0xFFC62828)
+
 /** 끄기 영역 창의 높이. 원을 담은 창 위로 안내 글 자리를 둔다. */
 private const val REMOVE_HINT_WINDOW_DP = 128
 
@@ -49,9 +51,9 @@ internal fun RemoveTarget(
     label: Int = R.string.overlay_remove,
     armedLabel: Int = R.string.overlay_remove_armed,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (armed) colors.error else colors.surfaceContainerHigh, label = "fill")
-    val tint by animateColorAsState(if (armed) colors.onError else colors.onSurface, label = "tint")
+    // 다른 앱 위에 뜨므로 테마와 상관없이 어두운 판을 쓴다.
+    val fill by animateColorAsState(if (armed) ArmedRed else OverlayColors.glass, label = "fill")
+    val line by animateColorAsState(if (armed) ArmedRed else OverlayColors.glassBorder, label = "line")
     val scale by animateFloatAsState(if (armed) 1.25f else 1f, label = "scale")
     Box(contentAlignment = Alignment.BottomCenter, modifier = Modifier.height(REMOVE_HINT_WINDOW_DP.dp)) {
         Box(
@@ -82,13 +84,13 @@ internal fun RemoveTarget(
                     scaleY = scale
                 }
                 .background(fill, CircleShape)
-                .border(1.dp, colors.outline, CircleShape),
+                .border(1.dp, line, CircleShape),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_close_line),
                 contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(28.dp),
+                tint = Color.White,
+                modifier = Modifier.size(24.dp),
             )
         }
         }

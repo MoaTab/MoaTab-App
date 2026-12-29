@@ -53,14 +53,14 @@ import com.moatab.app.ui.theme.OverlayColors
 import com.moatab.app.ui.theme.Radii
 import com.moatab.app.ui.theme.Spacing
 
-/** 펼친 바의 크기(dp, sp). 설정의 배율은 그림을 줄이되 누르는 칸, 바 폭, 글자는 하한 밑으로 줄이지 않는다. */
+/** 펼친 바의 크기(dp, sp). 설정의 배율은 그림과 글자를 함께 줄이되 누르는 칸과 바 폭은 하한 밑으로 줄이지 않는다. */
 internal data class BarSizes(val icon: Float, val cell: Float, val width: Float, val label: Float)
 
 internal fun barSizes(scale: Float): BarSizes = BarSizes(
     icon = 44f * scale,
     cell = maxOf(48f, 48f * scale),
     width = maxOf(52f, 64f * scale),
-    label = maxOf(11f, 11f * scale),
+    label = 11f * scale,
 )
 
 /**

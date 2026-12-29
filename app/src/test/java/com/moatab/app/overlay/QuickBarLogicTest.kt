@@ -6,11 +6,11 @@ import org.junit.Test
 class QuickBarLogicTest {
 
     @Test
-    fun barSizes_smallScaleKeepsTouchAndTextMinimums() {
+    fun barSizes_smallScaleShrinksGraphicsAndTextButNotTouchArea() {
         val small = barSizes(0.7f)
         assertEquals(48f, small.cell, 0f)
         assertEquals(52f, small.width, 0f)
-        assertEquals(11f, small.label, 0f)
+        assertEquals(7.7f, small.label, 0.01f)
         assertEquals(30.8f, small.icon, 0.01f)
     }
 
