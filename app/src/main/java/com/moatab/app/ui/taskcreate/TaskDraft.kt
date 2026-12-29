@@ -129,6 +129,8 @@ data class WebViewDraft(
     val folded: Boolean = false,
     /** 창끼리 겹칠 때의 앞뒤. 클수록 앞. */
     val layer: Int = 0,
+    /** 저장돼 있던 웹뷰의 id. 0 이면 새로 넣은 것. */
+    val id: Long = 0,
 ) {
     /** 목록·칩에 보일 이름. */
     val label: String
@@ -247,6 +249,7 @@ fun TaskDraft.toEntities(now: Long): Pair<TaskEntity, List<TaskWebViewEntity>> {
         .mapIndexed { index, draft ->
             val placement = draft.effectivePlacement
             TaskWebViewEntity(
+                id = draft.id,
                 taskId = 0, // 저장할 때 DAO 가 만들어진 작업 id 로 채운다.
                 url = requireNotNull(normalizeUrl(draft.url)) { "올바르지 않은 주소: ${draft.url}" },
                 display = draft.display,
@@ -270,6 +273,7 @@ fun TaskWithWebViews.toDraft(): TaskDraft = TaskDraft(
     webViews = webViews.sortedBy { it.position }.map { view ->
         val longSide = if (view.display == OverlayDisplay.BOTTOM_SHEET) view.height else view.width
         WebViewDraft(
+            id = view.id,
             url = view.url,
             display = view.display,
             size = longSide.coerceIn(WebViewDraft.MIN_SIZE, WebViewDraft.MAX_SIZE),

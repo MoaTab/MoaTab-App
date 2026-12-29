@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.moatab.app.billing.PremiumRepository
 import com.moatab.app.data.TaskRepository
+import com.moatab.app.data.nextGroupPosition
 import com.moatab.app.data.settings.SettingsRepository
 import com.moatab.app.data.local.TaskGroupEntity
 import com.moatab.app.data.local.TaskWithWebViews
@@ -108,7 +109,7 @@ class TaskListViewModel @Inject constructor(
         val trimmed = name.trim().take(GROUP_NAME_MAX)
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            val next = (repository.observeGroups().first().maxOfOrNull { it.position } ?: -1) + 1
+            val next = nextGroupPosition(repository.observeGroups().first())
             repository.addGroup(trimmed, next)
         }
     }

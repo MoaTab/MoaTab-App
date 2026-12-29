@@ -6,6 +6,7 @@ import com.moatab.app.billing.PremiumRepository
 import com.moatab.app.billing.canAddTask
 import com.moatab.app.data.TaskRepository
 import com.moatab.app.data.settings.SettingsRepository
+import com.moatab.app.overlay.OverlayService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,11 @@ class AppViewModel @Inject constructor(
     private val tasks: TaskRepository,
     private val premiumRepository: PremiumRepository,
 ) : ViewModel() {
+
+    init {
+        // 강제 종료 등으로 서비스 없이 켜짐 상태만 남았으면 끈다.
+        if (!OverlayService.isRunning) viewModelScope.launch { settings.setOverlayEnabled(false) }
+    }
 
     /** 읽기 전에는 true 로 두어, 산 사람에게 광고 자리가 잠깐 보이지 않게 한다. */
     val premium: StateFlow<Boolean> = premiumRepository.premium
