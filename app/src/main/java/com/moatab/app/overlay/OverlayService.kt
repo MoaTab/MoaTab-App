@@ -117,6 +117,7 @@ class OverlayService : LifecycleService() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         lifecycleScope.launch {
             combine(settings.quickBarSide, settings.quickBarOffset, ::Pair).collect { (side, offset) ->
                 barSide.value = side
@@ -160,6 +161,9 @@ class OverlayService : LifecycleService() {
             return START_NOT_STICKY
         }
 
+        // 서비스가 뜨기 전에(시스템이 되살리거나 부팅 직후) 앱이 꺼짐으로 맞췄을 수 있어 켜짐으로 남긴다.
+        lifecycleScope.launch { settings.setOverlayEnabled(true) }
+
         if (quickBar == null) quickBar = showQuickBar()
         val taskId = intent?.getLongExtra(EXTRA_RUN_TASK, 0L) ?: 0L
         if (taskId != 0L) runTask(taskId)
@@ -167,6 +171,7 @@ class OverlayService : LifecycleService() {
     }
 
     override fun onDestroy() {
+        isRunning = false
         webViewWindows.keys.toList().forEach(::closeTask)
         snapJob?.cancel()
         hideRemoveTarget()
@@ -1569,6 +1574,11 @@ class OverlayService : LifecycleService() {
         /** 창이 뜬 뒤 분할 애니메이션이 끝나기를 기다리는 시간. */
         private const val SPLIT_SETTLE_MS = 600L
         private const val SPLIT_DRAG_ATTEMPTS = 4
+
+        /** 이 프로세스에서 서비스가 떠 있는지. 저장된 켜짐 상태가 맞는지 확인할 때 쓴다. */
+        @Volatile
+        var isRunning = false
+            private set
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, OverlayService::class.java))

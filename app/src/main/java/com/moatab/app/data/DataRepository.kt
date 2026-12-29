@@ -70,8 +70,9 @@ class DataRepository @Inject constructor(
         val existing = tasks.observeTasks().first()
         val room = if (premium) backup.tasks.size else (FREE_TASK_LIMIT - existing.size).coerceAtLeast(0)
         val accepted = backup.tasks.take(room)
-        val groupIds = tasks.observeGroups().first().associate { it.name to it.id }.toMutableMap()
-        var position = groupIds.size
+        val current = tasks.observeGroups().first()
+        val groupIds = current.associate { it.name to it.id }.toMutableMap()
+        var position = nextGroupPosition(current)
         for (name in backup.groups) {
             if (name !in groupIds) groupIds[name] = tasks.addGroup(name, position++)
         }

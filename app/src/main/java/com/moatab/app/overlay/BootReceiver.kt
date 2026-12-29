@@ -24,6 +24,9 @@ class BootReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.Default).launch {
             try {
+                // 기기가 꺼지면 서비스도 끝났다. 꺼져 있던 시간이 실행 시간에 들어가지 않게 먼저 끈다.
+                // 이 알림은 늦게 오기도 해서, 그 사이 직접 켠 경우는 건드리지 않는다.
+                if (!OverlayService.isRunning) settings.setOverlayEnabled(false)
                 if (settings.bootStart.first() && OverlayPermission.isGranted(appContext)) {
                     settings.setOverlayEnabled(true)
                     OverlayService.start(appContext)

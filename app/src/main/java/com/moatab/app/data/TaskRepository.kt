@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** 새 그룹이 맨 아래에 오는 순서값. 지운 그룹 때문에 번호가 비어 있을 수 있어 개수로 세지 않는다. */
+fun nextGroupPosition(groups: List<TaskGroupEntity>): Int = (groups.maxOfOrNull { it.position } ?: -1) + 1
+
 @Singleton
 class TaskRepository @Inject constructor(
     private val dao: TaskDao,
