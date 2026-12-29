@@ -10,6 +10,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.moatab.app.ui.theme.MoaTabTheme
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -27,26 +29,36 @@ import kotlin.math.min
 internal enum class IntroArt { OVERLAY, STYLES, SPLIT }
 
 private class ArtColors(
+    /** 폰 몸체. */
+    val phone: Color,
+    /** 오버레이 창 바탕(바텀시트, 드로어, 팝업). */
     val surface: Color,
     val grey: Color,
     val card: Color,
     val line: Color,
     val primary: Color,
-    val tertiary: Color,
-    val ink: Color,
+    /** 웹 화면, 화면 분할 위 앱 원. */
+    val web: Color,
+    /** 화면 분할 아래 앱 원. */
+    val webSoft: Color,
+    val divider: Color,
 )
 
 @Composable
 internal fun IntroIllustration(art: IntroArt, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val dark = scheme.background.luminance() < 0.5f
+    // 디자인 v3: 웹 화면은 무채색, 주황은 손잡이와 퀵 바에만 쓴다.
     val colors = ArtColors(
-        surface = scheme.surfaceContainerLowest,
-        grey = scheme.surfaceVariant,
-        card = scheme.surfaceContainer,
-        line = scheme.outline,
+        phone = if (dark) Color(0xFF0B0C0E) else Color(0xFFFFFFFF),
+        surface = if (dark) Color(0xFF1D2024) else Color(0xFFFFFFFF),
+        grey = if (dark) Color(0xFF2C3037) else Color(0xFFE6E8EC),
+        card = if (dark) Color(0xFF141619) else Color(0xFFF4F5F7),
+        line = if (dark) Color(0xFF4A505B) else Color(0xFFB9BEC7),
         primary = scheme.primary,
-        tertiary = scheme.tertiary,
-        ink = scheme.onSurface,
+        web = if (dark) Color(0xFF3A3F48) else Color(0xFF2B2F37),
+        webSoft = if (dark) Color(0xFF6F7682) else Color(0xFF8A909C),
+        divider = if (dark) Color(0xFF1A1A1C) else Color(0xFF16181D),
     )
     val measurer = rememberTextMeasurer()
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -74,7 +86,7 @@ private class Art(
     private fun p(x: Float, y: Float) = Offset(o.x + x * s, o.y + y * s)
     private fun sz(w: Float, h: Float) = Size(w * s, h * s)
 
-    fun rect(x: Float, y: Float, w: Float, h: Float, r: Float, fill: Color, stroke: Color? = null, sw: Float = 2f) {
+    fun rect(x: Float, y: Float, w: Float, h: Float, r: Float, fill: Color, stroke: Color? = null, sw: Float = 1.6f) {
         scope.drawRoundRect(fill, p(x, y), sz(w, h), CornerRadius(r * s))
         if (stroke != null) {
             scope.drawRoundRect(stroke, p(x, y), sz(w, h), CornerRadius(r * s), style = Stroke(sw * s))
@@ -85,11 +97,11 @@ private class Art(
         scope.drawCircle(fill, r * s, p(cx, cy))
     }
 
-    fun letter(text: String, cx: Float, baseline: Float) {
+    fun letter(text: String, cx: Float, baseline: Float, color: Color) {
         val fontSize = with(scope) { (26f * s).toSp() }
         val layout = measurer.measure(
             text,
-            TextStyle(color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Bold),
+            TextStyle(color = color, fontSize = fontSize, fontWeight = FontWeight.SemiBold),
         )
         scope.drawText(
             layout,
@@ -98,7 +110,7 @@ private class Art(
     }
 
     fun phone() {
-        rect(10f, 6f, 180f, 348f, 28f, c.surface, c.line, 2.5f)
+        rect(10f, 6f, 180f, 348f, 28f, c.phone, c.line, 1.6f)
     }
 
     fun clipScreen(block: () -> Unit) {
@@ -120,7 +132,7 @@ private class Art(
         backdrop()
         rect(14f, 196f, 172f, 154f, 14f, c.surface, c.line)
         rect(88f, 203f, 24f, 4f, 2f, c.primary)
-        rect(26f, 218f, 148f, 116f, 10f, c.primary)
+        rect(26f, 218f, 148f, 116f, 10f, c.web)
         val play = Path().apply {
             moveTo(p(92f, 254f).x, p(92f, 254f).y)
             lineTo(p(114f, 268f).x, p(114f, 268f).y)
@@ -134,31 +146,22 @@ private class Art(
     fun styles() {
         backdrop()
         rect(14f, 116f, 86f, 150f, 0f, c.surface, c.line)
-        rect(22f, 130f, 70f, 116f, 8f, c.primary)
-        rect(100f, 171f, 12f, 40f, 6f, c.primary)
-        val chevron = Path().apply {
-            moveTo(p(107f, 184f).x, p(107f, 184f).y)
-            lineTo(p(104f, 191f).x, p(104f, 191f).y)
-            lineTo(p(107f, 198f).x, p(107f, 198f).y)
-        }
-        scope.drawPath(
-            chevron,
-            Color.White,
-            style = Stroke(2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
+        rect(22f, 130f, 70f, 116f, 8f, c.web)
+        // 드로어 손잡이는 막대기.
+        rect(105f, 171f, 4f, 40f, 2f, c.primary)
         rect(112f, 46f, 68f, 84f, 12f, c.surface, c.line)
         rect(118f, 54f, 56f, 5f, 2.5f, c.grey)
-        rect(118f, 66f, 56f, 56f, 6f, c.primary)
+        rect(118f, 66f, 56f, 56f, 6f, c.web)
     }
 
     fun split() {
         rect(14f, 10f, 172f, 164f, 0f, c.card)
-        circle(100f, 82f, 26f, c.primary)
-        letter("A", 100f, 91f)
-        rect(14f, 174f, 172f, 14f, 0f, c.ink)
+        circle(100f, 82f, 26f, c.web)
+        letter("A", 100f, 91f, Color.White)
+        rect(14f, 174f, 172f, 14f, 0f, c.divider)
         rect(78f, 179f, 44f, 4f, 2f, c.primary)
         rect(14f, 188f, 172f, 162f, 0f, c.grey)
-        circle(100f, 269f, 26f, c.tertiary)
-        letter("B", 100f, 278f)
+        circle(100f, 269f, 26f, c.webSoft)
+        letter("B", 100f, 278f, Color.White)
     }
 }

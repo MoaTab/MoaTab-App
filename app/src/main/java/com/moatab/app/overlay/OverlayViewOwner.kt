@@ -1,5 +1,9 @@
 package com.moatab.app.overlay
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.ui.platform.AndroidUiDispatcher
+import androidx.compose.runtime.Recomposer
 import android.view.View
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
@@ -26,7 +30,15 @@ internal class OverlayViewOwner : SavedStateRegistryOwner, ViewModelStoreOwner {
     override val lifecycle: Lifecycle get() = lifecycleRegistry
     override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
 
+    /**
+     * 창의 화면을 다시 그리는 재구성기. 창에 기본으로 붙는 것은 창이 잠깐만 떨어져도(앞뒤를 바꿀 때) 멈춰 버려서,
+     * 창을 지울 때까지 사는 것을 따로 둔다.
+     */
+    val recomposer = Recomposer(AndroidUiDispatcher.CurrentThread)
+    private val scope = CoroutineScope(AndroidUiDispatcher.CurrentThread)
+
     init {
+        scope.launch { recomposer.runRecomposeAndApplyChanges() }
         savedStateController.performAttach()
         savedStateController.performRestore(null)
     }
@@ -44,5 +56,6 @@ internal class OverlayViewOwner : SavedStateRegistryOwner, ViewModelStoreOwner {
     fun destroy() {
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
         viewModelStore.clear()
+        recomposer.cancel()
     }
 }

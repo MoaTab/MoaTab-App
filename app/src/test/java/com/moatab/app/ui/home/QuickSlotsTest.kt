@@ -15,4 +15,11 @@ class QuickSlotsTest {
         assertEquals(3, nextQuickSlot(listOf(0, 1, 2)))
         assertEquals(5, nextQuickSlot(listOf(4, 1)))
     }
+
+    @Test
+    fun premium_removesTheQuickLimit() {
+        org.junit.Assert.assertFalse(canAddQuick(3, premium = false))
+        org.junit.Assert.assertTrue(canAddQuick(3, premium = true))
+        org.junit.Assert.assertTrue(com.moatab.app.ui.taskcreate.TaskDraft(premium = true).canAddWebView)
+    }
 }

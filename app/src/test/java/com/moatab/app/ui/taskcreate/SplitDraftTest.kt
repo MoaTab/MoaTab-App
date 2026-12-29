@@ -51,7 +51,7 @@ class SplitDraftTest {
 
     @Test
     fun splitDraft_toEntitiesKeepsAppsAndClampsRatio() {
-        val draft = TaskDraft(type = TaskType.SPLIT, title = " 쇼츠 ", splitRatio = 0.9f)
+        val draft = TaskDraft(type = TaskType.SPLIT, title = " 쇼츠 ", splitRatio = 0.95f)
             .withSplitApp(SplitSlot.TOP, youtube)
             .withSplitApp(SplitSlot.BOTTOM, game)
         val (task, views) = draft.toEntities(now = 1L)

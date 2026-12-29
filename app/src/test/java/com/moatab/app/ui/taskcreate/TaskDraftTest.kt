@@ -1,5 +1,6 @@
 package com.moatab.app.ui.taskcreate
 
+import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.data.local.OverlayDisplay
 import com.moatab.app.data.local.TaskType
 import org.junit.Assert.assertEquals
@@ -14,6 +15,13 @@ class TaskDraftTest {
     fun normalizeUrl_addsHttpsWhenSchemeMissing() {
         assertEquals("https://m.youtube.com/shorts", normalizeUrl("m.youtube.com/shorts"))
         assertEquals("http://example.com", normalizeUrl(" http://example.com "))
+    }
+
+    @Test
+    fun addressBarUrl_opensAddressOrSearches() {
+        assertEquals("https://m.youtube.com/shorts", addressBarUrl("m.youtube.com/shorts"))
+        assertEquals("https://www.google.com/search?q=%EC%9C%A0%ED%8A%9C%EB%B8%8C+%EC%87%BC%EC%B8%A0", addressBarUrl(" 유튜브 쇼츠 "))
+        assertNull(addressBarUrl("  "))
     }
 
     @Test
@@ -35,12 +43,22 @@ class TaskDraftTest {
     }
 
     @Test
-    fun placement_drawerSticksToRightFullHeight() {
+    fun placement_drawerSticksToLeftWithInsets() {
         val p = placementFor(OverlayDisplay.DRAWER, 0.7f)
-        assertEquals(0.3f, p.x, EPS)
-        assertEquals(0f, p.y, EPS)
+        val inset = 96f / 844f
+        assertEquals(0f, p.x, EPS)
+        assertEquals(inset, p.y, EPS)
         assertEquals(0.7f, p.width, EPS)
-        assertEquals(1f, p.height, EPS)
+        assertEquals(1f - 2 * inset, p.height, EPS)
+    }
+
+    @Test
+    fun placement_snapsToNearestEdge() {
+        assertEquals(0f, Placement(0.1f, 0.1f, 0.6f, 0.5f).snappedToEdge().x, EPS)
+        assertEquals(0.4f, Placement(0.3f, 0.1f, 0.6f, 0.5f).snappedToEdge().x, EPS)
+        // 기본 드로어는 왼쪽, 폭이 화면 전체여도 왼쪽으로 본다.
+        assertEquals(false, placementFor(OverlayDisplay.DRAWER, 0.9f).onRight)
+        assertEquals(false, Placement(0f, 0f, 1f, 1f).onRight)
     }
 
     @Test
@@ -84,7 +102,7 @@ class TaskDraftTest {
         assertEquals(0.4f, views[0].y, EPS)
         assertEquals(OverlayDisplay.DRAWER, views[1].display)
         assertEquals(1, views[1].position)
-        assertEquals(0.5f, views[1].x, EPS)
+        assertEquals(0f, views[1].x, EPS)
     }
 
     private companion object {
@@ -149,9 +167,27 @@ class WebViewDraftTest {
     }
 
     @org.junit.Test
-    fun canAddWebView_stopsAtThree() {
-        val three = TaskDraft(webViews = List(3) { WebViewDraft(url = "example.com") })
-        org.junit.Assert.assertFalse(three.canAddWebView)
+    fun canAddWebView_stopsAtTwo() {
+        val two = TaskDraft(webViews = List(2) { WebViewDraft(url = "example.com") })
+        org.junit.Assert.assertFalse(two.canAddWebView)
         org.junit.Assert.assertTrue(TaskDraft().canAddWebView)
+    }
+
+    @Test
+    fun toDraft_keepsSavedValuesForEditing() {
+        val (task, views) = TaskDraft(
+            type = TaskType.WEBVIEW,
+            title = "검색",
+            webViews = listOf(
+                WebViewDraft(url = "https://google.com", display = OverlayDisplay.DRAWER, placement = Placement(0f, 0.2f, 0.5f, 0.6f)),
+            ),
+        ).toEntities(now = 1L)
+
+        val draft = TaskWithWebViews(task.copy(id = 7), views).toDraft()
+
+        assertEquals(3, draft.step)
+        assertEquals(7L, draft.editingId)
+        assertEquals("검색", draft.title)
+        assertEquals(views, draft.toEntities(now = 2L).second)
     }
 }

@@ -1,10 +1,12 @@
 package com.moatab.app.data.local
 
+import androidx.room.Update
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -34,13 +36,32 @@ abstract class TaskDao {
         return id
     }
 
+    @Update
+    protected abstract suspend fun updateTask(task: TaskEntity)
+
+    @Query("DELETE FROM task_webviews WHERE taskId = :taskId AND id NOT IN (:keep)")
+    protected abstract suspend fun deleteWebViewsExcept(taskId: Long, keep: List<Long>)
+
+    @Upsert
+    protected abstract suspend fun upsertWebViews(webViews: List<TaskWebViewEntity>)
+
+    /**
+     * 고친 작업을 덮어쓴다. 남은 웹뷰는 id 를 그대로 두고, 빠진 것은 지운다.
+     * 떠 있는 창이 id 로 위치를 저장하므로 id 가 바뀌면 안 된다.
+     */
+    @Transaction
+    open suspend fun update(task: TaskEntity, webViews: List<TaskWebViewEntity>) {
+        updateTask(task)
+        deleteWebViewsExcept(task.id, webViews.map { it.id }.filter { it != 0L })
+        if (webViews.isNotEmpty()) upsertWebViews(webViews.map { it.copy(taskId = task.id) })
+    }
+
     /** 퀵 작업 슬롯 번호를 정하거나(null 이면 해제) 바꾼다. */
+    @Query("UPDATE task_webviews SET x = :x, y = :y WHERE id = :webViewId")
+    abstract suspend fun setWebViewPosition(webViewId: Long, x: Float, y: Float)
+
     @Query("UPDATE tasks SET quickSlot = :slot WHERE id = :taskId")
     abstract suspend fun setQuickSlot(taskId: Long, slot: Int?)
-
-    /** 이름과 아이콘 색을 바꾼다. */
-    @Query("UPDATE tasks SET title = :title, iconColor = :iconColor WHERE id = :taskId")
-    abstract suspend fun updateNameAndColor(taskId: Long, title: String, iconColor: Int)
 
     /** 작업을 그룹에 넣는다(null 이면 미분류). */
     @Query("UPDATE tasks SET groupId = :groupId WHERE id = :taskId")

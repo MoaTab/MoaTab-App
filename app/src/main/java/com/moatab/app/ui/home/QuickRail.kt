@@ -1,8 +1,19 @@
 package com.moatab.app.ui.home
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.moatab.app.ui.theme.Radii
+import com.moatab.app.ui.common.MenuRow
+import com.moatab.app.ui.common.AppDropdownMenu
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +29,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +53,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import androidx.compose.foundation.BorderStroke
+import com.moatab.app.ui.theme.MoaTabTheme
+import com.moatab.app.ui.theme.keepAll
+import com.moatab.app.ui.theme.CssLineHeight
 import com.moatab.app.data.local.TaskWithWebViews
 import com.moatab.app.ui.tasks.TaskIcon
 import com.moatab.app.ui.tasks.describe
@@ -53,11 +67,11 @@ private sealed interface QuickEntry {
     data object Add : QuickEntry
 }
 
-private val QuickLabelStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+private val QuickLabelStyle = TextStyle(fontSize = 13.sp, lineHeight = 16.sp, lineHeightStyle = CssLineHeight, fontWeight = FontWeight.SemiBold)
 
 /**
- * 홈 퀵 작업 띠: 화면 가로 전체 폭, 높이 128dp, 둥근 면. 칸 하나가 130dp 이고 옆으로 넘기면 칸에 붙는다.
- * 칸에는 동작이 없고, 비어 있는 칸 '추가'만 누를 수 있다.
+ * 홈 퀵 작업 띠: 화면 가로 전체 폭, 높이 128dp, 바탕 없음. 칸 하나가 130dp 이고 옆으로 넘기면 칸에 붙는다.
+ * 칸을 누르면 실행·빼기 메뉴가 뜨고, 빈 칸 '추가'를 누르면 고르는 목록이 뜬다.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -65,43 +79,58 @@ internal fun QuickStrip(
     tasks: List<TaskWithWebViews>,
     canAdd: Boolean,
     onAddClick: () -> Unit,
+    onRun: (TaskWithWebViews) -> Unit,
+    onRemove: (TaskWithWebViews) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val entries = tasks.map<TaskWithWebViews, QuickEntry> { QuickEntry.Item(it) } +
         if (canAdd) listOf(QuickEntry.Add) else emptyList()
     val listState = rememberLazyListState()
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    LazyRow(
+        state = listState,
+        flingBehavior = rememberSnapFlingBehavior(listState),
         modifier = modifier
             .fillMaxWidth()
-            .height(128.dp),
+            .height(128.dp)
+            .padding(top = 14.dp),
     ) {
-        LazyRow(
-            state = listState,
-            flingBehavior = rememberSnapFlingBehavior(listState),
-            modifier = Modifier.padding(top = 14.dp),
-        ) {
-            items(entries) { entry ->
-                Box(modifier = Modifier.width(130.dp), contentAlignment = Alignment.TopCenter) {
-                    when (entry) {
-                        is QuickEntry.Item -> QuickTaskCell(entry.task)
-                        QuickEntry.Add -> AddQuickCell(onClick = onAddClick)
-                    }
+        items(entries) { entry ->
+            Box(modifier = Modifier.width(130.dp), contentAlignment = Alignment.TopCenter) {
+                when (entry) {
+                    is QuickEntry.Item -> QuickTaskCell(
+                        entry.task,
+                        onRun = { onRun(entry.task) },
+                        onRemove = { onRemove(entry.task) },
+                    )
+                    QuickEntry.Add -> AddQuickCell(onClick = onAddClick)
                 }
             }
         }
     }
 }
 
-/** 퀵 작업 칸: 64dp 아이콘 아래에 제목(최대 2줄, 폭 100dp). */
+/** 퀵 작업 칸: 64dp 아이콘 아래에 제목(최대 2줄, 폭 100dp). 누르면 메뉴가 뜬다. */
 @Composable
-private fun QuickTaskCell(item: TaskWithWebViews) {
+private fun QuickTaskCell(item: TaskWithWebViews, onRun: () -> Unit, onRemove: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        TaskIcon(item.task, size = 64.dp)
+    var menuOpen by remember { mutableStateOf(false) }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(Radii.card))
+            .clickable(role = Role.Button) { menuOpen = true }
+            .padding(horizontal = 8.dp),
+    ) {
+        TaskIcon(
+            item.task,
+            size = 64.dp,
+            background = colors.surfaceContainerLow,
+            line = MoaTabTheme.extraColors.outlineStrong,
+            tint = colors.onSurface,
+        )
         Text(
-            text = item.task.title,
+            text = keepAll(item.task.title),
             style = QuickLabelStyle,
             color = colors.onSurface,
             maxLines = 2,
@@ -109,14 +138,31 @@ private fun QuickTaskCell(item: TaskWithWebViews) {
             textAlign = TextAlign.Center,
             modifier = Modifier.width(100.dp),
         )
+        AppDropdownMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+            MenuRow(
+                label = stringResource(R.string.home_quick_run),
+                icon = R.drawable.ic_glyph_play,
+                onClick = {
+                    menuOpen = false
+                    onRun()
+                },
+            )
+            MenuRow(
+                label = stringResource(R.string.home_quick_remove),
+                icon = R.drawable.ic_close_line,
+                onClick = {
+                    menuOpen = false
+                    onRemove()
+                },
+            )
+        }
     }
 }
 
-/** 빈 칸 '추가': 점선 원 64dp 와 글자. */
+/** 빈 칸 '추가': 옅은 면 원 64dp(점선 없음)와 글자. */
 @Composable
 private fun AddQuickCell(onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val dashColor = colors.outline
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -126,16 +172,7 @@ private fun AddQuickCell(onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(64.dp)
-                .drawBehind {
-                    val stroke = 1.5.dp.toPx()
-                    drawRoundRect(
-                        color = dashColor,
-                        topLeft = Offset(stroke / 2, stroke / 2),
-                        size = Size(size.width - stroke, size.height - stroke),
-                        cornerRadius = CornerRadius(size.width / 2),
-                        style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-                    )
-                },
+                .background(colors.surfaceContainer, CircleShape),
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_plus_line),
@@ -161,7 +198,7 @@ internal fun QuickTaskPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.background) {
         Column(
             modifier = Modifier
                 .padding(horizontal = Spacing.s4)
@@ -190,7 +227,8 @@ internal fun QuickTaskPickerSheet(
                     Surface(
                         onClick = { onPick(item.task.id) },
                         shape = MaterialTheme.shapes.medium,
-                        color = colors.surfaceContainer,
+                        color = colors.surfaceContainerLow,
+                        border = BorderStroke(1.dp, colors.outlineVariant),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(

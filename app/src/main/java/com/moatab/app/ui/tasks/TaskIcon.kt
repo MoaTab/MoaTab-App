@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.moatab.app.R
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.BorderStroke
 import com.moatab.app.data.local.IconKind
 import com.moatab.app.data.local.TaskEntity
 import com.moatab.app.data.local.TaskGlyph
@@ -45,15 +48,28 @@ internal fun TaskGlyph.drawableRes(): Int = when (this) {
 }
 
 /**
- * 작업 아이콘(원형). 올린 이미지가 있으면 그 이미지, 고른 그림이 있으면 색 위에 그림(크기의 절반),
- * 아니면 색 위에 이름 첫 글자.
+ * 작업 아이콘(원형). 연한 회색 원에 1dp 선을 두르고, 안쪽 그림(또는 이름 첫 글자)에만 작업 색을 쓴다.
+ * 올린 이미지가 있으면 그 이미지가 원을 채운다.
  */
 @Composable
-internal fun TaskIcon(task: TaskEntity, size: Dp = Sizes.railItem, letter: String? = null) {
+internal fun TaskIcon(
+    task: TaskEntity,
+    size: Dp = Sizes.touchTarget,
+    letter: String? = null,
+    background: Color = MaterialTheme.colorScheme.surfaceContainer,
+    line: Color = MaterialTheme.colorScheme.outlineVariant,
+    /** 그림 색을 직접 정할 때(홈 퀵 작업). 없으면 작업의 아이콘 색. */
+    tint: Color? = null,
+) {
     val image = rememberTaskIconBitmap(if (task.iconKind == IconKind.IMAGE) task.iconImageFile else null)
-    val color = TaskIconColors.get(task.iconColor)
+    val content = tint ?: TaskIconColors.get(task.iconColor).background
     val glyph = if (task.iconKind == IconKind.GLYPH) TaskGlyph.fromKey(task.iconGlyph) else null
-    Surface(shape = CircleShape, color = color.background, modifier = Modifier.size(size)) {
+    Surface(
+        shape = CircleShape,
+        color = background,
+        border = BorderStroke(1.dp, line),
+        modifier = Modifier.size(size),
+    ) {
         when {
             image != null -> Image(
                 bitmap = image,
@@ -65,15 +81,16 @@ internal fun TaskIcon(task: TaskEntity, size: Dp = Sizes.railItem, letter: Strin
                 Icon(
                     painter = painterResource(glyph.drawableRes()),
                     contentDescription = null,
-                    tint = color.content,
-                    modifier = Modifier.size(size / 2),
+                    tint = content,
+                    // 48dp 원에 26dp, 64dp 원에 28dp.
+                    modifier = Modifier.size(if (size > 48.dp) 28.dp else 26.dp),
                 )
             }
             else -> Box(contentAlignment = Alignment.Center) {
                 Text(
                     text = letter ?: task.title.firstOrNull()?.toString().orEmpty(),
-                    style = TextStyle(fontSize = (size.value * 0.39f).sp, fontWeight = FontWeight.Bold),
-                    color = color.content,
+                    style = TextStyle(fontSize = if (size > 48.dp) 24.sp else 20.sp, fontWeight = FontWeight.SemiBold),
+                    color = content,
                 )
             }
         }
